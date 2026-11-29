@@ -321,3 +321,11 @@ Refers to `frontend/src/styles/tokens.css` · kind: change · logged: unreleased
 - One value takes FormVis's: in `:root[data-oled]` (AMOLED Black), `--surface-1` is `var(--bg-primary)`, as in FormVis, where it was a mix of the background and the third background. Surfaces follow FormVis; this is the only shared name whose value differed apart from the accent.
 - Kept: the accent `#f2545b` and its dim form, the base font size, every z value. `--info` has no FormVis counterpart and stays; the `--fx-*` names in `base.css` are layout variables of the dock grid, not tokens. No rule, literal or layout changed.
 - Checked on the three demos built from this file, 1440x900, Studio Dark, Light and AMOLED Black: the token dump on `:root` goes from 105 set names to 157 with no value changed except `--surface-1` in AMOLED; Studio Dark and Light identical pixel for pixel on the Queue and Broadcast demos (the Inspect demo differs between two runs of the same build, so its pairs are not a measure); AMOLED shows the darker panels in Broadcast and Inspect.
+
+## About formencoder shows the third-party notices (unreleased)
+
+Refers to `ui/notices.ts` (new) `thirdPartyNotices`, `app/app.ts` `about`, `styles/base.css` `.fx-notices`, `.fx-notices-text` · kind: feat · logged: unreleased · 2026-11-29
+
+- Help > About formencoder gains a closed Third-party notices section under the licence lines. Opened, it fetches `/api/notices` once (the text is about 1.4 MB, so not with the dialog) into a fixed 280 px box that scrolls inside itself, so the dialog does not move when the text arrives. A failed fetch says where the same text is and tries again on the next opening.
+- The FFmpeg line now says NOTICE.md lists the components and the full licence texts follow.
+- Checked: `npm run build` (tsc and Vite). Not opened in a desktop window.

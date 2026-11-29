@@ -231,4 +231,7 @@ body.theme-light .cv-menu, body.theme-light .cv-dialog, body.theme-light .cv-toa
 .fx-about { display: flex; flex-direction: column; gap: 10px; }
 .fx-about-head { display: flex; align-items: center; gap: 14px; color: var(--accent-color); }
 .fx-about-name { color: var(--text-primary); font-size: var(--fs-18); font-weight: 600; }
+.fx-notices { margin-top: 10px; }
+.fx-notices summary { cursor: pointer; color: var(--text-primary); }
+.fx-notices-text { height: 280px; margin: 8px 0 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.5 ui-monospace, monospace; color: var(--text-secondary); background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; }
 .fx-report { max-height: 50vh; margin: 0; padding: 10px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--surface-field); color: var(--text-primary); font-family: var(--font-mono); font-size: var(--fs-11); white-space: pre-wrap; overflow: auto; user-select: text; -webkit-user-select: text; }
