@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request, Response
 from .. import __version__
 from ..agent import consent, tools
 from ..core.security import local_origin
+from ..engine.rpc import caller_source
 
 router = APIRouter(tags=["mcp"])
 VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]
@@ -40,8 +41,7 @@ async def mcp(request: Request) -> Response:
     modern = version == "2026-07-28"
     server = {"name": "formencoder", "version": __version__}
     client = request.headers.get("x-formencoder-source") or "mcp:" + str((params.get("clientInfo") or {}).get("name") or request.headers.get("user-agent", "agent").split("/")[0])
-    if client.strip().lower() == "ui":
-        client = "mcp:agent"
+    client = caller_source(client, "mcp:agent")
     token = request.headers.get("x-formencoder-agent-token")
     profile = request.query_params.get("profile") or request.headers.get("x-formencoder-mcp-profile")
     caps = {"tools": {}, "prompts": {}, "resources": {}}

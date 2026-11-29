@@ -44,9 +44,7 @@ async def call(request: Request) -> Response:
         message = json.loads(await request.body())
     except ValueError:
         return Response(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}), media_type="application/json", status_code=400)
-    source = request.headers.get("x-formencoder-source", "cli")[:60] or "cli"
-    if source.strip().lower() == "ui":
-        source = "cli"
+    source = rpc.caller_source(request.headers.get("x-formencoder-source"), "cli")
     rid = message.get("id") if isinstance(message, dict) else None
     denied = await consent.gate_for(request, source, request.headers.get("x-formencoder-agent-token"), mutating=consent.mutating_rpc(message), what=f"run {_label(message)}"[:120])
     if denied:

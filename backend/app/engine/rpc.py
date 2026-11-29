@@ -38,6 +38,13 @@ def query_ids() -> set[str]:
     return _query_ids
 
 
+def caller_source(name: Any, fallback: str) -> str:
+    text = str(name or "")[:60].strip()
+    if not text or text.lower() in WINDOW_SOURCES:
+        return fallback
+    return text
+
+
 def window_only(command: Any, params: Any, source: str) -> None:
     if source in WINDOW_SOURCES or command != "prefs.set" or not isinstance(params, dict) or not isinstance(params.get("values"), dict):
         return
