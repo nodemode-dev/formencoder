@@ -4,6 +4,7 @@ import asyncio
 import itertools
 import json
 import os
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -111,6 +112,25 @@ async def _preset_settings(params: dict) -> list[dict]:
     return found
 
 
+def _imported_settings(params: dict) -> list[dict]:
+    raw = params.get("path")
+    if not isinstance(raw, str) or not raw:
+        return []
+    try:
+        with open(os.path.expanduser(raw), encoding="utf-8") as f:
+            data = json.loads(f.read())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    settings = data["settings"] if "settings" in data else data
+    return [settings] if isinstance(settings, dict) else []
+
+
+def _shown(value: Any) -> str:
+    return re.sub(r"[\x00-\x1f\x7f]", "?", str(value))
+
+
 def _publish_reasons(settings: dict) -> list[str]:
     out = []
     dests = settings.get("publish")
@@ -123,7 +143,7 @@ def _publish_reasons(settings: dict) -> list[str]:
         if kind in UPLOADS:
             out.append(f"it sends the encoded file to {kind}")
         if kind == "folder":
-            out.append(f"it copies the encoded file into {d.get('path') or 'a folder'}")
+            out.append(f"it copies the encoded file into {_shown(d.get('path') or 'a folder')}")
         if d.get("deleteLocal"):
             out.append("it deletes the local file after publishing")
     return out
@@ -134,14 +154,17 @@ async def reasons(command: str, params: dict) -> list[str]:
     why: list[str] = []
     if command in _destructive:
         why.append(f"{_destructive[command].rstrip('.')} deletes, clears or replaces something")
-    for s in _settings_in(params) + await _preset_settings(params):
+    found = _settings_in(params) + await _preset_settings(params)
+    if command == "preset.import":
+        found += _imported_settings(params)
+    for s in found:
         why += _publish_reasons(s)
     if command in ("queue.setOutput", "queue.save") and isinstance(params.get("path"), str) and params["path"]:
         target = Path(os.path.expanduser(params["path"]))
         if command == "queue.save" and target.name and target.suffix != ".fequeue":
             target = target.with_suffix(".fequeue")
         if target.exists():
-            why.append(f"it would overwrite {target}")
+            why.append(f"it would overwrite {_shown(target)}")
     if command in ("watch.setOutput", "watch.addOutput") and params.get("folder") not in (None, ""):
         why.append("it changes where a watch folder writes its files")
     if command == "watch.chain":

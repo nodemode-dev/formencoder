@@ -293,7 +293,7 @@ def _increment_names() -> bool:
 def _free_name(path: Path) -> Path:
     for i in range(1, 10000):
         candidate = path.with_name(f"{path.stem}_{i}{path.suffix}")
-        if not candidate.exists():
+        if not os.path.lexists(candidate):
             return candidate
     raise ValueError(f"no free file name beside {path}")
 
@@ -308,7 +308,7 @@ def _folder(dest: dict, files: list[str]) -> list[str]:
     done = []
     for f in files:
         out = target / Path(f).name
-        if out.exists() and increment:
+        if os.path.lexists(out) and increment:
             out = _free_name(out)
         shutil.copy2(f, out)
         done.append(str(out))

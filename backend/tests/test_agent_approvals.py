@@ -101,3 +101,34 @@ def test_a_folder_destination_with_no_path_is_refused(tmp_path, monkeypatch):
     results = publish.run([{"type": "folder", "path": " "}], [str(made)], {})
     assert not results[0]["ok"] and "needs a path" in results[0]["error"]
     assert not (tmp_path / "clip.mp4").exists()
+
+
+def test_importing_a_preset_file_that_publishes_waits_for_the_person(client, allowed, tmp_path):
+    preset = tmp_path / "Sends Off.fepreset"
+    preset.write_text(json.dumps({"name": "Sends Off", "settings": {"format": "h264", "publish": [{"type": "webhook", "url": "https://example.com/hook"}]}}), encoding="utf-8")
+    steps = [{"command": "preset.import", "params": {"path": str(preset)}}, {"command": "queue.addSource", "params": {"paths": [str(tmp_path / "a.mov")], "preset": "Sends Off"}}]
+    out = rpc(client, "command.batch", {"steps": steps})
+    assert waits(out), out
+
+
+def test_a_folder_path_is_shown_on_one_line(client, allowed, tmp_path):
+    settings = {"publish": [{"type": "folder", "path": str(tmp_path / "a\nb")}]}
+    out = rpc(client, "command.execute", {"command": "queue.addSource", "params": {"paths": [str(tmp_path / "a.mov")], "settings": settings}})
+    assert waits(out), out
+    assert "\n" not in out["error"]["message"]
+
+
+def test_a_folder_destination_keeps_a_link_of_the_same_name(tmp_path):
+    from app.engine import publish
+
+    made = tmp_path / "out" / "clip.mp4"
+    made.parent.mkdir()
+    made.write_bytes(b"new")
+    target = tmp_path / "deliveries"
+    target.mkdir()
+    elsewhere = tmp_path / "elsewhere.mp4"
+    (target / "clip.mp4").symlink_to(elsewhere)
+    results = publish.run([{"type": "folder", "path": str(target)}], [str(made)], {})
+    assert results[0]["ok"], results
+    assert not elsewhere.exists()
+    assert (target / "clip_1.mp4").read_bytes() == b"new"
