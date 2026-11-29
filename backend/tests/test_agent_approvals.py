@@ -42,6 +42,12 @@ def test_the_family_tool_counts_as_queueing():
     assert tools._commands_of("family", {"action": "discover"}) == []
 
 
+def test_a_folder_destination_waits_for_the_person(client, allowed, tmp_path):
+    settings = {"publish": [{"type": "folder", "path": str(tmp_path / "deliveries")}]}
+    out = rpc(client, "command.execute", {"command": "queue.addSource", "params": {"paths": [str(tmp_path / "a.mov")], "settings": settings}})
+    assert waits(out), out
+
+
 def test_a_preset_that_publishes_waits_for_the_person(client, allowed, tmp_path):
     from app.engine import rpc as engine_rpc
 
@@ -53,3 +59,30 @@ def test_a_preset_that_publishes_waits_for_the_person(client, allowed, tmp_path)
         assert waits(out), out
     finally:
         asyncio.run(engine_rpc.execute("preset.delete", {"preset": preset}, "test"))
+
+
+def test_a_folder_destination_keeps_a_file_of_the_same_name(tmp_path):
+    from app.engine import publish
+
+    made = tmp_path / "out" / "clip.mp4"
+    made.parent.mkdir()
+    made.write_bytes(b"new")
+    target = tmp_path / "deliveries"
+    target.mkdir()
+    (target / "clip.mp4").write_bytes(b"old")
+    results = publish.run([{"type": "folder", "path": str(target)}], [str(made)], {})
+    assert results[0]["ok"], results
+    assert (target / "clip.mp4").read_bytes() == b"old"
+    assert (target / "clip_1.mp4").read_bytes() == b"new"
+
+
+def test_a_folder_destination_with_no_path_is_refused(tmp_path, monkeypatch):
+    from app.engine import publish
+
+    made = tmp_path / "out" / "clip.mp4"
+    made.parent.mkdir()
+    made.write_bytes(b"new")
+    monkeypatch.chdir(tmp_path)
+    results = publish.run([{"type": "folder", "path": " "}], [str(made)], {})
+    assert not results[0]["ok"] and "needs a path" in results[0]["error"]
+    assert not (tmp_path / "clip.mp4").exists()

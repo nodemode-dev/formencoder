@@ -122,6 +122,8 @@ def _publish_reasons(settings: dict) -> list[str]:
         kind = str(d.get("type") or "")
         if kind in UPLOADS:
             out.append(f"it sends the encoded file to {kind}")
+        if kind == "folder":
+            out.append(f"it copies the encoded file into {d.get('path') or 'a folder'}")
         if d.get("deleteLocal"):
             out.append("it deletes the local file after publishing")
     return out
