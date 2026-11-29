@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.13.2 · 2026-11-29
+
+Safer agent changes, folder destinations that keep every file, and a cache folder of its own.
+
+- Changed: an outside agent is now asked before anything it adds would publish. Adding or linking family items, linking a FormCut project, and creating, updating, duplicating or importing a preset all count the publish destinations they would bring, including those of a preset named by the command or inside an imported preset file. A preset or preset file that cannot be read now asks instead of being let through.
+- Changed: saving the queue counts as a change, so an outside agent is asked once like any other change. Saving over an existing `.fequeue` file needs the overwrite to be confirmed; the save dialog in the window does this for you.
+- Changed: a chosen cache folder now keeps the cache in a `Formencoder Cache` folder inside it, so trimming and cleaning the cache only ever remove cache files.
+- Fixed: a folder publish destination numbers a copy whose name is already taken, as outputs do while numbered names are on, instead of replacing the file there. It also refuses an empty path, and an agent is asked before it adds one.
+- Fixed: names shown in an approval are kept to one line.
+- Fixed: preferences that only the window may change stay with the window, whatever name a caller gives itself.
+- Fixed: FormWAV and FormVis started headless by the family bridge are found at a port of their own, an engine that never answers is stopped, and the address of one that has exited is forgotten.
+- Fixed, on Windows: agent programs installed by npm start directly. Other `.cmd` and `.bat` programs are started only with plain words; a start that would need special characters is refused with a message that points to standard input or a file.
+- A few commands the engine uses only for itself are no longer listed, described, shown in a menu or offered to agents, and are refused from any other caller. The agent manifest and the harness command reference are regenerated to match.
+- The three browser demos are rebuilt from this version and say 0.13.2.
+
 ## v0.13.1 · 2026-11-20
 
 The Windows release builds again.
