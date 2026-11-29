@@ -15,7 +15,7 @@ export interface MenuExtras {
 
 const ORDER = ['File', 'Edit', 'Queue', 'Preset', 'Watch', 'Effects', 'Extensions', 'Window', 'Help'];
 const HIDDEN = new Set([
-  'family.resolved', 'publish.result', 'queue.select', 'family.queue', 'settings.apply', 'ui.toast', 'ui.panel', 'ui.workspace',
+  'queue.select', 'family.queue', 'settings.apply', 'ui.toast', 'ui.panel', 'ui.workspace',
   'ui.exportSettings', 'queue.getSettings', 'history.list', 'queue.list', 'encode.status', 'preset.list', 'watch.list', 'media.browse',
   'media.roots', 'format.list', 'format.describe', 'app.status', 'queue.setFormat', 'watch.setOutput', 'watch.removeOutput', 'watch.setActive',
   'watch.remove', 'watch.addOutput', 'queue.reorder', 'preset.get', 'preset.update', 'preset.delete', 'preset.alias', 'log.clear',

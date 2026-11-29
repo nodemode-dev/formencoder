@@ -32,7 +32,7 @@ DOCK = {"present": True, "positions": ["left", "right", "bottom", "floating"], "
 DOCK_FOLDER = ROOT / "frontend" / "src" / "dock"
 DOCK_IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*['"]([^'"]+)['"]""")
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
-LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51"}
+LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "8d026ab2907b5c998f423d467017d215cd043dbdd6e880bbe2b7bbccf05f2fae"}
 ORDER = ["queue", "encode", "preset", "format", "watch", "ingest", "proxy", "analyze", "media", "captions", "lut", "family", "publish", "log", "prefs", "edit", "history", "ui", "app", "settings"]
 HEAD = "Generated from the formencoder engine by `./formencoder agents sync`; do not edit by hand."
 

@@ -280,6 +280,41 @@ def _webhook(dest: dict, files: list[str], context: dict) -> list[str]:
         return [f"webhook {r.status}"]
 
 
+def _increment_names() -> bool:
+    try:
+        from .host import host
+
+        prefs = json.loads(host.call_sync(lambda e: e.execute("prefs.get", "{}", "engine"), timeout=10)).get("prefs") or {}
+    except BaseException:
+        return True
+    return prefs.get("incrementNames", True) is not False
+
+
+def _free_name(path: Path) -> Path:
+    for i in range(1, 10000):
+        candidate = path.with_name(f"{path.stem}_{i}{path.suffix}")
+        if not os.path.lexists(candidate):
+            return candidate
+    raise ValueError(f"no free file name beside {path}")
+
+
+def _folder(dest: dict, files: list[str]) -> list[str]:
+    raw = str(dest.get("path") or "").strip()
+    if not raw:
+        raise ValueError("the folder destination needs a path")
+    target = Path(raw).expanduser()
+    target.mkdir(parents=True, exist_ok=True)
+    increment = _increment_names()
+    done = []
+    for f in files:
+        out = target / Path(f).name
+        if os.path.lexists(out) and increment:
+            out = _free_name(out)
+        shutil.copy2(f, out)
+        done.append(str(out))
+    return done
+
+
 def run(destinations: list[dict], files: list[str], context: dict) -> list[dict]:
     results = []
     for dest in destinations or []:
@@ -288,15 +323,7 @@ def run(destinations: list[dict], files: list[str], context: dict) -> list[dict]
         kind = dest.get("type")
         try:
             if kind == "folder":
-                target = Path(dest.get("path") or "").expanduser()
-                if not str(target):
-                    raise ValueError("the folder destination needs a path")
-                target.mkdir(parents=True, exist_ok=True)
-                done = []
-                for f in files:
-                    shutil.copy2(f, target / Path(f).name)
-                    done.append(str(target / Path(f).name))
-                results.append({"type": kind, "ok": True, "sent": done})
+                results.append({"type": kind, "ok": True, "sent": _folder(dest, files)})
             elif kind == "ftp":
                 results.append({"type": kind, "ok": True, "sent": _ftp(dest, files)})
             elif kind == "s3":

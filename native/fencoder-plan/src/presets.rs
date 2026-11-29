@@ -411,19 +411,33 @@ pub fn export(key: &str, path: &str) -> Res {
     Ok(json!({"path": out.to_string_lossy()}))
 }
 
-pub fn import_file(path: &str, group: Option<&str>) -> Res {
+/// What a preset file holds, read the one way import_file reads it: name, settings, group, comment and notes (notes only for .epr).
+/// Nothing is written; the approval check reads a file through this before preset.import makes the preset.
+pub fn read_import(path: &str) -> Res {
     let src = PathBuf::from(paths::expand(path));
     let text = fs::read_to_string(&src).map_err(|e| format!("cannot read {path}: {e}"))?;
     let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Imported".into());
     if src.extension().map(|e| e.to_string_lossy().to_lowercase() == "epr").unwrap_or(false) || text.trim_start().starts_with('<') {
         let (name, settings, notes) = parse_epr(&text, &stem)?;
-        let mut made = create(&name, &settings, Some(group.unwrap_or("Imported")), &format!("Imported from {}. {notes}", src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))?;
-        made["notes"] = json!(notes);
-        return Ok(made);
+        let comment = format!("Imported from {}. {notes}", src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        return Ok(json!({"name": name, "settings": settings, "group": Value::Null, "comment": comment, "notes": notes}));
     }
     let data: Value = serde_json::from_str(&text).map_err(|e| format!("not a preset file: {e}"))?;
     let settings = if data.get("settings").is_some() { data["settings"].clone() } else { data.clone() };
-    create(data["name"].as_str().unwrap_or(&stem), &settings, Some(group.or(data["group"].as_str()).unwrap_or("Imported")), data["comment"].as_str().unwrap_or(""))
+    if !settings.is_object() {
+        return Err("not a preset file: its settings are not an object".into());
+    }
+    Ok(json!({"name": data["name"].as_str().unwrap_or(&stem), "settings": settings, "group": data["group"].clone(), "comment": data["comment"].as_str().unwrap_or(""), "notes": Value::Null}))
+}
+
+pub fn import_file(path: &str, group: Option<&str>) -> Res {
+    let read = read_import(path)?;
+    let group = group.or(read["group"].as_str()).unwrap_or("Imported");
+    let mut made = create(read["name"].as_str().unwrap_or("Imported"), &read["settings"], Some(group), read["comment"].as_str().unwrap_or(""))?;
+    if !read["notes"].is_null() {
+        made["notes"] = read["notes"].clone();
+    }
+    Ok(made)
 }
 
 const EPR_FORMATS: &[(&str, &str)] = &[

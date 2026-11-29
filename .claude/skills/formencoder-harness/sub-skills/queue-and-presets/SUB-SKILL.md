@@ -34,7 +34,7 @@ A source added without a preset gets the `defaultPreset` preference (Match Sourc
 - `queue {action: resetStatus, refs}` returns done, failed or stopped outputs to ready, to encode again after a fix.
 - `queue {action: reorder, item, to}` moves an item (1-based). `clearDone` removes finished items; `remove {refs}` removes outputs, or whole items when an item id is named.
 - The `parallel` and `maxParallel` preferences decide how many outputs of one source encode at once.
-- `execute queue.save {path}` writes the queue as `.fequeue`; `execute queue.open {path, append}` brings one back.
+- `execute queue.save {path, overwrite}` writes the queue as `.fequeue` (an existing file is replaced only with `overwrite: true`, which asks the person); `execute queue.open {path, append}` brings one back.
 
 ## Presets
 

@@ -15,9 +15,15 @@ pub fn data_dir() -> PathBuf {
     root
 }
 
+pub const CUSTOM_CACHE: &str = "Formencoder Cache";
+
 pub fn cache_dir() -> PathBuf {
     let custom = crate::prefs::load()["cacheFolder"].as_str().map(|s| s.trim().to_string()).unwrap_or_default();
-    let p = if custom.is_empty() { data_dir().join("cache") } else { PathBuf::from(expand(&custom)) };
+    let p = match PathBuf::from(expand(&custom)) {
+        _ if custom.is_empty() => data_dir().join("cache"),
+        chosen if chosen.file_name().is_some_and(|n| n == CUSTOM_CACHE) => chosen,
+        chosen => chosen.join(CUSTOM_CACHE),
+    };
     let _ = fs::create_dir_all(&p);
     p
 }

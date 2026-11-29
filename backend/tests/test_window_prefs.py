@@ -27,9 +27,18 @@ def test_agents_cannot_change_window_only_preferences(client, allowed, values):
     assert MESSAGE in batch["error"]["message"]
 
 
-def test_a_source_naming_itself_ui_is_still_an_agent(client, allowed):
-    out = rpc(client, "command.execute", {"command": "prefs.set", "params": {"values": {"incrementNames": False}}}, source="ui")
+@pytest.mark.parametrize("name", ["ui", "engine", "desktop", " Desktop "])
+def test_a_source_naming_itself_after_the_app_is_still_an_agent(client, allowed, name):
+    out = rpc(client, "command.execute", {"command": "prefs.set", "params": {"values": {"incrementNames": False}}}, source=name)
     assert MESSAGE in out["error"]["message"]
+
+
+@pytest.mark.parametrize("name", ["ui", "engine", "desktop"])
+def test_an_mcp_client_naming_itself_after_the_app_is_still_an_agent(client, name):
+    from app.engine import rpc as engine_rpc
+
+    assert engine_rpc.caller_source(name, "mcp:agent") == "mcp:agent"
+    assert engine_rpc.caller_source("mcp:claude", "mcp:agent") == "mcp:claude"
 
 
 def test_agents_can_still_change_other_preferences(client, allowed):

@@ -7,6 +7,7 @@ from ..agent import approvals, consent
 from ..engine import rpc
 
 router = APIRouter(tags=["rpc"])
+QUEUEING = ("family.add", "family.addLink", "family.linkFormcut")
 
 
 def _label(message) -> str:
@@ -29,6 +30,8 @@ async def _reasons(message) -> list[str]:
     p = message.get("params") or {}
     if message.get("method") == "command.execute":
         return await approvals.reasons(str(p.get("command") or ""), p.get("params") or {})
+    if message.get("method") in QUEUEING:
+        return await approvals.reasons("family.queue", p)
     if message.get("method") == "command.batch":
         out = []
         for s in p.get("steps") or []:
@@ -44,9 +47,7 @@ async def call(request: Request) -> Response:
         message = json.loads(await request.body())
     except ValueError:
         return Response(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}), media_type="application/json", status_code=400)
-    source = request.headers.get("x-formencoder-source", "cli")[:60] or "cli"
-    if source.strip().lower() == "ui":
-        source = "cli"
+    source = rpc.caller_source(request.headers.get("x-formencoder-source"), "cli")
     rid = message.get("id") if isinstance(message, dict) else None
     denied = await consent.gate_for(request, source, request.headers.get("x-formencoder-agent-token"), mutating=consent.mutating_rpc(message), what=f"run {_label(message)}"[:120])
     if denied:

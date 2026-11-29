@@ -194,7 +194,7 @@ pub fn all() -> &'static Vec<Cmd> {
             c("queue.stitch", "Stitch Clips Together", "File", p!("paths" => paths_s(), "preset" => preset_s(), "format" => format_s(), "settings" => ob(), "folder" => st(), "start" => bo()), &["paths"], true, false, "",
               "Joins clips, in the order given, into one source with one output; sizes and rates follow the first clip.", stitch),
             c("queue.select", "Select", "Edit", p!("items" => ids(), "outputs" => ids()), &[], false, true, "", "", select),
-            c("queue.save", "Save Queue", "File", p!("path" => st()), &[], false, true, "Cmd+S", "", save_queue),
+            c("queue.save", "Save Queue", "File", p!("path" => st(), "overwrite" => bo()), &[], false, false, "Cmd+S", "Saves the queue, to path when given. An existing file at path is replaced only with overwrite: true.", save_queue),
             c("queue.open", "Open Queue...", "File", p!("path" => st(), "append" => bo()), &["path"], true, false, "", "", open_queue),
             c("encode.status", "Encoding", "Window", p!(), &[], false, true, "Cmd+2", "The outputs being encoded now with progress, speed and time remaining.", encode_status),
             c("encode.report", "Output Report", "Queue", p!("outputs" => ids()), &[], false, true, "", "Final status, file, sidecars, loudness, publish results and errors of outputs.", outputs_report),
@@ -265,8 +265,6 @@ pub fn all() -> &'static Vec<Cmd> {
               "Removes the oldest cache files until the cache is under its limit (all: everything not in use by a running encode).", cache_clean),
             c("family.queue", "Queue Family Source", "File", p!("spec" => ob(), "preset" => preset_s(), "format" => format_s(), "settings" => ob(), "folder" => st(), "outputs" => objs(), "start" => bo()), &["spec"], true, false, "",
               "Queues a source described by the family bridge (family.add finds it in the app and calls this).", family_queue),
-            c("family.resolved", "Family Media Ready", "File", p!("output" => st(), "media" => ob(), "error" => st()), &["output"], false, true, "", "The service hands a waiting output the media the family app produced.", family_resolved),
-            c("publish.result", "Publish Result", "Publish", p!("output" => st(), "results" => json!({"type": "array"})), &["output", "results"], false, false, "", "", publish_result),
             c("edit.undo", "Undo", "Edit", p!(), &[], false, false, "Cmd+Z", "", undo),
             c("edit.redo", "Redo", "Edit", p!(), &[], false, false, "Cmd+Shift+Z", "", redo),
             c("history.list", "History", "Edit", p!(), &[], false, true, "", "", history),
@@ -278,6 +276,37 @@ pub fn all() -> &'static Vec<Cmd> {
             c("app.status", "Status", "Help", p!(), &[], false, true, "", "", app_status),
         ]
     })
+}
+
+/// The source the engine service uses for its own calls; callers from outside can never claim it (rpc.caller_source).
+pub const ENGINE_SOURCE: &str = "engine";
+
+/// Commands only the engine service itself runs: never listed, described, put in a menu or offered as a tool.
+fn internal() -> &'static Vec<Cmd> {
+    static C: OnceLock<Vec<Cmd>> = OnceLock::new();
+    C.get_or_init(|| {
+        vec![Cmd { id: "preset.resolve", label: "Preset Publish Summary", menu: "", params: p!("command" => en(PRESET_MAKERS), "params" => ob()), required: &["command"], undoable: false, query: true, shortcut: "",
+            doc: "Whether the preset a preset command leaves would publish, and to which kinds of destination, worked out without changing anything.", run: preset_resolve },
+        Cmd { id: "family.resolved", label: "Family Media Ready", menu: "", params: p!("output" => st(), "media" => ob(), "error" => st()), required: &["output"], undoable: false, query: true, shortcut: "",
+            doc: "The service hands a waiting output the media the family app produced.", run: family_resolved },
+        Cmd { id: "publish.result", label: "Publish Result", menu: "", params: p!("output" => st(), "results" => json!({"type": "array"})), required: &["output", "results"], undoable: false, query: false, shortcut: "",
+            doc: "The service reports what publishing an output did.", run: publish_result }]
+    })
+}
+
+pub const PRESET_MAKERS: &[&str] = &["preset.create", "preset.update", "preset.duplicate", "preset.alias", "preset.import"];
+
+pub fn is_internal(id: &str) -> bool {
+    internal().iter().any(|c| c.id == id)
+}
+
+/// A command as `source` may run it: the public commands for every caller, the internal ones for the engine service only.
+pub fn get_as(id: &str, source: &str) -> Res<&'static Cmd> {
+    match internal().iter().find(|c| c.id == id) {
+        Some(c) if source == ENGINE_SOURCE => Ok(c),
+        Some(_) => Err(format!("{id} is internal to the engine and is not available to callers")),
+        None => get(id),
+    }
 }
 
 pub fn get(id: &str) -> Res<&'static Cmd> {

@@ -2,11 +2,11 @@
 
 Generated from the formencoder engine by `./formencoder agents sync`; do not edit by hand.
 
-96 commands in 24 namespaces. Every menu item and button in formencoder is one of these. Run one over MCP with its own tool (the `MCP` name on each line, in the full profile) or `execute {command, params}` (every profile), several as one undo step with `batch`, or from a shell as `./formencoder ID --name value` (`--help` after the id lists the flags). `describe_command ID` returns the JSON Schema. In the summaries `?` marks an optional parameter and `a|b` lists the accepted values. `refs` takes output ids, item ids, `#n` (the nth queue item), `selected` or `all`. Unknown parameters are refused with the schema in the message.
+94 commands in 23 namespaces. Every menu item and button in formencoder is one of these. Run one over MCP with its own tool (the `MCP` name on each line, in the full profile) or `execute {command, params}` (every profile), several as one undo step with `batch`, or from a shell as `./formencoder ID --name value` (`--help` after the id lists the flags). `describe_command ID` returns the JSON Schema. In the summaries `?` marks an optional parameter and `a|b` lists the accepted values. `refs` takes output ids, item ids, `#n` (the nth queue item), `selected` or `all`. Unknown parameters are refused with the schema in the message.
 
 ## Contents
 
-`queue` (26) `encode` (5) `preset` (11) `format` (3) `watch` (9) `ingest` (1) `proxy` (1) `analyze` (1) `media` (3) `captions` (4) `lut` (2) `family` (2) `publish` (1) `log` (2) `prefs` (5) `edit` (2) `history` (1) `ui` (4) `app` (2) `settings` (1) `metadata` (3) `plugin` (3) `shortcuts` (3) `tools` (1)
+`queue` (26) `encode` (5) `preset` (11) `format` (3) `watch` (9) `ingest` (1) `proxy` (1) `analyze` (1) `media` (3) `captions` (4) `lut` (2) `family` (1) `log` (2) `prefs` (5) `edit` (2) `history` (1) `ui` (4) `app` (2) `settings` (1) `metadata` (3) `plugin` (3) `shortcuts` (3) `tools` (1)
 
 ## queue
 
@@ -68,8 +68,9 @@ Generated from the formencoder engine by `./formencoder agents sync`; do not edi
   Joins clips, in the order given, into one source with one output; sizes and rates follow the first clip.
 - `queue.select` Select · Edit · query · MCP `queue_select`
   `{items?: array, outputs?: array}`
-- `queue.save` Save Queue · File · Cmd+S · query · MCP `queue_save`
-  `{path?: string}`
+- `queue.save` Save Queue · File · Cmd+S · MCP `queue_save`
+  `{path?: string, overwrite?: boolean}`
+  Saves the queue, to path when given. An existing file at path is replaced only with overwrite: true.
 - `queue.open` Open Queue · File · undoable, destructive · MCP `queue_open`
   `{path: string, append?: boolean}`
 
@@ -195,14 +196,6 @@ Generated from the formencoder engine by `./formencoder agents sync`; do not edi
 - `family.queue` Queue Family Source · File · undoable · MCP `family_queue`
   `{spec: object, preset?: string, format?: h264|hevc|av1|webm|quicktime|prores|prores_mxf|dnxhr_mxf|mxf_op1a|jpeg2000_mxf|as10|as11|..., settings?: object, folder?: string, outputs?: array, start?: boolean}`
   Queues a source described by the family bridge (family.add finds it in the app and calls this).
-- `family.resolved` Family Media Ready · File · query · MCP `family_resolved`
-  `{output: string, media?: object, error?: string}`
-  The service hands a waiting output the media the family app produced.
-
-## publish
-
-- `publish.result` Publish Result · Publish · MCP `publish_result`
-  `{output: string, results: array}`
 
 ## log
 

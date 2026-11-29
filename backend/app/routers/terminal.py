@@ -395,7 +395,10 @@ async def open_tab(request: Request) -> dict:
         if found.state != "runs":
             raise HTTPException(404, {"code": "not_installed", "message": finder.said(found), "install": PROGRAMS[kind]["install"]})
         path = found.path
-        argv = agent_lookup.start_argv([path, *(["--resume", resume] if resume else []), *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])])
+        try:
+            argv = agent_lookup.start_argv([path, *(["--resume", resume] if resume else []), *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])])
+        except agent_lookup.Refused as exc:
+            raise HTTPException(422, {"code": "refused", "message": str(exc)}) from None
     title = body.get("title") if isinstance(body.get("title"), str) else None
     cwd = body.get("cwd") if isinstance(body.get("cwd"), str) and kind != "antigravity" else None
     try:

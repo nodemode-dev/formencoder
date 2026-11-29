@@ -38,6 +38,13 @@ def query_ids() -> set[str]:
     return _query_ids
 
 
+def caller_source(name: Any, fallback: str) -> str:
+    text = str(name or "")[:60].strip()
+    if not text or text.lower() in WINDOW_SOURCES:
+        return fallback
+    return text
+
+
 def window_only(command: Any, params: Any, source: str) -> None:
     if source in WINDOW_SOURCES or command != "prefs.set" or not isinstance(params, dict) or not isinstance(params.get("values"), dict):
         return
@@ -126,6 +133,22 @@ async def family_add(p: dict, source: str) -> Any:
         if p.get(k) is not None:
             spec[k] = p[k]
     return await execute("family.queue", {"spec": spec, **{k: p[k] for k in _QUEUE_KEYS if k in p}}, source)
+
+
+async def _preset_id(name: Any) -> str | None:
+    """The id of the preset a name, alias or id stands for, so a stored link keeps pointing at that preset; an unknown
+    preset is refused."""
+    if name in (None, ""):
+        return None
+    if not isinstance(name, str):
+        raise RpcError("preset is the id or name of a preset (preset.list shows them)", -32602)
+    try:
+        row = await execute("preset.get", {"preset": name}, "engine")
+    except RpcError as exc:
+        raise RpcError(f"no preset {name!r} to link: {exc}", -32602) from None
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+        raise RpcError(f"no preset {name!r} to link", -32602)
+    return row["id"]
 
 
 async def fetch_ffmpeg() -> dict:
@@ -255,7 +278,7 @@ async def dispatch(method: str, params: Any, source: str = "ui") -> Any:
         if method == "family.linkFormcut":
             from . import links
 
-            return await _bridge(links.link_formcut, p.get("preset"), p.get("folder"), bool(p.get("start", True)))
+            return await _bridge(links.link_formcut, await _preset_id(p.get("preset")), p.get("folder"), bool(p.get("start", True)))
         if method == "family.unlinkFormcut":
             from . import links
 

@@ -4,6 +4,7 @@ import asyncio
 import itertools
 import json
 import os
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -16,6 +17,8 @@ UPLOADS = {"ftp", "s3", "webhook", "youtube", "vimeo", "facebook", "plugin"}
 WAIT = 120.0
 _ids = itertools.count(1)
 _destructive: dict[str, str] = {}
+_queries: set[str] = set()
+PRESET_MAKERS = ("preset.create", "preset.update", "preset.duplicate", "preset.alias", "preset.import")
 pending: dict[int, tuple[dict, Callable[[], Awaitable[Any]], asyncio.Future]] = {}
 decided: deque = deque(maxlen=200)
 activity: deque = deque(maxlen=300)
@@ -85,6 +88,8 @@ async def _load_registry() -> None:
     for r in rows:
         if (r.get("annotations") or {}).get("destructiveHint"):
             _destructive[r["id"]] = r.get("label") or r["id"]
+        if r.get("query"):
+            _queries.add(r["id"])
 
 
 def _settings_in(params: dict) -> list[dict]:
@@ -98,6 +103,56 @@ def _settings_in(params: dict) -> list[dict]:
     return found
 
 
+def _unread(what: str, exc: Any = None) -> str:
+    detail = f" ({_shown(exc)[:160]})" if exc else ""
+    return f"{what} could not be read{detail}, so it may publish"
+
+
+async def _engine_query(command: str, params: dict) -> Any:
+    return json.loads(await host.call(lambda e: e.execute(command, json.dumps(params), "engine")))
+
+
+async def _preset_settings(params: dict) -> tuple[list[dict], list[str]]:
+    """The settings of every preset the params name. A preset that cannot be read is a reason to ask (fail closed)."""
+    names = [params.get("preset")] + [o.get("preset") for o in params.get("outputs") or [] if isinstance(o, dict)]
+    found: list[dict] = []
+    why: list[str] = []
+    for name in sorted({n for n in names if isinstance(n, str) and n}):
+        try:
+            row = await _engine_query("preset.get", {"preset": name})
+        except Exception as exc:
+            why.append(_unread(f"the preset {_shown(name)}", exc))
+            continue
+        if isinstance(row, dict) and isinstance(row.get("settings"), dict):
+            found.append(row["settings"])
+        else:
+            why.append(_unread(f"the preset {_shown(name)}"))
+    return found, why
+
+
+async def _resolved_reasons(command: str, params: dict) -> list[str]:
+    """Whether the preset a preset command leaves publishes, as the engine works it out (preset.resolve, run only by the engine
+    service): an import reads the file the way preset.import reads it, an update applies its patch, a create from an output takes
+    that output's settings. The engine answers with a publish summary only, never the settings or the file."""
+    try:
+        row = await _engine_query("preset.resolve", {"command": command, "params": params})
+    except Exception as exc:
+        return [_unread("the preset settings", exc)]
+    if not isinstance(row, dict) or not isinstance(row.get("publishes"), bool) or not isinstance(row.get("destinations"), list):
+        return [_unread("the preset settings")]
+    kinds = {str(k) for k in row["destinations"]}
+    out = [f"it sends the encoded file to {k}" for k in sorted(kinds & UPLOADS)]
+    if "folder" in kinds:
+        out.append("it copies the encoded file into a folder")
+    if row.get("deletesLocal") is not False:
+        out.append("it deletes the local file after publishing")
+    return out
+
+
+def _shown(value: Any) -> str:
+    return re.sub(r"[\x00-\x1f\x7f]", "?", str(value))
+
+
 def _publish_reasons(settings: dict) -> list[str]:
     out = []
     dests = settings.get("publish")
@@ -109,6 +164,8 @@ def _publish_reasons(settings: dict) -> list[str]:
         kind = str(d.get("type") or "")
         if kind in UPLOADS:
             out.append(f"it sends the encoded file to {kind}")
+        if kind == "folder":
+            out.append(f"it copies the encoded file into {_shown(d.get('path') or 'a folder')}")
         if d.get("deleteLocal"):
             out.append("it deletes the local file after publishing")
     return out
@@ -119,12 +176,20 @@ async def reasons(command: str, params: dict) -> list[str]:
     why: list[str] = []
     if command in _destructive:
         why.append(f"{_destructive[command].rstrip('.')} deletes, clears or replaces something")
-    for s in _settings_in(params):
-        why += _publish_reasons(s)
+    if command not in _queries:
+        named, unread = await _preset_settings(params)
+        found = _settings_in(params) + named
+        why += unread
+        if command in PRESET_MAKERS:
+            why += await _resolved_reasons(command, params)
+        for s in found:
+            why += _publish_reasons(s)
     if command == "queue.setOutput" and isinstance(params.get("path"), str) and params["path"]:
         target = Path(os.path.expanduser(params["path"]))
         if target.exists():
-            why.append(f"it would overwrite {target}")
+            why.append(f"it would overwrite {_shown(target)}")
+    if command == "queue.save" and params.get("overwrite") is True:
+        why.append(f"it may overwrite {_shown(params.get('path') or 'a saved queue')}")
     if command in ("watch.setOutput", "watch.addOutput") and params.get("folder") not in (None, ""):
         why.append("it changes where a watch folder writes its files")
     if command == "watch.chain":
@@ -132,17 +197,31 @@ async def reasons(command: str, params: dict) -> list[str]:
     return sorted(set(why))
 
 
-async def guard(client: str, label: str, why: list[str], params: Any, run: Callable[[], Awaitable[Any]]) -> Any:
-    if not why:
-        return await run()
-    if full_faith():
-        return await run()
+def _register(client: str, label: str, why: list[str], params: Any, run: Callable[[], Awaitable[Any]]) -> tuple[dict, asyncio.Future]:
     rid = next(_ids)
     request = {"id": rid, "client": client, "action": label, "params": _short(params, 600), "why": why, "created": time.time(), "status": "pending",
                "summary": f"{client} asks to run {label}: {'; '.join(why)}"}
     fut: asyncio.Future = asyncio.get_running_loop().create_future()
     pending[rid] = (request, run, fut)
     _changed()
+    return request, fut
+
+
+async def ask_later(client: str, label: str, why: list[str], params: Any, run: Callable[[], Awaitable[Any]]) -> dict:
+    """For a caller that cannot wait (a webhook): run now when nothing needs asking or full faith is on, otherwise leave the
+    request in the Agent Connect panel, where approving it runs it, and answer at once with its id."""
+    if not why or full_faith():
+        return {"result": await run()}
+    request, _fut = _register(client, label, why, params, run)
+    return {"pendingApproval": request["id"], "why": why, "summary": request["summary"]}
+
+
+async def guard(client: str, label: str, why: list[str], params: Any, run: Callable[[], Awaitable[Any]]) -> Any:
+    if not why:
+        return await run()
+    if full_faith():
+        return await run()
+    request, fut = _register(client, label, why, params, run)
     if not host.bus.windows():
         raise Pending(request)
     try:
