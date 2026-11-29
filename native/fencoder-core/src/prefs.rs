@@ -44,7 +44,7 @@ pub fn descriptions() -> Value {
         "defaultPreset": "Preset given to sources added without one",
         "logFolder": "Folder for the encoding and error logs (empty: the data folder's logs)",
         "hwDecode": "Decode sources on the GPU when it can (auto, off)",
-        "cacheFolder": "Media cache folder for previews, thumbnails, plans and work files (empty: the data folder's cache)",
+        "cacheFolder": "Folder that holds the media cache for previews, thumbnails, plans and work files, in a Formencoder Cache folder of its own that trimming keeps to (empty: the data folder's cache)",
         "cacheLimitGB": "Largest size the media cache may grow to before the oldest files are removed",
         "memoryReserveGB": "Memory to leave for other applications: no further parallel encode starts while less than this is free",
         "openh264": "Use Cisco's OpenH264 for software H.264 when it is downloaded (off: formencoder never loads it)",
