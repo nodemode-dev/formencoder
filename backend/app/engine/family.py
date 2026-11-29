@@ -83,7 +83,7 @@ def locate(app: str) -> dict:
                     candidates.append(("engine.json", url.rstrip("/")))
         except (OSError, ValueError):
             continue
-    if app in _started_urls:
+    if app in _started_urls and _started.get(app) is not None and _started[app].poll() is None:
         candidates.append(("started here", _started_urls[app]))
     candidates.append(("default port", f"http://127.0.0.1:{spec['port']}"))
     for how, url in candidates:
@@ -150,6 +150,8 @@ def start_headless(app: str, wait: float = 90.0) -> dict:
             where["started"] = True
             return where
         if proc.poll() is not None:
+            _started.pop(app, None)
+            _started_urls.pop(app, None)
             raise ValueError(f"{app}'s engine exited ({proc.returncode}); see {log}")
         time.sleep(0.5)
     proc.terminate()
