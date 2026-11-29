@@ -265,8 +265,6 @@ pub fn all() -> &'static Vec<Cmd> {
               "Removes the oldest cache files until the cache is under its limit (all: everything not in use by a running encode).", cache_clean),
             c("family.queue", "Queue Family Source", "File", p!("spec" => ob(), "preset" => preset_s(), "format" => format_s(), "settings" => ob(), "folder" => st(), "outputs" => objs(), "start" => bo()), &["spec"], true, false, "",
               "Queues a source described by the family bridge (family.add finds it in the app and calls this).", family_queue),
-            c("family.resolved", "Family Media Ready", "File", p!("output" => st(), "media" => ob(), "error" => st()), &["output"], false, true, "", "The service hands a waiting output the media the family app produced.", family_resolved),
-            c("publish.result", "Publish Result", "Publish", p!("output" => st(), "results" => json!({"type": "array"})), &["output", "results"], false, false, "", "", publish_result),
             c("edit.undo", "Undo", "Edit", p!(), &[], false, false, "Cmd+Z", "", undo),
             c("edit.redo", "Redo", "Edit", p!(), &[], false, false, "Cmd+Shift+Z", "", redo),
             c("history.list", "History", "Edit", p!(), &[], false, true, "", "", history),
@@ -288,7 +286,11 @@ fn internal() -> &'static Vec<Cmd> {
     static C: OnceLock<Vec<Cmd>> = OnceLock::new();
     C.get_or_init(|| {
         vec![Cmd { id: "preset.resolve", label: "Preset Publish Summary", menu: "", params: p!("command" => en(PRESET_MAKERS), "params" => ob()), required: &["command"], undoable: false, query: true, shortcut: "",
-            doc: "Whether the preset a preset command leaves would publish, and to which kinds of destination, worked out without changing anything.", run: preset_resolve }]
+            doc: "Whether the preset a preset command leaves would publish, and to which kinds of destination, worked out without changing anything.", run: preset_resolve },
+        Cmd { id: "family.resolved", label: "Family Media Ready", menu: "", params: p!("output" => st(), "media" => ob(), "error" => st()), required: &["output"], undoable: false, query: true, shortcut: "",
+            doc: "The service hands a waiting output the media the family app produced.", run: family_resolved },
+        Cmd { id: "publish.result", label: "Publish Result", menu: "", params: p!("output" => st(), "results" => json!({"type": "array"})), required: &["output", "results"], undoable: false, query: false, shortcut: "",
+            doc: "The service reports what publishing an output did.", run: publish_result }]
     })
 }
 

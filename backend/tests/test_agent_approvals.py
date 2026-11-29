@@ -286,21 +286,48 @@ def test_an_outside_caller_cannot_resolve_preset_settings(client, allowed, tmp_p
     assert "error" in out and "webhook" not in json.dumps(out), out
 
 
-def test_preset_resolution_is_not_offered_to_agents():
+SERVICE_ONLY = {"preset.resolve": "preset_resolve", "family.resolved": "family_resolved", "publish.result": "publish_result"}
+SERVICE_CALLS = [("family.resolved", {"output": "o-none", "error": "x"}), ("publish.result", {"output": "o-none", "results": [{"ok": True}]})]
+
+
+@pytest.mark.parametrize("command,params", SERVICE_CALLS)
+@pytest.mark.parametrize("source", ["agent", "mcp:agent", "cli", "ui", "test", "desktop"])
+def test_only_the_engine_hands_back_service_answers(command, params, source):
+    from app.engine import rpc as engine_rpc
+
+    with pytest.raises(engine_rpc.RpcError) as raised:
+        asyncio.run(engine_rpc.execute(command, params, source))
+    assert "internal to the engine" in str(raised.value)
+    with pytest.raises(engine_rpc.RpcError):
+        asyncio.run(engine_rpc.batch([{"command": command, "params": params}], None, False, source))
+
+
+@pytest.mark.parametrize("command,params", SERVICE_CALLS)
+def test_an_outside_caller_cannot_hand_back_service_answers(client, allowed, command, params):
+    for method, body in (("command.execute", {"command": command, "params": params}), ("command.batch", {"steps": [{"command": command, "params": params}], "atomic": False})):
+        for source in ("cli", "engine"):
+            out = client.post("/api/rpc", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": body}, headers={LOCAL_HEADER: "1", "x-formencoder-source": source}).json()
+            assert "error" in out and not waits(out), out
+            assert "internal to the engine" in out["error"]["message"], out
+
+
+def test_engine_service_commands_are_not_offered_to_agents():
     import fe_core
 
     from conftest import REPO, tool_catalogue
 
     engine = fe_core.Engine()
-    assert "preset.resolve" not in {r["id"] for r in json.loads(engine.command_list(None, False))}
-    assert not engine.is_command("preset.resolve")
-    with pytest.raises(ValueError):
-        engine.describe("preset.resolve")
-    assert "preset_resolve" not in {t["name"] for t in tool_catalogue()}
+    listed = {r["id"] for r in json.loads(engine.command_list(None, False))}
+    tools = {t["name"] for t in tool_catalogue()}
     manifest = json.loads((REPO / "agents" / "manifest.json").read_text(encoding="utf-8"))
-    assert not any("preset_resolve" in v for v in manifest["mcp"].values() if isinstance(v, list))
-    for doc in (REPO / ".claude" / "skills" / "formencoder-harness" / "references").glob("*.md"):
-        assert "preset.resolve" not in doc.read_text(encoding="utf-8"), doc
+    docs = [doc.read_text(encoding="utf-8") for doc in (REPO / ".claude" / "skills" / "formencoder-harness" / "references").glob("*.md")]
+    for command, tool in SERVICE_ONLY.items():
+        assert command not in listed and not engine.is_command(command), command
+        with pytest.raises(ValueError):
+            engine.describe(command)
+        assert tool not in tools, tool
+        assert not any(tool in v for v in manifest["mcp"].values() if isinstance(v, list)), tool
+        assert not any(f"`{command}`" in d for d in docs), command
 
 
 def test_a_formcut_link_keeps_the_preset_id_and_refuses_an_unknown_preset():

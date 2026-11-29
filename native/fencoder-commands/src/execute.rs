@@ -171,6 +171,36 @@ mod tests {
         assert!(e.execute("preset.resolve", import_call(&path), "engine").is_ok());
     }
 
+    const SERVICE_ONLY: &[&str] = &["preset.resolve", "family.resolved", "publish.result"];
+
+    #[test]
+    fn service_answers_are_refused_to_every_caller_but_the_engine() {
+        let _ = scratch();
+        let mut e = Engine::new();
+        let calls = [("family.resolved", json!({"output": "o-none", "error": "x"})), ("publish.result", json!({"output": "o-none", "results": [{"ok": true}]}))];
+        for (id, params) in calls {
+            for source in ["agent", "mcp:agent", "cli", "ui", "desktop", "test", ""] {
+                let refused = e.execute(id, params.clone(), source).unwrap_err();
+                assert!(refused.contains("internal to the engine"), "{id} {source}: {refused}");
+                assert!(e.batch(&[json!({"command": id, "params": params.clone()})], None, false, source).is_err(), "{id} {source}");
+            }
+            assert!(e.runtime.get("o-none").is_none(), "{id} changed the engine for an outside caller");
+        }
+        assert!(e.execute("publish.result", json!({"output": "o-none", "results": [{"ok": true}]}), "engine").is_ok());
+        assert!(e.execute("family.resolved", json!({"output": "o-none", "error": "x"}), "engine").unwrap_err().contains("not waiting"));
+    }
+
+    #[test]
+    fn service_answers_are_not_listed_or_described() {
+        let rows = commands::listing(None, true);
+        let menus = commands::menus().to_string();
+        for id in SERVICE_ONLY {
+            assert!(commands::get(id).is_err() && commands::is_internal(id), "{id}");
+            assert!(!rows.iter().any(|r| r["id"] == *id || r["mcpName"] == id.replace('.', "_")), "{id}");
+            assert!(!menus.contains(id), "{id}");
+        }
+    }
+
     #[test]
     fn preset_resolution_is_not_listed_or_described() {
         assert!(commands::get("preset.resolve").is_err());
