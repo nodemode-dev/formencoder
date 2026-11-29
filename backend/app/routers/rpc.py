@@ -7,6 +7,7 @@ from ..agent import approvals, consent
 from ..engine import rpc
 
 router = APIRouter(tags=["rpc"])
+QUEUEING = ("family.add", "family.addLink", "family.linkFormcut")
 
 
 def _label(message) -> str:
@@ -29,6 +30,8 @@ async def _reasons(message) -> list[str]:
     p = message.get("params") or {}
     if message.get("method") == "command.execute":
         return await approvals.reasons(str(p.get("command") or ""), p.get("params") or {})
+    if message.get("method") in QUEUEING:
+        return await approvals.reasons("family.queue", p)
     if message.get("method") == "command.batch":
         out = []
         for s in p.get("steps") or []:

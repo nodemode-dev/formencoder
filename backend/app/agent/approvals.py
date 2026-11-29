@@ -98,6 +98,19 @@ def _settings_in(params: dict) -> list[dict]:
     return found
 
 
+async def _preset_settings(params: dict) -> list[dict]:
+    names = [params.get("preset")] + [o.get("preset") for o in params.get("outputs") or [] if isinstance(o, dict)]
+    found = []
+    for name in {n for n in names if isinstance(n, str) and n}:
+        try:
+            row = json.loads(await host.call(lambda e, n=name: e.execute("preset.get", json.dumps({"preset": n}), "engine")))
+        except Exception:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("settings"), dict):
+            found.append(row["settings"])
+    return found
+
+
 def _publish_reasons(settings: dict) -> list[str]:
     out = []
     dests = settings.get("publish")
@@ -119,7 +132,7 @@ async def reasons(command: str, params: dict) -> list[str]:
     why: list[str] = []
     if command in _destructive:
         why.append(f"{_destructive[command].rstrip('.')} deletes, clears or replaces something")
-    for s in _settings_in(params):
+    for s in _settings_in(params) + await _preset_settings(params):
         why += _publish_reasons(s)
     if command == "queue.setOutput" and isinstance(params.get("path"), str) and params["path"]:
         target = Path(os.path.expanduser(params["path"]))

@@ -514,6 +514,8 @@ def _commands_of(name: str, args: dict) -> list[tuple[str, dict]]:
         return [("queue.setSettings", {"settings": args["settings"]})]
     if name == "encode":
         return [("queue.addSource", args)]
+    if name == "family" and args.get("action") in ("add", "addLink", "linkFormcut"):
+        return [("family.queue", args)]
     return []
 
 
