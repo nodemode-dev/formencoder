@@ -4,6 +4,7 @@ import json
 import os
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -82,6 +83,8 @@ def locate(app: str) -> dict:
                     candidates.append(("engine.json", url.rstrip("/")))
         except (OSError, ValueError):
             continue
+    if app in _started_urls:
+        candidates.append(("started here", _started_urls[app]))
     candidates.append(("default port", f"http://127.0.0.1:{spec['port']}"))
     for how, url in candidates:
         health = _health(url, spec["header"])
@@ -95,6 +98,13 @@ def discover() -> list[dict]:
 
 
 _started: dict[str, subprocess.Popen] = {}
+_started_urls: dict[str, str] = {}
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def engine_command(app: str) -> list[str] | None:
@@ -125,7 +135,10 @@ def start_headless(app: str, wait: float = 90.0) -> dict:
     if not cmd:
         raise ValueError(f"{app} is not running and its engine was not found (looked for {app}-engine on the PATH and in the usual install folders; {app.upper()}_ENGINE names it)")
     log = config.sub("logs") / f"{app}-engine.log"
-    env = {**os.environ, f"{app.upper()}_PORT": "0"}
+    port = 0 if APPS[app]["records"] else _free_port()
+    env = {**os.environ, f"{app.upper()}_PORT": str(port)}
+    if port:
+        _started_urls[app] = f"http://127.0.0.1:{port}"
     flags = 0x08000000 if os.name == "nt" else 0
     with open(log, "ab") as out:
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, creationflags=flags, start_new_session=os.name != "nt")
@@ -139,6 +152,9 @@ def start_headless(app: str, wait: float = 90.0) -> dict:
         if proc.poll() is not None:
             raise ValueError(f"{app}'s engine exited ({proc.returncode}); see {log}")
         time.sleep(0.5)
+    proc.terminate()
+    _started.pop(app, None)
+    _started_urls.pop(app, None)
     raise ValueError(f"{app}'s engine did not answer within {int(wait)} s; see {log}")
 
 
@@ -147,6 +163,7 @@ def stop_started() -> None:
         if proc.poll() is None:
             proc.terminate()
     _started.clear()
+    _started_urls.clear()
 
 
 def _need(app: str) -> dict:
