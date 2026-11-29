@@ -45,6 +45,19 @@ def _copy_skill(to: Path, dry: bool, said: list) -> None:
         shutil.copytree(skill, to)
 
 
+def _add_claude(claude: str, cmd: str, args: list, line: str, dry: bool, said: list) -> None:
+    env = agent_programs.child_env(claude, base=dict(os.environ))
+    have = agent_lookup.run([claude, "mcp", "get", NAME], env, 60)
+    if have.returncode == 0 and cmd in have.stdout and "--profile" in have.stdout:
+        said.append(f"  MCP server {NAME} already set (user scope)")
+        return
+    said.append(f"  claude mcp add --scope user {NAME} -- {line}")
+    if not dry:
+        if have.returncode == 0:
+            agent_lookup.run([claude, "mcp", "remove", NAME, "--scope", "user"], env, 60)
+        agent_lookup.run([claude, "mcp", "add", "--scope", "user", NAME, "--", cmd, *args], env, 60).check_returncode()
+
+
 def install_claude(home: Path, dry: bool, said: list) -> None:
     said.append("Claude Code:")
     cmd = launch()
@@ -53,16 +66,10 @@ def install_claude(home: Path, dry: bool, said: list) -> None:
     found = agent_programs.usable("claude")
     claude = found.path if found.state == "runs" else None
     if claude:
-        env = agent_programs.child_env(claude, base=dict(os.environ))
-        have = agent_lookup.run([claude, "mcp", "get", NAME], env, 60)
-        if have.returncode == 0 and cmd in have.stdout and "--profile" in have.stdout:
-            said.append(f"  MCP server {NAME} already set (user scope)")
-        else:
-            said.append(f"  claude mcp add --scope user {NAME} -- {line}")
-            if not dry:
-                if have.returncode == 0:
-                    agent_lookup.run([claude, "mcp", "remove", NAME, "--scope", "user"], env, 60)
-                agent_lookup.run([claude, "mcp", "add", "--scope", "user", NAME, "--", cmd, *args], env, 60).check_returncode()
+        try:
+            _add_claude(claude, cmd, args, line, dry, said)
+        except agent_lookup.Refused as exc:
+            said.append(f"  {exc} Run it yourself: claude mcp add --scope user {NAME} -- {line}")
     else:
         said.append(f"  {agent_programs.said(found)} Once it starts, run: claude mcp add --scope user {NAME} -- {line}")
     _copy_skill(home / ".claude" / "skills" / SKILL, dry, said)
