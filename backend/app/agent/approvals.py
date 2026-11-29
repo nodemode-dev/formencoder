@@ -130,16 +130,23 @@ async def _preset_settings(params: dict) -> tuple[list[dict], list[str]]:
     return found, why
 
 
-async def _resolved_settings(command: str, params: dict) -> tuple[list[dict], list[str]]:
-    """The settings a preset command leaves in its preset, as the engine works them out (preset.resolve): an import reads the
-    file the way preset.import reads it, an update applies its patch, a create from an output takes that output's settings."""
+async def _resolved_reasons(command: str, params: dict) -> list[str]:
+    """Whether the preset a preset command leaves publishes, as the engine works it out (preset.resolve, run only by the engine
+    service): an import reads the file the way preset.import reads it, an update applies its patch, a create from an output takes
+    that output's settings. The engine answers with a publish summary only, never the settings or the file."""
     try:
         row = await _engine_query("preset.resolve", {"command": command, "params": params})
     except Exception as exc:
-        return [], [_unread("the preset settings", exc)]
-    if isinstance(row, dict) and isinstance(row.get("settings"), dict):
-        return [row["settings"]], []
-    return [], [_unread("the preset settings")]
+        return [_unread("the preset settings", exc)]
+    if not isinstance(row, dict) or not isinstance(row.get("publishes"), bool) or not isinstance(row.get("destinations"), list):
+        return [_unread("the preset settings")]
+    kinds = {str(k) for k in row["destinations"]}
+    out = [f"it sends the encoded file to {k}" for k in sorted(kinds & UPLOADS)]
+    if "folder" in kinds:
+        out.append("it copies the encoded file into a folder")
+    if row.get("deletesLocal") is not False:
+        out.append("it deletes the local file after publishing")
+    return out
 
 
 def _shown(value: Any) -> str:
@@ -174,9 +181,7 @@ async def reasons(command: str, params: dict) -> list[str]:
         found = _settings_in(params) + named
         why += unread
         if command in PRESET_MAKERS:
-            resolved, unread = await _resolved_settings(command, params)
-            found += resolved
-            why += unread
+            why += await _resolved_reasons(command, params)
         for s in found:
             why += _publish_reasons(s)
     if command == "queue.setOutput" and isinstance(params.get("path"), str) and params["path"]:

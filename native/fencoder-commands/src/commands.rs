@@ -210,7 +210,6 @@ pub fn all() -> &'static Vec<Cmd> {
             c("preset.newGroup", "Create Group", "Preset", p!("name" => st()), &["name"], false, false, "Cmd+G", "", preset_group),
             c("preset.alias", "Create Alias", "Preset", p!("preset" => preset_s(), "alias" => st()), &["preset"], false, false, "", "", preset_alias),
             c("preset.import", "Import Preset...", "Preset", p!("path" => st(), "group" => st()), &["path"], false, false, "", "Imports a .fepreset, a JSON settings file, or a Media Encoder .epr (format, frame size, frame rate, bitrates and sample rate are read).", preset_import),
-            c("preset.resolve", "Resolve Preset Settings", "Preset", p!("command" => en(&["preset.create", "preset.update", "preset.duplicate", "preset.alias", "preset.import"]), "params" => ob()), &["command"], false, true, "", "The settings a preset command would leave in its preset, worked out without changing anything.", preset_resolve),
             c("preset.export", "Export Preset...", "Preset", p!("preset" => preset_s(), "path" => st()), &["preset", "path"], false, false, "", "", preset_export),
             c("preset.reveal", "Reveal Preset Folder", "Preset", p!(), &[], false, true, "", "", preset_reveal),
             c("ingest.copy", "Ingest...", "File", p!("paths" => paths_s(), "destination" => st(), "verify" => en(&["size", "md5", "bit"]), "preset" => preset_s(), "transcodeFolder" => st(), "start" => bo()), &["paths", "destination"], true, false, "",
@@ -279,6 +278,33 @@ pub fn all() -> &'static Vec<Cmd> {
             c("app.status", "Status", "Help", p!(), &[], false, true, "", "", app_status),
         ]
     })
+}
+
+/// The source the engine service uses for its own calls; callers from outside can never claim it (rpc.caller_source).
+pub const ENGINE_SOURCE: &str = "engine";
+
+/// Commands only the engine service itself runs: never listed, described, put in a menu or offered as a tool.
+fn internal() -> &'static Vec<Cmd> {
+    static C: OnceLock<Vec<Cmd>> = OnceLock::new();
+    C.get_or_init(|| {
+        vec![Cmd { id: "preset.resolve", label: "Preset Publish Summary", menu: "", params: p!("command" => en(PRESET_MAKERS), "params" => ob()), required: &["command"], undoable: false, query: true, shortcut: "",
+            doc: "Whether the preset a preset command leaves would publish, and to which kinds of destination, worked out without changing anything.", run: preset_resolve }]
+    })
+}
+
+pub const PRESET_MAKERS: &[&str] = &["preset.create", "preset.update", "preset.duplicate", "preset.alias", "preset.import"];
+
+pub fn is_internal(id: &str) -> bool {
+    internal().iter().any(|c| c.id == id)
+}
+
+/// A command as `source` may run it: the public commands for every caller, the internal ones for the engine service only.
+pub fn get_as(id: &str, source: &str) -> Res<&'static Cmd> {
+    match internal().iter().find(|c| c.id == id) {
+        Some(c) if source == ENGINE_SOURCE => Ok(c),
+        Some(_) => Err(format!("{id} is internal to the engine and is not available to callers")),
+        None => get(id),
+    }
 }
 
 pub fn get(id: &str) -> Res<&'static Cmd> {

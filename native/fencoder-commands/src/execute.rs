@@ -11,7 +11,7 @@ pub trait Execute {
 
 impl Execute for Engine {
     fn execute(&mut self, id: &str, params: Value, source: &str) -> Res {
-        let cmd = commands::get(id)?;
+        let cmd = commands::get_as(id, source)?;
         let params = commands::check(cmd, params)?;
         if source == "ui" {
             self.last_interaction = now();
@@ -59,12 +59,17 @@ impl Execute for Engine {
     }
 
     fn batch(&mut self, steps: &[Value], label: Option<&str>, atomic: bool, source: &str) -> Res {
+        for step in steps {
+            if let Some(cid) = step["command"].as_str().filter(|c| commands::is_internal(c)) {
+                commands::get_as(cid, source)?;
+            }
+        }
         let before = self.doc.clone();
         let mut results: Vec<Value> = Vec::new();
         for (n, step) in steps.iter().enumerate() {
             let cid = step["command"].as_str().unwrap_or("");
             let params = resolve_refs(&step["params"], &results);
-            let outcome = commands::get(cid).and_then(|c| commands::check(c, if params.is_null() { json!({}) } else { params }).and_then(|p| (c.run)(self, &p)));
+            let outcome = commands::get_as(cid, source).and_then(|c| commands::check(c, if params.is_null() { json!({}) } else { params }).and_then(|p| (c.run)(self, &p)));
             match outcome {
                 Ok(v) => results.push(v),
                 Err(e) => {
@@ -112,5 +117,90 @@ fn resolve_refs(v: &Value, results: &[Value]) -> Value {
         Value::Array(a) => Value::Array(a.iter().map(|x| resolve_refs(x, results)).collect()),
         Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), resolve_refs(x, results))).collect()),
         other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    use serde_json::{Value, json};
+
+    use super::Execute;
+    use crate::commands;
+    use crate::engine::Engine;
+
+    const MARKER: &str = "text-that-stays-in-the-file";
+
+    fn scratch() -> &'static PathBuf {
+        static DIR: OnceLock<PathBuf> = OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir = std::env::temp_dir().join(format!("fencoder-commands-test-{}", std::process::id()));
+            std::fs::create_dir_all(dir.join("home")).unwrap();
+            // SAFETY: set once, before any engine in this test binary reads the environment.
+            unsafe {
+                std::env::set_var("HOME", dir.join("home"));
+                std::env::set_var("FORMENCODER_DATA_DIR", dir.join("data"));
+                std::env::set_var("FORMENCODER_FFMPEG_AUTO", "0");
+            }
+            dir
+        })
+    }
+
+    fn preset_file(name: &str, settings: Value) -> String {
+        let path = scratch().join(name);
+        std::fs::write(&path, json!({"name": MARKER, "settings": settings}).to_string()).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    fn import_call(path: &str) -> Value {
+        json!({"command": "preset.import", "params": {"path": path}})
+    }
+
+    #[test]
+    fn preset_resolution_is_refused_to_every_caller_but_the_engine() {
+        let path = preset_file("sends.fepreset", json!({"format": "h264", "publish": [{"type": "webhook", "url": "https://example.com/hook"}]}));
+        let mut e = Engine::new();
+        for source in ["agent", "mcp:agent", "cli", "ui", "desktop", "test", ""] {
+            let refused = e.execute("preset.resolve", import_call(&path), source).unwrap_err();
+            assert!(!refused.contains("webhook") && !refused.contains(MARKER), "{source}: {refused}");
+            let batch = e.batch(&[json!({"command": "preset.resolve", "params": import_call(&path)})], None, false, source);
+            assert!(batch.is_err(), "{source}: {batch:?}");
+        }
+        assert!(e.execute("preset.resolve", import_call(&path), "engine").is_ok());
+    }
+
+    #[test]
+    fn preset_resolution_is_not_listed_or_described() {
+        assert!(commands::get("preset.resolve").is_err());
+        assert!(!commands::listing(None, true).iter().any(|r| r["id"] == "preset.resolve" || r["mcpName"] == "preset_resolve"));
+        assert!(!commands::listing(Some("resolve"), false).iter().any(|r| r["id"] == "preset.resolve"));
+        assert!(!commands::menus().to_string().contains("preset.resolve"));
+    }
+
+    #[test]
+    fn preset_resolution_returns_the_publish_summary_only() {
+        let folder = scratch().join(MARKER).to_string_lossy().into_owned();
+        let path = preset_file("folder.fepreset", json!({"format": "h264", "comments": MARKER, "publish": [{"type": "folder", "path": folder, "deleteLocal": true}, {"type": "youtube"}, {"type": MARKER}]}));
+        let mut e = Engine::new();
+        let row = e.execute("preset.resolve", import_call(&path), "engine").unwrap();
+        assert_eq!(row, json!({"publishes": true, "destinations": ["folder", "other", "youtube"], "deletesLocal": true}));
+        assert!(!row.to_string().contains(MARKER));
+        let quiet = preset_file("quiet.fepreset", json!({"format": "h264"}));
+        assert_eq!(e.execute("preset.resolve", import_call(&quiet), "engine").unwrap(), json!({"publishes": false, "destinations": [], "deletesLocal": false}));
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_preset_is_not_echoed_back() {
+        let path = scratch().join("notes.txt");
+        std::fs::write(&path, format!("{MARKER} {{")).unwrap();
+        let path = path.to_string_lossy().into_owned();
+        let mut e = Engine::new();
+        let refused = e.execute("preset.resolve", import_call(&path), "engine").unwrap_err();
+        assert!(!refused.contains(MARKER) && !refused.contains(&path), "{refused}");
+        let missing = scratch().join("missing.fepreset").to_string_lossy().into_owned();
+        let refused = e.execute("preset.resolve", import_call(&missing), "engine").unwrap_err();
+        assert!(!refused.contains(&missing), "{refused}");
     }
 }

@@ -2,11 +2,11 @@
 
 Generated from the formencoder engine by `./formencoder agents sync`; do not edit by hand.
 
-97 commands in 24 namespaces. Every menu item and button in formencoder is one of these. Run one over MCP with its own tool (the `MCP` name on each line, in the full profile) or `execute {command, params}` (every profile), several as one undo step with `batch`, or from a shell as `./formencoder ID --name value` (`--help` after the id lists the flags). `describe_command ID` returns the JSON Schema. In the summaries `?` marks an optional parameter and `a|b` lists the accepted values. `refs` takes output ids, item ids, `#n` (the nth queue item), `selected` or `all`. Unknown parameters are refused with the schema in the message.
+96 commands in 24 namespaces. Every menu item and button in formencoder is one of these. Run one over MCP with its own tool (the `MCP` name on each line, in the full profile) or `execute {command, params}` (every profile), several as one undo step with `batch`, or from a shell as `./formencoder ID --name value` (`--help` after the id lists the flags). `describe_command ID` returns the JSON Schema. In the summaries `?` marks an optional parameter and `a|b` lists the accepted values. `refs` takes output ids, item ids, `#n` (the nth queue item), `selected` or `all`. Unknown parameters are refused with the schema in the message.
 
 ## Contents
 
-`queue` (26) `encode` (5) `preset` (12) `format` (3) `watch` (9) `ingest` (1) `proxy` (1) `analyze` (1) `media` (3) `captions` (4) `lut` (2) `family` (2) `publish` (1) `log` (2) `prefs` (5) `edit` (2) `history` (1) `ui` (4) `app` (2) `settings` (1) `metadata` (3) `plugin` (3) `shortcuts` (3) `tools` (1)
+`queue` (26) `encode` (5) `preset` (11) `format` (3) `watch` (9) `ingest` (1) `proxy` (1) `analyze` (1) `media` (3) `captions` (4) `lut` (2) `family` (2) `publish` (1) `log` (2) `prefs` (5) `edit` (2) `history` (1) `ui` (4) `app` (2) `settings` (1) `metadata` (3) `plugin` (3) `shortcuts` (3) `tools` (1)
 
 ## queue
 
@@ -112,9 +112,6 @@ Generated from the formencoder engine by `./formencoder agents sync`; do not edi
 - `preset.import` Import Preset · Preset · MCP `preset_import`
   `{path: string, group?: string}`
   Imports a .fepreset, a JSON settings file, or a Media Encoder .epr (format, frame size, frame rate, bitrates and sample rate are read).
-- `preset.resolve` Resolve Preset Settings · Preset · query · MCP `preset_resolve`
-  `{command: preset.create|preset.update|preset.duplicate|preset.alias|preset.import, params?: object}`
-  The settings a preset command would leave in its preset, worked out without changing anything.
 - `preset.export` Export Preset · Preset · MCP `preset_export`
   `{preset: string, path: string}`
 - `preset.reveal` Reveal Preset Folder · Preset · query · MCP `preset_reveal`

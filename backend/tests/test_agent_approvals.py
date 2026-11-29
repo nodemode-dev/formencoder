@@ -185,8 +185,8 @@ def test_an_update_is_checked_on_the_settings_it_leaves(client, allowed):
     made = asyncio.run(engine_rpc.execute("preset.create", {"name": "Quiet", "settings": {"format": "h264"}}, "test"))
     params = {"preset": made["preset"], "settings": {"publish": [{"type": "youtube"}]}}
     try:
-        row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.update", "params": params}, "test"))
-        assert row["settings"]["format"] == "h264" and row["settings"]["publish"][0]["type"] == "youtube"
+        row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.update", "params": params}, "engine"))
+        assert row == {"publishes": True, "destinations": ["youtube"], "deletesLocal": False}
         assert "it sends the encoded file to youtube" in asyncio.run(approvals.reasons("preset.update", params))
         assert asyncio.run(approvals.reasons("preset.update", {"preset": made["preset"], "name": "Still Quiet"})) == []
     finally:
@@ -224,15 +224,83 @@ def test_an_imported_preset_is_read_the_way_the_engine_reads_it(tmp_path, monkey
 
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "Sends.fepreset").write_text(json.dumps({"name": "Sends", "settings": PUBLISHING}), encoding="utf-8")
-    row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": "~/Sends.fepreset"}}, "test"))
-    assert row["settings"]["publish"][0]["type"] == "webhook"
+    row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": "~/Sends.fepreset"}}, "engine"))
+    assert row == {"publishes": True, "destinations": ["webhook"], "deletesLocal": False}
 
 
-def test_resolving_preset_settings_is_a_query():
+def test_resolving_preset_settings_returns_only_the_publish_summary(tmp_path):
+    from app.engine import rpc as engine_rpc
+
+    marker = "settings-text-that-stays-in-the-file"
+    settings = {"format": "h264", "comments": marker, "publish": [{"type": "folder", "path": str(tmp_path / marker), "deleteLocal": True}, {"type": marker}]}
+    (tmp_path / "Folder.fepreset").write_text(json.dumps({"name": marker, "settings": settings}), encoding="utf-8")
+    row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": str(tmp_path / "Folder.fepreset")}}, "engine"))
+    assert row == {"publishes": True, "destinations": ["folder", "other"], "deletesLocal": True}
+    assert marker not in json.dumps(row)
+    quiet = tmp_path / "Quiet.fepreset"
+    quiet.write_text(json.dumps({"settings": {"format": "h264"}}), encoding="utf-8")
+    row = asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": str(quiet)}}, "engine"))
+    assert row == {"publishes": False, "destinations": [], "deletesLocal": False}
+
+
+def test_a_file_that_is_not_a_preset_is_not_echoed_back(tmp_path):
+    from app.agent import approvals
+    from app.engine import rpc as engine_rpc
+
+    marker = "plain-text-that-stays-in-the-file"
+    other = tmp_path / "notes.txt"
+    other.write_text(marker + " {", encoding="utf-8")
+    with pytest.raises(engine_rpc.RpcError) as raised:
+        asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": str(other)}}, "engine"))
+    assert marker not in str(raised.value) and str(other) not in str(raised.value)
+    missing = tmp_path / "missing.fepreset"
+    with pytest.raises(engine_rpc.RpcError) as raised:
+        asyncio.run(engine_rpc.execute("preset.resolve", {"command": "preset.import", "params": {"path": str(missing)}}, "engine"))
+    assert str(missing) not in str(raised.value)
+    why = asyncio.run(approvals.reasons("preset.import", {"path": str(other)}))
+    assert any("could not be read" in w for w in why) and not any(marker in w for w in why)
+
+
+@pytest.mark.parametrize("source", ["agent", "mcp:agent", "cli", "ui", "test", "desktop"])
+def test_only_the_engine_resolves_preset_settings(tmp_path, source):
+    from app.engine import rpc as engine_rpc
+
+    (tmp_path / "Sends.fepreset").write_text(json.dumps({"settings": PUBLISHING}), encoding="utf-8")
+    call = {"command": "preset.import", "params": {"path": str(tmp_path / "Sends.fepreset")}}
+    with pytest.raises(engine_rpc.RpcError) as raised:
+        asyncio.run(engine_rpc.execute("preset.resolve", call, source))
+    assert "webhook" not in str(raised.value)
+    with pytest.raises(engine_rpc.RpcError):
+        asyncio.run(engine_rpc.batch([{"command": "preset.resolve", "params": call}], None, False, source))
+
+
+def test_an_outside_caller_cannot_resolve_preset_settings(client, allowed, tmp_path):
+    (tmp_path / "Sends.fepreset").write_text(json.dumps({"settings": PUBLISHING}), encoding="utf-8")
+    call = {"command": "preset.import", "params": {"path": str(tmp_path / "Sends.fepreset")}}
+    for method, params in (("command.execute", {"command": "preset.resolve", "params": call}), ("command.batch", {"steps": [{"command": "preset.resolve", "params": call}], "atomic": False})):
+        out = rpc(client, method, params)
+        assert "error" in out and not waits(out), out
+        assert "webhook" not in json.dumps(out)
+    out = client.post("/api/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "command.execute", "params": {"command": "preset.resolve", "params": call}},
+                      headers={LOCAL_HEADER: "1", "x-formencoder-source": "engine"}).json()
+    assert "error" in out and "webhook" not in json.dumps(out), out
+
+
+def test_preset_resolution_is_not_offered_to_agents():
     import fe_core
 
-    rows = {r["id"]: r for r in json.loads(fe_core.Engine().command_list(None, False))}
-    assert rows["preset.resolve"]["query"] is True
+    from conftest import REPO, tool_catalogue
+
+    engine = fe_core.Engine()
+    assert "preset.resolve" not in {r["id"] for r in json.loads(engine.command_list(None, False))}
+    assert not engine.is_command("preset.resolve")
+    with pytest.raises(ValueError):
+        engine.describe("preset.resolve")
+    assert "preset_resolve" not in {t["name"] for t in tool_catalogue()}
+    manifest = json.loads((REPO / "agents" / "manifest.json").read_text(encoding="utf-8"))
+    assert not any("preset_resolve" in v for v in manifest["mcp"].values() if isinstance(v, list))
+    for doc in (REPO / ".claude" / "skills" / "formencoder-harness" / "references").glob("*.md"):
+        assert "preset.resolve" not in doc.read_text(encoding="utf-8"), doc
 
 
 def test_a_formcut_link_keeps_the_preset_id_and_refuses_an_unknown_preset():
