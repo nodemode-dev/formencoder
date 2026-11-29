@@ -67,6 +67,34 @@ pub(super) fn preset_import(_: &mut Engine, p: &Value) -> Res {
     Ok(json!({"preset": m["id"], "name": m["name"], "notes": m["notes"]}))
 }
 
+/// The settings a preset command would leave in the preset it makes or names, worked out without writing anything:
+/// preset.create (settings or fromOutput), preset.update (the patch applied), preset.duplicate, preset.alias and preset.import
+/// (the file read as preset.import reads it).
+pub(super) fn preset_resolve(e: &mut Engine, p: &Value) -> Res {
+    let q = &p["params"];
+    let key = s(q, "preset").unwrap_or("");
+    let found = match s(p, "command").unwrap_or("") {
+        "preset.create" => match s(q, "fromOutput") {
+            Some(oid) => {
+                let pos = e.output_ref(&json!(oid))?;
+                e.items()[pos.0]["outputs"][pos.1]["settings"].clone()
+            }
+            None => q["settings"].clone(),
+        },
+        "preset.update" => {
+            let pr = presets::require(key)?;
+            if q["settings"].is_object() { settings::apply_patch(&pr["settings"], &q["settings"])? } else { pr["settings"].clone() }
+        }
+        "preset.duplicate" | "preset.alias" => presets::require(key)?["settings"].clone(),
+        "preset.import" => presets::read_import(s(q, "path").unwrap_or(""))?["settings"].clone(),
+        other => return Err(format!("preset.resolve covers preset.create, preset.update, preset.duplicate, preset.alias and preset.import, not {other:?}")),
+    };
+    if !found.is_object() {
+        return Err("pass settings or fromOutput".into());
+    }
+    Ok(json!({"settings": settings::normalize(&found)?}))
+}
+
 pub(super) fn preset_export(_: &mut Engine, p: &Value) -> Res {
     presets::export(s(p, "preset").unwrap_or(""), s(p, "path").unwrap_or(""))
 }

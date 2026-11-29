@@ -23,6 +23,8 @@ interface Picker {
   ext?: string[];
   name?: string;
   title?: string;
+  /** A boolean param set to true once the person picks a path here, as the save dialog is their consent to replace it. */
+  overwrite?: string;
 }
 
 export const MEDIA = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'mxf', 'mts', 'm2ts', 'ts', 'mpg', 'mpeg', 'm2v', 'vob', 'wmv', 'flv', '3gp', 'dv', 'ogv', 'y4m', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'tga', 'dpx', 'exr', 'webp', 'gif', 'jp2', 'psd', 'wav', 'aif', 'aiff', 'mp3', 'aac', 'm4a', 'flac', 'ogg', 'opus', 'wma', 'ac3', 'eac3', 'caf', 'bwf', 'fvxlink'];
@@ -35,7 +37,7 @@ const PICKERS: Record<string, Picker[]> = {
   'watch.add': [{ key: 'folder', mode: 'folder', title: 'Add Watch Folder' }],
   'preset.import': [{ key: 'path', mode: 'open', ext: ['fepreset', 'json', 'epr'], title: 'Import Preset' }],
   'preset.export': [{ key: 'path', mode: 'save', ext: ['fepreset'], name: 'Preset.fepreset', title: 'Export Preset' }],
-  'queue.save': [{ key: 'path', mode: 'save', ext: ['fequeue'], name: 'Queue.fequeue', title: 'Save Queue' }],
+  'queue.save': [{ key: 'path', mode: 'save', ext: ['fequeue'], name: 'Queue.fequeue', title: 'Save Queue', overwrite: 'overwrite' }],
   'queue.open': [{ key: 'path', mode: 'open', ext: ['fequeue', 'json'], title: 'Open Queue' }],
   'lut.install': [{ key: 'path', mode: 'open', ext: ['cube', '3dl'], title: 'Install LUT' }],
   'captions.read': [{ key: 'path', mode: 'open', ext: CAPTIONS, title: 'Read Captions' }],
@@ -142,6 +144,7 @@ export class Ctx {
       const got = await pickFiles({ title: label, mode: picker.mode, multiple: picker.multiple, extensions: picker.ext, defaultName: picker.name });
       if (!got || !got.length) return undefined;
       p[picker.key] = picker.multiple ? got : got[0];
+      if (picker.overwrite) p[picker.overwrite] = true;
     }
     const spec = this.specs.get(command);
     const missing = (spec?.schema?.required ?? []).filter((k) => p[k] === undefined);

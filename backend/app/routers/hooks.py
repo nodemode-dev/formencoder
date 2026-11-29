@@ -4,6 +4,7 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request
 
+from ..agent import approvals
 from ..engine import links
 from ..engine import rpc as engine_rpc
 from ..engine.host import host
@@ -46,10 +47,17 @@ async def formcut_hook(request: Request) -> dict:
             params["preset"] = got["preset"]
         if got.get("folder"):
             params["folder"] = got["folder"]
+        why = await approvals.reasons("queue.addSource", params)
         try:
-            added = await engine_rpc.execute("queue.addSource", params, "formcut")
+            asked = await approvals.ask_later("formcut", "queue.addSource", why, params, lambda: engine_rpc.execute("queue.addSource", params, "formcut"))
         except engine_rpc.RpcError as exc:
             raise HTTPException(422, f"formencoder could not queue {got['path']}: {exc}") from None
-        host.bus.publish({"type": "toast", "text": f"formcut sent {got['path'].rsplit('/', 1)[-1]}", "kind": "ok"})
-        got["queued"] = added
+        name = got["path"].rsplit("/", 1)[-1]
+        if "pendingApproval" in asked:
+            host.bus.publish({"type": "toast", "text": f"formcut sent {name}; it waits for your approval in Agent Connect", "kind": "info"})
+            got["pendingApproval"] = asked["pendingApproval"]
+            got["why"] = asked["why"]
+            return got
+        host.bus.publish({"type": "toast", "text": f"formcut sent {name}", "kind": "ok"})
+        got["queued"] = asked["result"]
     return got

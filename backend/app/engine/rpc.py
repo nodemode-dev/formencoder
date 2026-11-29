@@ -135,6 +135,22 @@ async def family_add(p: dict, source: str) -> Any:
     return await execute("family.queue", {"spec": spec, **{k: p[k] for k in _QUEUE_KEYS if k in p}}, source)
 
 
+async def _preset_id(name: Any) -> str | None:
+    """The id of the preset a name, alias or id stands for, so a stored link keeps pointing at that preset; an unknown
+    preset is refused."""
+    if name in (None, ""):
+        return None
+    if not isinstance(name, str):
+        raise RpcError("preset is the id or name of a preset (preset.list shows them)", -32602)
+    try:
+        row = await execute("preset.get", {"preset": name}, "engine")
+    except RpcError as exc:
+        raise RpcError(f"no preset {name!r} to link: {exc}", -32602) from None
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+        raise RpcError(f"no preset {name!r} to link", -32602)
+    return row["id"]
+
+
 async def fetch_ffmpeg() -> dict:
     from .. import ffmpeg_fetch
 
@@ -262,7 +278,7 @@ async def dispatch(method: str, params: Any, source: str = "ui") -> Any:
         if method == "family.linkFormcut":
             from . import links
 
-            return await _bridge(links.link_formcut, p.get("preset"), p.get("folder"), bool(p.get("start", True)))
+            return await _bridge(links.link_formcut, await _preset_id(p.get("preset")), p.get("folder"), bool(p.get("start", True)))
         if method == "family.unlinkFormcut":
             from . import links
 

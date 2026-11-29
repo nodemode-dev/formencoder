@@ -378,6 +378,9 @@ pub(super) fn save_queue(e: &mut Engine, p: &Value) -> Res {
         if target.extension().map(|x| x != "fequeue").unwrap_or(true) {
             target.set_extension("fequeue");
         }
+        if target.exists() && !bv(p, "overwrite", false) {
+            return Err(format!("{} already exists; pass overwrite: true to replace it", target.to_string_lossy()));
+        }
         fs::write(&target, serde_json::to_string_pretty(&json!({"format": "formencoder.queue/1", "doc": e.doc})).unwrap_or_default()).map_err(|x| x.to_string())?;
         return Ok(json!({"path": target.to_string_lossy()}));
     }
