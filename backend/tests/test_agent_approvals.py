@@ -61,6 +61,21 @@ def test_a_preset_that_publishes_waits_for_the_person(client, allowed, tmp_path)
         asyncio.run(engine_rpc.execute("preset.delete", {"preset": preset}, "test"))
 
 
+def test_saving_the_queue_over_a_file_waits_for_the_person(client, allowed, tmp_path):
+    saved = tmp_path / "show.fequeue"
+    saved.write_text("{}", encoding="utf-8")
+    out = rpc(client, "command.execute", {"command": "queue.save", "params": {"path": str(tmp_path / "show")}})
+    assert waits(out), out
+    assert saved.read_text(encoding="utf-8") == "{}"
+
+
+def test_saving_the_queue_is_a_change_not_a_query():
+    import fe_core
+
+    rows = {r["id"]: r for r in json.loads(fe_core.Engine().command_list(None, False))}
+    assert rows["queue.save"]["query"] is False
+
+
 def test_a_folder_destination_keeps_a_file_of_the_same_name(tmp_path):
     from app.engine import publish
 

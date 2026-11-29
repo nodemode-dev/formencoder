@@ -136,8 +136,10 @@ async def reasons(command: str, params: dict) -> list[str]:
         why.append(f"{_destructive[command].rstrip('.')} deletes, clears or replaces something")
     for s in _settings_in(params) + await _preset_settings(params):
         why += _publish_reasons(s)
-    if command == "queue.setOutput" and isinstance(params.get("path"), str) and params["path"]:
+    if command in ("queue.setOutput", "queue.save") and isinstance(params.get("path"), str) and params["path"]:
         target = Path(os.path.expanduser(params["path"]))
+        if command == "queue.save" and target.name and target.suffix != ".fequeue":
+            target = target.with_suffix(".fequeue")
         if target.exists():
             why.append(f"it would overwrite {target}")
     if command in ("watch.setOutput", "watch.addOutput") and params.get("folder") not in (None, ""):

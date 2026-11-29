@@ -194,7 +194,7 @@ pub fn all() -> &'static Vec<Cmd> {
             c("queue.stitch", "Stitch Clips Together", "File", p!("paths" => paths_s(), "preset" => preset_s(), "format" => format_s(), "settings" => ob(), "folder" => st(), "start" => bo()), &["paths"], true, false, "",
               "Joins clips, in the order given, into one source with one output; sizes and rates follow the first clip.", stitch),
             c("queue.select", "Select", "Edit", p!("items" => ids(), "outputs" => ids()), &[], false, true, "", "", select),
-            c("queue.save", "Save Queue", "File", p!("path" => st()), &[], false, true, "Cmd+S", "", save_queue),
+            c("queue.save", "Save Queue", "File", p!("path" => st()), &[], false, false, "Cmd+S", "", save_queue),
             c("queue.open", "Open Queue...", "File", p!("path" => st(), "append" => bo()), &["path"], true, false, "", "", open_queue),
             c("encode.status", "Encoding", "Window", p!(), &[], false, true, "Cmd+2", "The outputs being encoded now with progress, speed and time remaining.", encode_status),
             c("encode.report", "Output Report", "Queue", p!("outputs" => ids()), &[], false, true, "", "Final status, file, sidecars, loudness, publish results and errors of outputs.", outputs_report),

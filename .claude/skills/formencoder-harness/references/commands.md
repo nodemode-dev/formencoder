@@ -68,7 +68,7 @@ Generated from the formencoder engine by `./formencoder agents sync`; do not edi
   Joins clips, in the order given, into one source with one output; sizes and rates follow the first clip.
 - `queue.select` Select · Edit · query · MCP `queue_select`
   `{items?: array, outputs?: array}`
-- `queue.save` Save Queue · File · Cmd+S · query · MCP `queue_save`
+- `queue.save` Save Queue · File · Cmd+S · MCP `queue_save`
   `{path?: string}`
 - `queue.open` Open Queue · File · undoable, destructive · MCP `queue_open`
   `{path: string, append?: boolean}`
