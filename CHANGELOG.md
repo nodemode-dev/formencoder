@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.14.0 · 2026-11-30
+
+Menus that stay under the menu bar, and a sign that a long menu has more below.
+
+- Fixed: a menu from the menu bar that was taller than the room under the bar opened upwards and covered the bar. It now always opens under its button and is at most three quarters of the window tall; its submenus keep under the bar too.
+- Fixed: a long right-click menu, such as those of the Queue, the Media Browser and the Preset Browser, could cover the menu bar and the title. It still opens at the pointer, but never above the bar's bottom edge, and takes the same height limit.
+- New: when a menu is cut off, its bottom rows fade and a small arrow shows that more rows are below. Both go away at the last row and come back when you scroll up. End and Home in an open menu go to its last and first row.
+- Open menus close when the window is resized.
+- The three browser demos are rebuilt from this version and say 0.14.0.
+
 ## v0.13.2 · 2026-11-29
 
 Safer agent changes, folder destinations that keep every file, and a cache folder of its own.
