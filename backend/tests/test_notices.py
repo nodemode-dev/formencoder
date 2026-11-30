@@ -56,3 +56,16 @@ def test_a_dropped_section_or_a_stale_version_fails_the_check(notices, tmp_path)
 def test_the_file_reads_back_as_it_was_written(notices):
     text = NOTICES.read_text(encoding="utf-8")
     assert notices.render(notices.parse(text)) == text
+
+
+def test_crates_without_a_licence_file_carry_the_vendored_text_and_its_source(notices):
+    import notices_crates
+
+    upstream = notices_crates.vendored_texts(("alloc-stdlib", "0.2.4"))
+    assert upstream and [name for name, _body in upstream[0]] == ["LICENSE"]
+    assert "from upstream: https://github.com/dropbox/rust-alloc-no-stdlib/blob/" in upstream[1]
+    rebuilt = notices_crates.vendored_texts(("range-traits", "0.3.2"))
+    assert rebuilt and "reconstructed from the SPDX standard text" in rebuilt[1]
+    assert notices_crates.vendored_texts(("no-such-crate", "0.0.0")) is None
+    sections = notices.parse(NOTICES.read_text(encoding="utf-8"))
+    assert not [s.name for s in sections if s.note == notices.NOTES["crate-no-files"]]

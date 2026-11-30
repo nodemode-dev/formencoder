@@ -1,0 +1,7 @@
+Upstream licence files for this package, fetched from its source repository.
+Repository: https://github.com/timothee-haudebourg/btree-range-map
+Ref: 742c45a562ad41f3fed721ea1c96880cd9c2adea
+The repository had no licence file at the commit this version was published from (ad2af35cd1fe34a3bee5a95a0db1537846368c23, from .cargo_vcs_info.json); the file was added to the default branch later by the project, and is taken from that branch at the commit above.
+Files:
+  LICENSE-APACHE: https://github.com/timothee-haudebourg/btree-range-map/blob/742c45a562ad41f3fed721ea1c96880cd9c2adea/LICENSE-APACHE
+  LICENSE-MIT: https://github.com/timothee-haudebourg/btree-range-map/blob/742c45a562ad41f3fed721ea1c96880cd9c2adea/LICENSE-MIT

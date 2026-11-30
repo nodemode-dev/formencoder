@@ -1,0 +1,8 @@
+Upstream licence files for this package, fetched from its source repository.
+Repository: https://github.com/kobzol/rust-delegate
+Ref: e2880cf7b69684aaab86855aa128d9fb0321b0c9
+Package folder in the repository: (root)
+Ref source: .cargo_vcs_info.json in the published crate
+Files:
+  LICENSE-APACHE: https://github.com/kobzol/rust-delegate/blob/e2880cf7b69684aaab86855aa128d9fb0321b0c9/LICENSE-APACHE
+  LICENSE-MIT: https://github.com/kobzol/rust-delegate/blob/e2880cf7b69684aaab86855aa128d9fb0321b0c9/LICENSE-MIT
