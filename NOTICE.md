@@ -1,6 +1,6 @@
 # formencoder notices
 
-formencoder is licensed under the Apache License 2.0 (`LICENSE`). It includes or depends on the following work.
+formencoder is licensed under the Apache License 2.0 (`LICENSE`). It includes or depends on the following work. This file is the ledger: what each component is and why it is there. The full licence texts (copyright lines, conditions and disclaimers) of everything that ships are in `THIRD-PARTY-NOTICES.txt`, written and checked by `setup/notices.py`; it ships beside this file in every desktop bundle, is frozen into the engine and is shown under Help > About formencoder, Third-party notices.
 
 | Component | Use | License |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ formencoder is licensed under the Apache License 2.0 (`LICENSE`). It includes or
 | pydantic 2.14.1, pydantic-core 2.50.1, annotated-types 0.8.0, annotated-doc 0.0.5, typing-extensions 4.16.0 (PSF-2.0), typing-inspection 0.4.4 | request models and validation for FastAPI, frozen into the engine sidecar | MIT (typing-extensions PSF-2.0) |
 | anyio 4.15.1, idna 3.20, click 8.5.0, h11 0.16.0, httptools 0.9.0, uvloop 0.23.0, watchfiles 1.3.0, websockets 17.3, python-dotenv 1.2.4, PyYAML 6.0.3 (the `uvicorn[standard]` extras and FastAPI's other requirements, frozen into the engine sidecar where PyInstaller finds them imported) | HTTP and socket serving, async I/O, configuration | MIT (anyio, h11, httptools, uvloop, watchfiles, PyYAML); BSD-3-Clause (idna, click, websockets, python-dotenv); uvloop's wheel carries both MIT and Apache-2.0 texts (its License field says MIT) |
 | CPython runtime (3.12 in the release toolchain), embedded by PyInstaller in the `--onefile` engine sidecar | runs the engine service | PSF-2.0 |
+| opentelemetry-api | a requirement of FastAPI, frozen into the engine sidecar | Apache-2.0 |
 | pywinpty (Windows only) | the terminal on Windows | MIT |
 | keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | keeps the key that seals the agent access choices in the system keychain, frozen into the engine sidecar | MIT |
 | SecretStorage (Linux), pywin32-ctypes (Windows), cryptography, cffi and pycparser (Linux, through SecretStorage) | keychain access for keyring | BSD-3-Clause (SecretStorage, pywin32-ctypes, pycparser), Apache-2.0 OR BSD-3-Clause (cryptography), MIT (cffi) |

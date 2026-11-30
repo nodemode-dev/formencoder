@@ -68,7 +68,7 @@ def install_claude(home: Path, dry: bool, said: list) -> None:
     if claude:
         try:
             _add_claude(claude, cmd, args, line, dry, said)
-        except agent_lookup.Refused as exc:
+        except agent_lookup.CommandLineRefused as exc:
             said.append(f"  {exc} Run it yourself: claude mcp add --scope user {NAME} -- {line}")
     else:
         said.append(f"  {agent_programs.said(found)} Once it starts, run: claude mcp add --scope user {NAME} -- {line}")

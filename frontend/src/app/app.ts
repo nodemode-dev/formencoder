@@ -25,6 +25,7 @@ import { contextMenu } from '../ui/popup';
 import { Preferences } from '../ui/prefs';
 import { ShortcutEditor } from '../ui/shortcuts';
 import { applyTheme } from '../ui/themes';
+import { thirdPartyNotices } from '../ui/notices';
 import { toast } from '../ui/toast';
 import { VERSION } from '../version';
 import { ctx } from './ctx';
@@ -353,9 +354,10 @@ class App {
       <div class="fx-about-head">${brandMark(44)}<div><div class="fx-about-name">formencoder</div><div class="fx-note">Version ${VERSION} · Apache-2.0 · NodeAgentc, Inc.</div></div></div>
       <p class="fx-note">The media encoder of the form family, beside formcut, formvfx, formwav and formvis: a queue, presets, watch folders, ingest, proxies, loudness, captions and publishing on formencoder's own engine written in Rust, driven by you or by an agent.</p>
       <p class="fx-note">${escapeHtml(caps ? `${caps.commands} commands · ${caps.formats} formats · ${caps.presets} presets · ${caps.engine} · FFmpeg ${caps.ffmpeg?.version ?? '?'} (${caps.ffmpeg?.licence ?? '?'})` : '')}</p>
-      <p class="fx-note">FFmpeg runs as a separate program under the LGPL; third-party notices are in NOTICE.md.</p>
+      <p class="fx-note">FFmpeg runs as a separate program under the LGPL. NOTICE.md lists every component and why it is there; the full licence texts follow.</p>
       <p class="fx-note">Copyright 2026 NodeAgentc, Inc. Licensed under the Apache License 2.0: <a href="https://github.com/nodemode-dev/formencoder/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a></p>
     </div>`));
+    d.body.appendChild(thirdPartyNotices());
     d.button('Close', 'primary', () => d.close());
     d.onClose = () => d.scrim.remove();
     d.open();
