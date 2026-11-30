@@ -329,3 +329,19 @@ Refers to `ui/notices.ts` (new) `thirdPartyNotices`, `app/app.ts` `about`, `styl
 - Help > About formencoder gains a closed Third-party notices section under the licence lines. Opened, it fetches `/api/notices` once (the text is about 1.4 MB, so not with the dialog) into a fixed 280 px box that scrolls inside itself, so the dialog does not move when the text arrives. A failed fetch says where the same text is and tries again on the next opening.
 - The FFmpeg line now says NOTICE.md lists the components and the full licence texts follow.
 - Checked: `npm run build` (tsc and Vite). Not opened in a desktop window.
+
+## Bar menus open under the bar (0.14.0)
+
+Refers to `ui/popup.ts` `menuCap`, `PopupMenu.floor`, `PopupMenu.openUnder` (new), `PopupMenu.openBeside`; `ui/menubar.ts` `MenuBar.show` · kind: fix · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rules 1 to 3. `MenuBar.show` opened its menus with `openAt`, the right-click routine. A menu taller than the room under the bar was flipped above its point and clamped to 4 px from the window top, over the bar; the stylesheet's `calc(100vh - 8px)` cap was taller than that room. `openBeside` clamped submenus the same way.
+- `openUnder(x, y)` keeps the top at `y` (the button's bottom plus 4) and sets an inline `max-height` of `menuCap(y)` (75% of the window, and never past its bottom less 4 px) while the card is still `visibility: hidden`, so it never paints at another size or place. It remembers `y` as the menu's `floor`. `openBeside` reads the root menu's floor, takes the same cap before measuring and never goes above the floor; with no floor it keeps the 4 px clamp.
+- Removed, `MenuBar.show` and `openBeside`:
+
+```ts
+m.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+const y = Math.max(4, Math.min(row.top - 4, window.innerHeight - h - 4));
+```

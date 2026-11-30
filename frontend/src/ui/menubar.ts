@@ -110,7 +110,7 @@ export class MenuBar {
     const items: PopupEntry[] = [...before, ...(before.length && body.length ? ['-' as const] : []), ...body, ...(after.length && body.length ? ['-' as const] : []), ...after];
     m.menu.setItems(items.length ? items : [{ label: 'The engine is not answering', enabled: false }]);
     const r = m.btn.getBoundingClientRect();
-    m.menu.openAt(r.left, r.bottom + 4);
+    m.menu.openUnder(r.left, r.bottom + 4);
   }
 
   close(): void {

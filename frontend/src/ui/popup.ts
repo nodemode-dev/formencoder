@@ -20,6 +20,9 @@ export const keyLabel = (s: string | null | undefined): string => {
   return s.replace(/Cmd\+/g, '⌘').replace(/Ctrl\+/g, '⌃').replace(/Alt\+/g, '⌥').replace(/Opt\+/g, '⌥').replace(/Shift\+/g, '⇧');
 };
 
+const MENU_SHARE = 0.75, MENU_PAD = 4;
+const menuCap = (top: number): number => Math.max(0, Math.min(Math.floor(window.innerHeight * MENU_SHARE), Math.floor(window.innerHeight - top - MENU_PAD)));
+
 let openRoots: PopupMenu[] = [];
 
 export function closeAllMenus(): void {
@@ -33,6 +36,7 @@ export class PopupMenu {
   private subSeq = 0;
   private focusIndex = -1;
   private rows: Array<{ node: HTMLButtonElement; item: PopupItem }> = [];
+  private floor: number | null = null;
   onClose: (() => void) | null = null;
 
   constructor(private readonly parent: PopupMenu | null = null) {
@@ -145,14 +149,34 @@ export class PopupMenu {
     }
   }
 
+  openUnder(x: number, y: number): void {
+    this.floor = y;
+    this.panel.style.visibility = 'hidden';
+    this.panel.hidden = false;
+    this.panel.style.maxHeight = `${menuCap(y)}px`;
+    this.panel.scrollTop = 0;
+    const w = this.panel.offsetWidth;
+    const left = Math.max(MENU_PAD, Math.min(x, window.innerWidth - w - MENU_PAD));
+    this.panel.style.left = `${Math.round(left)}px`;
+    this.panel.style.top = `${Math.round(y)}px`;
+    this.panel.style.visibility = '';
+    if (!this.parent) {
+      openRoots.push(this);
+      this.panel.focus({ preventScroll: true });
+    }
+  }
+
   private openBeside(row: DOMRect): void {
     this.panel.style.visibility = 'hidden';
     this.panel.hidden = false;
+    const floor = this.root().floor;
+    this.panel.style.maxHeight = floor === null ? '' : `${menuCap(floor)}px`;
+    this.panel.scrollTop = 0;
     const w = this.panel.offsetWidth;
     const h = this.panel.offsetHeight;
     const right = row.right - 2;
     const x = right + w <= window.innerWidth - 4 ? right : Math.max(4, row.left - w + 2);
-    const y = Math.max(4, Math.min(row.top - 4, window.innerHeight - h - 4));
+    const y = Math.max(floor ?? MENU_PAD, Math.min(row.top - 4, window.innerHeight - h - 4));
     this.panel.style.left = `${Math.round(x)}px`;
     this.panel.style.top = `${Math.round(y)}px`;
     this.panel.style.visibility = '';
