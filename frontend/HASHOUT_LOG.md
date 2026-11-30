@@ -345,3 +345,17 @@ m.menu.openAt(r.left, r.bottom + 4);
 ```ts
 const y = Math.max(4, Math.min(row.top - 4, window.innerHeight - h - 4));
 ```
+
+## The more-below hint (0.14.0)
+
+Refers to `ui/popup.ts` `PopupMenu` constructor, `setItems`, `openAt`, `openUnder`, `openBeside`, `showMore` (new), `key`; `styles/base.css` `.cv-menu`, `.cv-menu-list`, `.cv-menu-more` · kind: feat · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rule 8. This app hides every scrollbar (`styles/scrollbars.css`), so a capped menu gave no sign that rows remained below.
+- The card no longer scrolls: it holds `.cv-menu-list`, which does, and the pill `.cv-menu-more`. The mask goes on the list so the rows fade into the card's own glass; a mask on the card would fade its glass, border and shadow too, and a gradient over the rows would show as a band. `max-height` stays on the card. Nothing outside `popup.ts` reads the card's children or `scrollTop` (`ui/keys.ts` only asks whether a `.cv-menu` is shown).
+- `showMore(true)` runs while the card is still hidden, with `no-fade` set for one style read, so the hint is in place on the first painted frame and never fades in on opening. The list's `scroll` calls `showMore()`, so the transition that runs is the one of the state being entered: 160 ms out at the last row, 490 ms back in. `--menu-more` is a registered `@property` so the mask can animate; reduced motion drops both transitions.
+- `scroll-padding-block-end` on the list while the hint shows keeps a row focused with the arrow keys out of the fade. End and Home now focus the last and first row: the card used to be the scroller, so End scrolled it while it had focus, and the list is not an ancestor of the card's focus.
+- Removed from `styles/base.css` `.cv-menu` (the cap is inline now, with `max-height: 75vh` left as the fallback; scrolling moved to the list):
+
+```css
+max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain;
+```
