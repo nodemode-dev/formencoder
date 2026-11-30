@@ -329,3 +329,47 @@ Refers to `ui/notices.ts` (new) `thirdPartyNotices`, `app/app.ts` `about`, `styl
 - Help > About formencoder gains a closed Third-party notices section under the licence lines. Opened, it fetches `/api/notices` once (the text is about 1.4 MB, so not with the dialog) into a fixed 280 px box that scrolls inside itself, so the dialog does not move when the text arrives. A failed fetch says where the same text is and tries again on the next opening.
 - The FFmpeg line now says NOTICE.md lists the components and the full licence texts follow.
 - Checked: `npm run build` (tsc and Vite). Not opened in a desktop window.
+
+## Bar menus open under the bar (0.14.0)
+
+Refers to `ui/popup.ts` `menuCap`, `PopupMenu.floor`, `PopupMenu.openUnder` (new), `PopupMenu.openBeside`; `ui/menubar.ts` `MenuBar.show` · kind: fix · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rules 1 to 3. `MenuBar.show` opened its menus with `openAt`, the right-click routine. A menu taller than the room under the bar was flipped above its point and clamped to 4 px from the window top, over the bar; the stylesheet's `calc(100vh - 8px)` cap was taller than that room. `openBeside` clamped submenus the same way.
+- `openUnder(x, y)` keeps the top at `y` (the button's bottom plus 4) and sets an inline `max-height` of `menuCap(y)` (75% of the window, and never past its bottom less 4 px) while the card is still `visibility: hidden`, so it never paints at another size or place. It remembers `y` as the menu's `floor`. `openBeside` reads the root menu's floor, takes the same cap before measuring and never goes above the floor; with no floor it keeps the 4 px clamp.
+- Removed, `MenuBar.show` and `openBeside`:
+
+```ts
+m.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+const y = Math.max(4, Math.min(row.top - 4, window.innerHeight - h - 4));
+```
+
+## The more-below hint (0.14.0)
+
+Refers to `ui/popup.ts` `PopupMenu` constructor, `setItems`, `openAt`, `openUnder`, `openBeside`, `showMore` (new), `key`; `styles/base.css` `.cv-menu`, `.cv-menu-list`, `.cv-menu-more` · kind: feat · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rule 8. This app hides every scrollbar (`styles/scrollbars.css`), so a capped menu gave no sign that rows remained below.
+- The card no longer scrolls: it holds `.cv-menu-list`, which does, and the pill `.cv-menu-more`. The mask goes on the list so the rows fade into the card's own glass; a mask on the card would fade its glass, border and shadow too, and a gradient over the rows would show as a band. `max-height` stays on the card. Nothing outside `popup.ts` reads the card's children or `scrollTop` (`ui/keys.ts` only asks whether a `.cv-menu` is shown).
+- `showMore(true)` runs while the card is still hidden, with `no-fade` set for one style read, so the hint is in place on the first painted frame and never fades in on opening. The list's `scroll` calls `showMore()`, so the transition that runs is the one of the state being entered: 160 ms out at the last row, 490 ms back in. `--menu-more` is a registered `@property` so the mask can animate; reduced motion drops both transitions.
+- `scroll-padding-block-end` on the list while the hint shows keeps a row focused with the arrow keys out of the fade. End and Home now focus the last and first row: the card used to be the scroller, so End scrolled it while it had focus, and the list is not an ancestor of the card's focus.
+- Removed from `styles/base.css` `.cv-menu` (the cap is inline now, with `max-height: 75vh` left as the fallback; scrolling moved to the list):
+
+```css
+max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain;
+```
+
+## Right-click and other point menus keep under the bar (0.14.0)
+
+Refers to `ui/popup.ts` `barFloor` (new), `PopupMenu.openAt`, the window `resize` listener · kind: fix · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rule 5 and section 3b. `openAt` clamped to 4 px from the window top with only the stylesheet's cap, so a long right-click menu could cover the menu bar and the title.
+- Every menu opened at a point goes through `openAt`, through `contextMenu()`: the Queue's item and output menus, the Media Browser and Preset Browser menus, the panel menus of the dock, the Agent button, the Export Settings, Watch, Family and Extensions pickers, and the three demos' bar and right-click menus. None has code of its own to change.
+- `openAt` now takes `barFloor()` (the bottom of `.cv-menubar` plus 4, or 4 when the bar is hidden for the macOS system menus) as the menu's floor, sets the inline `menuCap(floor)` while the card is hidden, keeps the pointer-corner placement and its flips, never goes above the floor, and runs `showMore(true)`. Submenus take the same floor and cap through `openBeside`.
+- Open menus close when the window is resized, so a cap is never left at an old window height; no rows are rebuilt.
+- Removed, `openAt`:
+
+```ts
+const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```
