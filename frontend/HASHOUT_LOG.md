@@ -359,3 +359,17 @@ Refers to `ui/popup.ts` `PopupMenu` constructor, `setItems`, `openAt`, `openUnde
 ```css
 max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain;
 ```
+
+## Right-click and other point menus keep under the bar (0.14.0)
+
+Refers to `ui/popup.ts` `barFloor` (new), `PopupMenu.openAt`, the window `resize` listener · kind: fix · logged: v0.14.0 · 2026-11-30
+
+- Why: FORM-MENU-OVERLAP-FIX 1.2.0, rule 5 and section 3b. `openAt` clamped to 4 px from the window top with only the stylesheet's cap, so a long right-click menu could cover the menu bar and the title.
+- Every menu opened at a point goes through `openAt`, through `contextMenu()`: the Queue's item and output menus, the Media Browser and Preset Browser menus, the panel menus of the dock, the Agent button, the Export Settings, Watch, Family and Extensions pickers, and the three demos' bar and right-click menus. None has code of its own to change.
+- `openAt` now takes `barFloor()` (the bottom of `.cv-menubar` plus 4, or 4 when the bar is hidden for the macOS system menus) as the menu's floor, sets the inline `menuCap(floor)` while the card is hidden, keeps the pointer-corner placement and its flips, never goes above the floor, and runs `showMore(true)`. Submenus take the same floor and cap through `openBeside`.
+- Open menus close when the window is resized, so a cap is never left at an old window height; no rows are rebuilt.
+- Removed, `openAt`:
+
+```ts
+const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```
