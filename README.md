@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formencoder.formai.studio/"><b>Download FormEncoder on formai.studio</b></a> ·
+  <a href="https://formencoder.formai.tools/"><b>Download FormEncoder on formai.tools</b></a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
 
@@ -124,9 +124,9 @@ The same three open inside the app: from the Demos cards of an empty Queue or fr
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormEncoder for macOS](https://formai.studio/get/formencoder/macos) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
-| Windows | [Download FormEncoder for Windows](https://formai.studio/get/formencoder/windows) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
-| Linux | [Download FormEncoder for Linux](https://formai.studio/get/formencoder/linux) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
+| macOS | [Download FormEncoder for macOS](https://formai.tools/get/formencoder/macos) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
+| Windows | [Download FormEncoder for Windows](https://formai.tools/get/formencoder/windows) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
+| Linux | [Download FormEncoder for Linux](https://formai.tools/get/formencoder/linux) | [FormEncoder releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formencoder-v&expanded=true) |
 
 All FormEncoder builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
