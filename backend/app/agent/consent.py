@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import re
 import secrets
 import time
+import unicodedata
 
 from ..core import config, seal
 from ..engine.host import host
 from . import paths
 
 TOKENS: set[str] = set()
+SESSIONS: dict[str, float] = {}
+MAX_SESSIONS = 1000
 ALWAYS_TOOLS: set[str] = set()
 _declined: dict[str, float] = {}
 ANSWERS = ("deny", "once", "always")
@@ -19,11 +23,16 @@ ALWAYS_SCOPE = "all"
 ASK_SECONDS = 90.0
 DECLINE_COOLDOWN = 120.0
 ASK_ARGS_MAX = 20_000
+MAX_WAITING = 4
+_waiting = {"count": 0}
 NO_ALWAYS = frozenset({
     "execute", "batch", "terminal_open", "terminal_send", "terminal_close", "extension_command",
     "command.execute", "command.batch", "batch of messages", "rpc", "plugin.run", "plugin_run", "extensions.run",
 })
 NO_ALWAYS_PREFIXES = ("terminal.", "terminal_")
+NO_ALWAYS_COMMANDS = frozenset({"queue.autoEncodeWatch", "family.linkFormcut", "lut.install", "queue.setOutput", "queue.save", "preset.export",
+                                "preset.import"})
+NO_ALWAYS_COMMAND_PREFIXES = ("prefs.", "shortcuts.", "watch.", "plugin.", "terminal.", "extensions.", "agents.", "approvals.", "command.")
 BLOCKED = ("Outside agents are turned off (FORMENCODER_AGENTS=deny), and so are agents started inside formencoder. "
            "Only the person can change this, by starting formencoder without that setting.")
 NO_WINDOW = ("No formencoder window is open to ask the person for permission. Open formencoder (./formencoder boot and the link it prints, "
@@ -34,8 +43,12 @@ COOLING = "The person declined {tool} a moment ago. Ask them in chat before tryi
 TOO_LONG = ("The arguments to {tool} are {size} characters, more than the {cap} formencoder shows the person when it asks; "
             "split the work into smaller calls.")
 GONE = "The caller went away before the person answered."
-SECRET_NAME = re.compile(r"(?i)(token|secret|password|passwd|passphrase|authorization|cookie|credential|api_?key|access_?key|private_?key)|^key$")
-_INVISIBLE = re.compile(r"[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁠-⁩﻿]")
+BUSY = f"{MAX_WAITING} permission questions are already waiting in the formencoder window. Wait for the person to answer them, then retry."
+SECRET_WORDS = frozenset({"token", "tokens", "secret", "secrets", "password", "passwords", "passwd", "passphrase", "authorization",
+                          "auth", "bearer", "cookie", "cookies", "credential", "credentials"})
+SECRET_PAIRS = frozenset({"apikey", "accesskey", "secretkey", "privatekey", "signingkey"})
+_WORDS = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
+_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})
 _READ_RPC = {"command.list", "command.describe", "ui.state", "menu.bar", "frame.png", "encode.wait", "engine.info", "activity.list", "family.discover", "family.sources", "publish.destinations", "agents.approvals", "extensions.list"}
 
 
@@ -52,6 +65,22 @@ def revoke(token: str | None) -> None:
 
 def inapp(token: str | None) -> bool:
     return bool(token) and any(secrets.compare_digest(token, t) for t in list(TOKENS))
+
+
+def new_session() -> str:
+    """An MCP session id the server issues at initialize; ownership (a terminal an agent opened) is bound to it, never to a name."""
+    sid = secrets.token_urlsafe(32)
+    SESSIONS[sid] = time.monotonic()
+    while len(SESSIONS) > MAX_SESSIONS:
+        SESSIONS.pop(next(iter(SESSIONS)))
+    return sid
+
+
+def session_of(value: str | None) -> str | None:
+    """The issued session id the caller echoed, or None for a missing or unknown one."""
+    if not value:
+        return None
+    return next((sid for sid in list(SESSIONS) if secrets.compare_digest(value, sid)), None)
 
 
 def forget_all() -> None:
@@ -79,11 +108,21 @@ def mutating_rpc(message) -> bool:
 
 
 def agent_name(source: str) -> str:
-    return source.split(":", 1)[-1].strip()[:60] or "agent"
+    return unicodedata.normalize("NFKC", source.split(":", 1)[-1]).strip()[:60] or "agent"
 
 
-def may_always(tool: str) -> bool:
-    return tool not in NO_ALWAYS and not tool.startswith(NO_ALWAYS_PREFIXES)
+def no_always_command(command: str) -> bool:
+    """Commands that run code, change settings or keys, schedule work, install things or write a caller-chosen file."""
+    return command in NO_ALWAYS_COMMANDS or command.startswith(NO_ALWAYS_COMMAND_PREFIXES)
+
+
+def may_always(tool: str, args=None) -> bool:
+    """Decided by what the call does: the tool, and every command it would run with these arguments."""
+    if tool in NO_ALWAYS or tool.startswith(NO_ALWAYS_PREFIXES) or no_always_command(tool):
+        return False
+    from . import tools
+
+    return not any(no_always_command(c) for c in tools.command_ids(tool, args if isinstance(args, dict) else {}))
 
 
 def state() -> dict:
@@ -94,26 +133,79 @@ def state() -> dict:
             "answers": list(ANSWERS), "alwaysScope": ALWAYS_SCOPE, "askSeconds": ASK_SECONDS, "blockedStopsTabs": True, "agentFolders": paths.granted()}
 
 
+def secret_name(name) -> bool:
+    """A secret by its name, split on _, - and camelCase: the last part is token, secret, password, auth, bearer, cookie,
+    credential and the like, or the last two are api key, access key, secret key, private key or signing key
+    (api_token, github_password, stripe-secret, access_key, youtubeToken). A bare key is not a secret name."""
+    words = [w.lower() for w in _WORDS.findall(str(name))]
+    return bool(words) and (words[-1] in SECRET_WORDS or "".join(words[-2:]) in SECRET_PAIRS)
+
+
+def _empty(value) -> bool:
+    return value in (None, "", [], {})
+
+
 def _hidden(value):
     if isinstance(value, dict):
-        return {k: "(hidden)" if SECRET_NAME.search(str(k)) and value[k] not in (None, "", [], {}) else _hidden(v) for k, v in value.items()}
+        return {k: "(hidden)" if secret_name(k) and not _empty(v) else _hidden(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_hidden(v) for v in value]
     return value
 
 
 def hidden(args):
+    """For logs: every secret-named value masked in full."""
     return _hidden(args)
 
 
-def _escaped(text: str) -> str:
-    return _INVISIBLE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", text)
+def _supplied(value):
+    if isinstance(value, dict):
+        return _shown(value)
+    if _empty(value):
+        return value
+    raw = json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, list) else str(value)
+    return f"(secret supplied: {len(raw)} characters, sha256 {hashlib.sha256(raw.encode('utf-8', 'surrogatepass')).hexdigest()[:8]})"
+
+
+def _shown(value):
+    """For the question: a secret-named value shows its length and a short fingerprint; everything else, nested
+    content under a secret name included, is shown as it is."""
+    if isinstance(value, dict):
+        return {k: _supplied(v) if secret_name(k) else _shown(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_shown(v) for v in value]
+    return value
+
+
+def shown(args):
+    return _shown(args)
+
+
+def carries_secret(value) -> bool:
+    if isinstance(value, dict):
+        return any((secret_name(k) and _has_value(v)) or carries_secret(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(carries_secret(v) for v in value)
+    return False
+
+
+def _has_value(value) -> bool:
+    if isinstance(value, dict):
+        return carries_secret(value)
+    return not _empty(value)
+
+
+def _escaped(text: str, marks: bool = False) -> str:
+    """Characters that do not show, or that change how text around them shows, written as \\u escapes (combining marks
+    too in paths)."""
+    hidden = _HIDDEN_CATEGORIES | ({"Mn"} if marks else set())
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in hidden else c for c in text)
 
 
 def describe_args(tool: str, args) -> str:
-    """Every argument in full, secret-named values hidden; refused (ValueError) rather than cut short."""
-    text = json.dumps(_hidden(args if args is not None else {}), ensure_ascii=False, default=str, sort_keys=True)
-    text = _INVISIBLE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", text)
+    """Every argument in full, secret-named values as their length and fingerprint; refused (ValueError) rather than cut short."""
+    text = json.dumps(_shown(args if args is not None else {}), ensure_ascii=False, default=str, sort_keys=True)
+    text = _escaped(text)
     if len(text) > ASK_ARGS_MAX:
         raise ValueError(TOO_LONG.format(tool=tool, size=len(text), cap=ASK_ARGS_MAX))
     return text
@@ -143,7 +235,8 @@ async def gate(source: str, token: str | None, mutating: bool, tool: str = "", a
     if inapp(token):
         return None
     tool = tool or "rpc"
-    if not outside and tool in ALWAYS_TOOLS and may_always(tool):
+    secret = carries_secret(args)
+    if not outside and not secret and tool in ALWAYS_TOOLS and may_always(tool, args):
         return None
     if _declined.get(tool, 0) > time.monotonic():
         return COOLING.format(tool=tool)
@@ -153,14 +246,22 @@ async def gate(source: str, token: str | None, mutating: bool, tool: str = "", a
         return str(exc)
     if not host.bus.windows():
         return NO_WINDOW
-    offers = ["deny", "once"] + (["always"] if may_always(tool) and not outside else [])
+    offers = ["deny", "once"] + (["always"] if may_always(tool, args) and not outside and not secret else [])
     what = f"use {tool} with {shown}"
-    outside = [_escaped(o) for o in outside]
+    if secret:
+        what += "; it carries a secret value, shown by its length and fingerprint"
+    outside = [_escaped(o, marks=True) for o in outside]
     if outside:
         what += f"; it names files or folders outside the agent folders: {', '.join(outside)}"
     question = {"type": "consent", "client": source, "detail": tool, "tool": tool, "args": shown, "outside": outside, "agent": _escaped(agent_name(source)),
-                "agentSelfReported": True, "what": what, "answers": offers, "alwaysScope": ALWAYS_SCOPE}
-    reply = await host.bus.ask_window(question, timeout=ASK_SECONDS)
+                "agentSelfReported": True, "secret": secret, "what": what, "answers": offers, "alwaysScope": ALWAYS_SCOPE}
+    if _waiting["count"] >= MAX_WAITING:
+        return BUSY
+    _waiting["count"] += 1
+    try:
+        reply = await host.bus.ask_window(question, timeout=ASK_SECONDS)
+    finally:
+        _waiting["count"] -= 1
     if not reply:
         return NO_ANSWER
     if reply.get("allow"):

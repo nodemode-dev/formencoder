@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import re
+import secrets
 import time
 from typing import Any
 
@@ -452,7 +453,7 @@ async def _preview(args: dict, sheet: bool, source: str) -> dict:
     return image(png, caption)
 
 
-async def _call(name: str, args: dict, source: str) -> dict:
+async def _call(name: str, args: dict, source: str, session: str | None = None) -> dict:
     if name == "status":
         return text(await _status(source))
     if name == "list_commands":
@@ -553,7 +554,7 @@ async def _call(name: str, args: dict, source: str) -> dict:
     if name == "extension_command":
         return text(await rpc.dispatch("extensions.run", {"id": args["id"], "command": args["command"], "args": args.get("args") or {}}, source))
     if name.startswith("terminal_"):
-        return await _terminal(name, args, source)
+        return await _terminal(name, args, source, session)
     if name in _COMMANDS:
         return text(await ex(_COMMANDS[name]["id"], args, source))
     return fail(f"No tool named {name}")
@@ -567,7 +568,13 @@ def _plain(raw: str, limit: int) -> str:
     return out if len(out) <= limit else "[earlier output cut]\n" + out[-limit:]
 
 
-async def _terminal(name: str, args: dict, source: str) -> dict:
+def _owned_by(term, session: str | None) -> bool:
+    """A terminal belongs to the MCP session that opened it (a server-issued id), never to a client name."""
+    mine = getattr(term, "opener_session", None)
+    return bool(session and mine) and secrets.compare_digest(str(mine), session)
+
+
+async def _terminal(name: str, args: dict, source: str, session: str | None = None) -> dict:
     from ..routers.terminal import hub
 
     if name == "terminal_list":
@@ -575,6 +582,7 @@ async def _terminal(name: str, args: dict, source: str) -> dict:
     if name == "terminal_open":
         term = hub.open(args.get("title"), args.get("cwd"), 120, 32, f"http://127.0.0.1:{config.PORT}", run=args.get("command") or None)
         term.opener = source
+        term.opener_session = session
         return text({**term.row(), "next": "terminal_send {session, text} to type, terminal_read {session} to read"})
     term = hub.listed(str(args["session"]))
     if name == "terminal_send":
@@ -612,7 +620,17 @@ def _commands_of(name: str, args: dict) -> list[tuple[str, dict]]:
     return []
 
 
-async def _reasons(name: str, args: dict, source: str) -> list[str]:
+def command_ids(name: str, args: dict) -> list[str]:
+    """The catalogue commands a call would run, for deciding what it may be remembered for."""
+    ids = [c for c, _ in _commands_of(name, args)]
+    if name == "family" and args.get("action") in ("linkFormcut", "unlinkFormcut"):
+        ids.append("family.linkFormcut")
+    if name == "watch_folder":
+        ids.append("watch.add")
+    return ids
+
+
+async def _reasons(name: str, args: dict, source: str, session: str | None = None) -> list[str]:
     why: list[str] = []
     for command, params in _commands_of(name, args):
         why += await approvals.reasons(command, params if isinstance(params, dict) else {})
@@ -622,29 +640,30 @@ async def _reasons(name: str, args: dict, source: str) -> list[str]:
         from ..routers.terminal import hub
 
         term = hub.terms.get(str(args.get("session")))
-        if term is not None and getattr(term, "opener", "ui") != source:
+        if term is not None and not _owned_by(term, session):
             why.append("it closes a terminal this agent did not open")
     return sorted(set(why))
 
 
-def foreign_terminal(name: str, args: dict, source: str) -> bool:
-    """Reading a terminal this caller did not open asks like a change (the person's own shells and agent tabs)."""
+def foreign_terminal(name: str, args: dict, session: str | None) -> bool:
+    """Reading a terminal this MCP session did not open asks like a change (the person's own shells, agent tabs and
+    terminals other sessions opened). Without a server-issued session id it always asks."""
     if name != "terminal_read":
         return False
     from ..routers.terminal import hub
 
     term = hub.terms.get(str(args.get("session")))
-    return term is None or getattr(term, "opener", "ui") != source
+    return term is None or not _owned_by(term, session)
 
 
-async def call(name: str, args: dict, source: str) -> dict:
+async def call(name: str, args: dict, source: str, session: str | None = None) -> dict:
     started = time.monotonic()
     approval = None
     try:
-        why = await _reasons(name, args, source)
+        why = await _reasons(name, args, source, session)
         if why:
             approval = "full faith" if approvals.full_faith() else "asked"
-        out = await approvals.guard(source, name, why, args, lambda: _call(name, args, source))
+        out = await approvals.guard(source, name, why, args, lambda: _call(name, args, source, session))
     except approvals.Pending as p:
         approval = "pending"
         out = text({"pendingApproval": p.request["id"], "why": p.request["why"],

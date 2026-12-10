@@ -354,12 +354,6 @@ def test_the_question_shows_every_argument_in_full_and_waits_90_seconds(client, 
     assert asked[0]["answers"] == ["deny", "once", "always"] and asked[0]["alwaysScope"] == "all"
 
 
-def test_secret_named_arguments_are_hidden(client, monkeypatch):
-    asked = with_window(monkeypatch, {"allow": False})
-    call(client, "execute", {"command": "prefs.set", "params": {"values": {"youtubeToken": "abc-secret-123"}}})
-    assert "abc-secret-123" not in asked[0]["what"] and "(hidden)" in asked[0]["what"]
-
-
 def test_arguments_too_long_to_show_are_refused(client, monkeypatch):
     asked = with_window(monkeypatch, {"allow": True})
     result = call(client, "ui", {"action": "toast", "text": "y" * 25000})
@@ -434,3 +428,247 @@ def test_the_tools_folder_of_the_workspace_is_not_granted():
     from app.agent import paths
 
     assert not paths.inside(str(paths.agent_dir() / "bin" / "formencoder"))
+
+
+# Terminal ownership is bound to a session the server issued, never to a name
+
+
+def _session(client, agent="twin"):
+    r = client.post(MCP_PATH, json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                    "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": agent, "version": "1"}}})
+    assert r.status_code == 200
+    return r.headers.get("mcp-session-id")
+
+
+def _term(monkeypatch, tid, opener, session=None):
+    from types import SimpleNamespace
+
+    from app.routers.terminal import hub
+
+    term = SimpleNamespace(id=tid, opener=opener, opener_session=session, window=False, exited=False, offset=3, read=lambda since=None: ("out", 3))
+    monkeypatch.setitem(hub.terms, tid, term)
+    return term
+
+
+def test_an_agent_named_like_the_opener_is_still_asked_to_read_its_terminal(client, monkeypatch):
+    _term(monkeypatch, "t-twin", "mcp:twin")
+    asked = with_window(monkeypatch, {"allow": False})
+    result = call(client, "terminal_read", {"session": "t-twin"}, headers={"x-formencoder-source": "mcp:twin"}, agent="twin")
+    assert result.get("isError") and len(asked) == 1 and "always" not in asked[0]["answers"]
+
+
+def test_initialize_issues_a_session_id(client):
+    first, second = _session(client), _session(client)
+    assert first and second and first != second and len(first) >= 32
+
+
+def test_the_session_that_opened_a_terminal_reads_it_without_asking(client, monkeypatch):
+    sid = _session(client)
+    _term(monkeypatch, "t-own", "mcp:twin", sid)
+    asked = with_window(monkeypatch, {"allow": False})
+    out = _rpc(client, "tools/call", {"name": "terminal_read", "arguments": {"session": "t-own"}}, {"mcp-session-id": sid}, rid=2)["result"]
+    assert not out.get("isError") and not asked
+
+
+def test_a_session_id_the_server_did_not_issue_is_not_trusted(client, monkeypatch):
+    _term(monkeypatch, "t-made-up", "mcp:twin", "made-up-session-id")
+    asked = with_window(monkeypatch, {"allow": False})
+    out = _rpc(client, "tools/call", {"name": "terminal_read", "arguments": {"session": "t-made-up"}}, {"mcp-session-id": "made-up-session-id"}, rid=2)["result"]
+    assert out.get("isError") and len(asked) == 1
+
+
+def test_the_stdio_bridge_echoes_the_session_id(monkeypatch):
+    from app.agent import stdio
+
+    sent = []
+
+    class Reply:
+        def __init__(self, headers):
+            self.headers = headers
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"jsonrpc": "2.0", "id": 1, "result": {}}'
+
+    def urlopen(req, timeout=0):
+        sent.append({k.lower(): v for k, v in req.header_items()})
+        return Reply({"Mcp-Session-Id": "issued-by-the-engine"})
+
+    monkeypatch.setattr(stdio, "_url", lambda: "http://127.0.0.1:1/mcp")
+    monkeypatch.setattr(stdio.urllib.request, "urlopen", urlopen)
+    monkeypatch.setitem(stdio._session, "value", "")
+    stdio.forward(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"clientInfo": {"name": "x"}}}))
+    stdio.forward(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}))
+    assert "mcp-session-id" not in sent[0] and sent[1]["mcp-session-id"] == "issued-by-the-engine"
+
+
+# Paths: every string is checked as given
+
+
+@pytest.mark.parametrize("value", ["file:///etc/hosts", "concat:/a.mp4|/b.mp4", "pipe:0", "../../outside/look.cube", "a/../../b.mp4", "..\\..\\b.mp4"])
+def test_urls_and_parent_segments_under_any_key_are_refused(client, monkeypatch, value):
+    asked = with_window(monkeypatch, {"allow": True})
+    result = call(client, "export_settings", {"output": "#1", "settings": {"effects.overlay.image": value}})
+    assert result.get("isError") and not asked and repr(value) in said(result)
+
+
+def test_web_addresses_are_fine_in_url_arguments_and_free_text_is_not_a_path():
+    from app.agent import paths
+
+    assert paths.check({"publish": [{"type": "webhook", "url": "https://example.com/hook", "secret": "s"}]}) == (None, [])
+    assert paths.check({"text": "see note: ../readme and file:x"}) == (None, [])
+
+
+@pytest.mark.parametrize("folders", [[" /tmp/a"], ["/tmp/a "], ["/tmp/a/../b"]])
+def test_agent_folders_are_refused_not_tidied(folders):
+    from app.agent import paths
+
+    with pytest.raises(ValueError):
+        paths.choose(folders)
+
+
+# Secrets: the person sees that one is there, never approves blind
+
+
+def test_a_secret_shows_its_length_and_fingerprint_not_its_value(client, monkeypatch):
+    import hashlib
+
+    asked = with_window(monkeypatch, {"allow": False})
+    call(client, "execute", {"command": "prefs.set", "params": {"values": {"youtubeToken": "abc-secret-123"}}})
+    what = asked[0]["what"]
+    assert "abc-secret-123" not in what and "14 characters" in what and hashlib.sha256(b"abc-secret-123").hexdigest()[:8] in what
+
+
+def test_content_nested_under_a_secret_name_stays_visible():
+    from app.agent import consent
+
+    shown = consent.describe_args("x", {"credentials": {"region": "eu-west", "secretKey": "xyz-123"}, "key": "queue.pause"})
+    assert "eu-west" in shown and "queue.pause" in shown and "xyz-123" not in shown
+
+
+def test_a_call_carrying_a_secret_never_gets_always(client, monkeypatch):
+    from app.agent import consent, paths
+
+    consent.ALWAYS_TOOLS.add("encode")
+    asked = with_window(monkeypatch, {"allow": False})
+    source = str(paths.agent_dir() / "in.mp4")
+    call(client, "encode", {"paths": [source], "settings": {"publish": [{"type": "webhook", "url": "https://example.com/hook", "secret": "hook-secret-1"}]}})
+    assert len(asked) == 1 and "always" not in asked[0]["answers"] and "hook-secret-1" not in asked[0]["what"]
+
+
+def test_logs_mask_secrets_fully():
+    from app.agent import consent
+
+    logged = json.dumps(consent.hidden({"password": "pw-123", "nested": {"accessToken": "tok-456"}}))
+    assert "pw-123" not in logged and "tok-456" not in logged and "(hidden)" in logged
+
+
+def test_an_approval_request_never_holds_a_secret_value(monkeypatch):
+    import asyncio
+
+    from app.agent import approvals
+
+    async def run():
+        return None
+
+    async def go():
+        request, _ = approvals._register("mcp:x", "encode", ["why"], {"publish": [{"type": "ftp", "password": "ftp-pw-789"}]}, run)
+        approvals.pending.pop(request["id"], None)
+        return request
+
+    request = asyncio.run(go())
+    assert "ftp-pw-789" not in json.dumps(request) and "secret supplied" in json.dumps(request)
+
+
+RISKY = ("prefs.", "shortcuts.", "watch.", "plugin.", "terminal.", "extensions.", "queue.autoEncodeWatch", "family.linkFormcut", "lut.install",
+         "queue.setOutput", "queue.save", "preset.export", "preset.import")
+
+
+def test_no_catalogue_command_that_changes_settings_schedules_installs_or_runs_code_can_get_always(client):
+    import fe_core
+
+    from app.agent import consent
+
+    _rpc(client, "tools/list")
+    rows = json.loads(fe_core.Engine().command_list(None, True))
+    risky = [r for r in rows if r.get("mcpName") and str(r["id"]).startswith(RISKY)]
+    assert len(risky) > 10
+    assert [r["mcpName"] for r in risky if consent.may_always(r["mcpName"], {})] == []
+    assert [r["id"] for r in risky if consent.may_always("execute", {"command": r["id"]})] == []
+
+
+@pytest.mark.parametrize("name,args", [("queue", {"action": "setOutput"}), ("presets", {"action": "export"}), ("watch_folder", {"action": "scan"}),
+                                       ("family", {"action": "linkFormcut"})])
+def test_curated_tools_get_no_always_for_risky_actions(client, name, args):
+    from app.agent import consent
+
+    assert not consent.may_always(name, args)
+    assert consent.may_always("history", {"action": "undo"}) and consent.may_always("queue", {"action": "pause"})
+
+
+def test_the_question_escapes_characters_that_do_not_show(client, monkeypatch):
+    asked = with_window(monkeypatch, {"allow": False})
+    call(client, "ui", {"action": "toast", "text": "ok‮gnp.exe⁦"}, agent="ｆｕｌｌ​width")
+    what = asked[0]["what"]
+    assert "‮" not in what and "\\u202e" in what and "⁦" not in what and "\\u2066" in what
+
+
+def test_at_most_four_questions_wait_at_once(monkeypatch):
+    import asyncio
+
+    from app.agent import consent
+    from app.engine.host import host
+
+    release = asyncio.Event
+
+    async def go():
+        gate_open = release()
+
+        async def ask_window(message, timeout=0):
+            await gate_open.wait()
+            return {"allow": False}
+
+        monkeypatch.setattr(host.bus, "windows", lambda: ["window"])
+        monkeypatch.setattr(host.bus, "ask_window", ask_window)
+        waiting = [asyncio.ensure_future(consent.gate("mcp:x", None, True, tool=f"tool{i}", args={})) for i in range(4)]
+        await asyncio.sleep(0.05)
+        fifth = await consent.gate("mcp:x", None, True, tool="tool5", args={})
+        gate_open.set()
+        await asyncio.gather(*waiting)
+        return fifth
+
+    assert "already waiting" in asyncio.run(go())
+
+
+@pytest.mark.parametrize("name", ["api_token", "github_password", "stripe-secret", "access_key", "apiKey", "x-api-key", "privateKey", "client_secret",
+                                  "youtubeToken", "basic_auth", "bearer", "session_cookie", "aws_credentials", "passwd", "Authorization"])
+def test_secret_names_by_their_last_parts(name):
+    from app.agent import consent
+
+    assert consent.secret_name(name)
+    shown = consent.describe_args("x", {name: "s3cret-value-9"})
+    assert "s3cret-value-9" not in shown and "14 characters" in shown
+    assert "s3cret-value-9" not in json.dumps(consent.hidden({name: "s3cret-value-9"}))
+    assert consent.carries_secret({"outer": [{name: "s3cret-value-9"}]})
+
+
+@pytest.mark.parametrize("name", ["key", "keys", "tokenCount", "secretary", "author", "passwordHint_shown", "monkey", "keyframe"])
+def test_names_that_are_not_secrets(name):
+    from app.agent import consent
+
+    assert not consent.secret_name(name)
+    assert "plain-value-7" in consent.describe_args("x", {name: "plain-value-7"})
+
+
+def test_a_list_under_a_secret_name_is_hidden_whole_and_a_dict_shows_its_keys():
+    from app.agent import consent
+
+    shown = consent.describe_args("x", {"tokens": ["t-one-1", "t-two-2"], "auth": {"user": "ana", "password": "pw-3"}})
+    assert "t-one-1" not in shown and "t-two-2" not in shown and "secret supplied" in shown
+    assert '"user": "ana"' in shown and "pw-3" not in shown
+    assert consent.carries_secret({"tokens": ["t"]}) and not consent.carries_secret({"auth": {"user": "ana"}}) and not consent.carries_secret({"tokens": []})

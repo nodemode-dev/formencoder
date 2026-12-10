@@ -45,7 +45,10 @@ async def mcp(request: Request) -> Response:
     token = request.headers.get("x-formencoder-agent-token")
     profile = request.query_params.get("profile") or request.headers.get("x-formencoder-mcp-profile")
     caps = {"tools": {}, "prompts": {}, "resources": {}}
+    session = consent.session_of(request.headers.get("mcp-session-id"))
+    issued = None
     if method == "initialize":
+        issued = consent.new_session()
         asked = params.get("protocolVersion")
         out = _ok(rid, {"protocolVersion": asked if asked in VERSIONS else "2025-11-25", "capabilities": caps, "serverInfo": server, "instructions": tools.INSTRUCTIONS}, False)
     elif version not in VERSIONS:
@@ -79,13 +82,16 @@ async def mcp(request: Request) -> Response:
         if not isinstance(name, str) or not await tools.known(name) or not isinstance(args, dict):
             out = _err(rid, -32602, f"No tool named {name}")
         else:
-            out = _ok(rid, await _call(request, name, args, client, token), modern)
+            out = _ok(rid, await _call(request, name, args, client, token, session), modern)
     else:
         out = _err(rid, -32601, f"Method not found: {method}")
-    return _json(out)
+    reply = _json(out)
+    if issued:
+        reply.headers["Mcp-Session-Id"] = issued
+    return reply
 
 
-async def _call(request: Request, name: str, args: dict, client: str, token: str | None) -> dict:
+async def _call(request: Request, name: str, args: dict, client: str, token: str | None, session: str | None = None) -> dict:
     wrong = tools.bad_args(name, args)
     if wrong:
         return tools.fail(wrong)
@@ -94,9 +100,9 @@ async def _call(request: Request, name: str, args: dict, client: str, token: str
         return tools.fail(refused)
     _, outside = paths.check(args)
     mutating = not tools.read_only(name) and not (name == "execute" and consent.query_command(args.get("command")))
-    mutating = mutating or tools.foreign_terminal(name, args, client)
+    mutating = mutating or tools.foreign_terminal(name, args, session)
     denied = await consent.gate_for(request, client, token, mutating, tool=name, args=args, outside=outside)
-    return tools.fail(denied) if denied else await tools.call(name, args, client)
+    return tools.fail(denied) if denied else await tools.call(name, args, client, session)
 
 
 @router.get("/api/agents/consent")

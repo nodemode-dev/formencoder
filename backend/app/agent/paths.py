@@ -15,7 +15,15 @@ ODD = "{arg} must be a plain absolute path without surrounding spaces, ~user or 
 REF_KEYS = frozenset({"output", "outputs", "item", "items", "refs", "preset", "watch", "id", "fromOutput", "to"})
 REF_REFUSED = ("{arg} is the result reference {value!r}; outside agents may use $N references only as the value of {keys}. "
                "Read the result first and pass the value itself.")
+URL_REFUSED = ("{arg} is {value!r}, an address rather than a file on this computer; give files as plain absolute paths "
+               "(web addresses only in url or endpoint arguments).")
+PARENT_REFUSED = "{arg} has a .. part ({value!r}); give the full path without .. parts."
+FREE_TEXT_KEYS = frozenset({"text", "title", "name", "comment", "description", "label", "message", "note", "notes", "caption", "query",
+                            "filter", "command", "tags"})
+URL_KEYS = frozenset({"url", "endpoint", "href", "webhook"})
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
+_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
+_PARENT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)")
 _REF = re.compile(r"^\$\d+")
 
 
@@ -47,7 +55,9 @@ def choose(folders) -> list[str]:
     """Window only: the folders outside agents may use without a question."""
     if not isinstance(folders, list) or len(folders) > MAX_FOLDERS or not all(isinstance(f, str) and f.strip() for f in folders):
         raise ValueError(f"agentFolders is a list of at most {MAX_FOLDERS} absolute folder paths")
-    clean = [os.path.expanduser(f.strip()) for f in folders]
+    if any(f != f.strip() or _PARENT.search(f) for f in folders):
+        raise ValueError("agentFolders holds plain absolute folder paths, without surrounding spaces or .. parts")
+    clean = [os.path.expanduser(f) for f in folders]
     if not all(os.path.isabs(f) for f in clean):
         raise ValueError("agentFolders holds absolute folder paths only")
     _store().write_text(json.dumps({"agentFolders": clean}, indent=2), encoding="utf-8")
@@ -101,8 +111,44 @@ def touched(args) -> list[tuple[str, str]]:
     return found
 
 
+def _strings(args) -> list[tuple[str | None, str]]:
+    found: list[tuple[str | None, str]] = []
+
+    def walk(value, key: str | None) -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                walk(v, str(k))
+        elif isinstance(value, list):
+            for v in value:
+                walk(v, key)
+        elif isinstance(value, str):
+            found.append((key, value))
+
+    walk(args, None)
+    return found
+
+
+def address_refusal(args) -> str | None:
+    """The engine and ffmpeg open any protocol address (file:, concat:, pipe: and the rest) and resolve relative paths, so
+    every string that is not free text is checked as given: no addresses (web addresses only in url arguments), no .. parts."""
+    for key, value in _strings(args):
+        leaf = _leaf(key)
+        if leaf in FREE_TEXT_KEYS:
+            continue
+        web = leaf in URL_KEYS and value.lower().startswith(("https://", "http://"))
+        if _SCHEME.match(value) and not web:
+            return URL_REFUSED.format(arg=key or "value", value=value)
+        if _PARENT.search(value) and not web:
+            return PARENT_REFUSED.format(arg=key or "value", value=value)
+    return None
+
+
 def check(args) -> tuple[str | None, list[str]]:
-    """A refusal for a relative or oddly written path, else the paths outside the granted folders."""
+    """A refusal for an address, a .. part, or a relative or oddly written path, else the paths outside the granted folders
+    (compared by real path, so a link inside a granted folder that points outside counts as outside)."""
+    refused = address_refusal(args)
+    if refused:
+        return refused, []
     folders = granted()
     outside: list[str] = []
     for key, value in touched(args):
