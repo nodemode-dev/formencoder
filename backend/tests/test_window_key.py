@@ -4,7 +4,7 @@ import re
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-from conftest import ENGINE_PORT, LOCAL_HEADER, inapp_token, window_ticket
+from conftest import ENGINE_PORT, LOCAL_HEADER, inapp_token, window_headers, window_ticket
 
 READS = {"GET", "HEAD", "OPTIONS"}
 OPEN = {("POST", "/mcp"), ("POST", "/api/window/key"), ("POST", "/api/rpc"), ("POST", "/api/family/hooks/formcut")}
@@ -19,7 +19,8 @@ def write_operations(app):
 def test_the_open_list_is_short_and_named():
     from app.core import window_key
 
-    assert set(window_key.OPEN) == {path for _, path in OPEN}
+    reads = {"/api/health", "/api/version"}
+    assert (set(window_key.OPEN) - reads) | set(window_key.AGENT_PATHS) == {path for _, path in OPEN}
 
 
 def test_every_write_route_needs_the_window_key(app, bare):
@@ -47,14 +48,18 @@ def test_the_bootstrap_answers_once_then_refuses(bare, monkeypatch):
 
     monkeypatch.setitem(window_key.STATE, "claimed", False)
     monkeypatch.setitem(window_key.STATE, "secondClaim", False)
-    first = bare.post("/api/window/key", headers={LOCAL_HEADER: "1"})
+    monkeypatch.setattr(window_key, "CLAIM_DIGEST", window_key._digest("code-from-the-launcher"))
+    first = bare.post("/api/window/key", json={"code": "code-from-the-launcher"}, headers={LOCAL_HEADER: "1"})
     assert first.status_code == 200 and first.json()["key"] == window_key.KEY
-    again = bare.post("/api/window/key", headers={LOCAL_HEADER: "1"})
+    again = bare.post("/api/window/key", json={"code": "code-from-the-launcher"}, headers={LOCAL_HEADER: "1"})
     assert again.status_code == 409 and window_key.KEY not in again.text
-    assert bare.get("/api/system").json()["secondWindowClaim"] is True
+    assert bare.get("/api/system", headers=window_headers()).json()["secondWindowClaim"] is True
 
 
 def test_the_bootstrap_does_not_exist_when_the_shell_holds_the_key(bare, monkeypatch):
+    from app.core import window_key
+
+    monkeypatch.setattr(window_key, "CLAIM_DIGEST", window_key._digest("code-from-the-launcher"))
     monkeypatch.setenv("FORMENCODER_WINDOW_KEY_STDOUT", "1")
     assert bare.post("/api/window/key", headers={LOCAL_HEADER: "1"}).status_code == 404
 

@@ -373,3 +373,10 @@ Refers to `ui/popup.ts` `barFloor` (new), `PopupMenu.openAt`, the window `resize
 ```ts
 const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
 ```
+
+## The window claims its key with the launcher's code and gets the read cookie (unreleased)
+
+Refers to `src/engine/window-key.ts` `claimCode`, `claimKey`, `windowCookie`, `loadWindowKey`; `src/dock-adapter.ts` `consentAlwaysAll`
+
+- `loadWindowKey`: the key the desktop shell gave, else the kept key if it still works, else a claim with `#claim=<code>` from the address (kept in sessionStorage, removed from the address bar with `history.replaceState`). It no longer falls back to a remembered key that failed. Then `POST /api/window/cookie`, so `<img>` thumbnails and previews load once GETs are guarded.
+- The consent dialog's Always button reads "Always allow this tool, for any outside agent, until formencoder restarts" through the adapter's string override; the shared dock module is not edited.

@@ -17,14 +17,16 @@ description: How an agent reaches formencoder. Use when the formencoder MCP serv
 | --- | --- | --- |
 | formencoder's Terminal panel, a Claude Code, Codex, Cursor or Antigravity tab (its buttons or the ask line; the MCP server is named `formencoder_tab` there) | trusted while the tab is open: the program carries the tab's token, nothing asks; a program typed into a plain shell tab asks like any other | the agent workspace: `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` and this skill |
 | The formencoder repository | asks once per client in the window | `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` at the repository root |
-| Any other folder | asks once per client in the window | `./formencoder agents install` (or the Agents panel) adds the MCP server and this skill to the user's Claude Code, Codex and Cursor setup, and the MCP server to Antigravity's |
+| Any other folder | asks in the window, per call and per tool | `./formencoder agents install` (or the Agents panel) adds the MCP server and this skill to the user's Claude Code, Codex and Cursor setup, and the MCP server to Antigravity's |
 
 ## Permission
 
-- Reads (`status`, `probe`, `preview_frame`, `contact_sheet`, `verify`, `wait`, `log`, `formats`, `list_commands` and every query command) never ask.
-- The first change from an outside agent opens a dialog in the formencoder window: **Allow** (this session), **Allow Always** (remembered), **Don't Allow**. Tell the person a prompt is waiting in formencoder when you make the first change.
+- Reads (`status`, `probe`, `preview_frame`, `contact_sheet`, `verify`, `wait`, `log`, `formats`, `list_commands` and every query command) never ask, unless they name a file or folder outside the agent folders.
+- Each change from an outside agent opens a dialog in the formencoder window showing the tool and its arguments: **Deny**, **Allow once**, or **Always allow this tool** (for any outside agent, until formencoder restarts; never offered for `execute`, `batch`, terminal and extension tools). It waits 90 seconds. Tell the person a prompt is waiting in formencoder.
+- Paths must be absolute. A file or folder outside the agent folders (the agent workspace, formencoder's imports folder and the folders the person lists in the window) asks every time, with Deny and Allow once only.
+- Outside agents reach the engine with the agent key formencoder writes to `agent.key` in its data folder at each start; `./formencoder mcp` and the command line send it. Calls without it are refused.
 - `FORMENCODER_AGENTS=deny` on the engine refuses every change from every agent, Terminal agents included (reads still work). Any other value, `allow` included, leaves the person's stored choice in charge: the engine asks, and only the person can answer in the window.
-- The Agents panel shows who is allowed and can forget them.
+- The Agents panel shows which tools are always allowed and can forget them.
 
 ## FFmpeg
 

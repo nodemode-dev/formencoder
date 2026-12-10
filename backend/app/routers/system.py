@@ -2,7 +2,7 @@ import os
 import platform
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from .. import __version__, native
 from ..core import config, window_key
@@ -38,13 +38,27 @@ def notices() -> PlainTextResponse:
 
 
 @router.post("/api/window/key")
-def claim_window_key() -> dict:
-    if window_key.stdout_mode():
+async def claim_window_key(request: Request) -> dict:
+    if not window_key.claim_open():
         raise HTTPException(404, "Not Found")
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    if not window_key.claim_code_ok(body.get("code") if isinstance(body, dict) else None):
+        raise HTTPException(403, window_key.CLAIM_REFUSED)
     key = window_key.claim()
     if key is None:
         raise HTTPException(409, "Another window already holds this engine's window key; use that window, or restart formencoder")
     return {"key": key}
+
+
+@router.post("/api/window/cookie")
+def window_cookie(request: Request) -> JSONResponse:
+    window_key.require(request)
+    out = JSONResponse({"ok": True})
+    out.set_cookie(window_key.COOKIE, window_key.cookie_value(), httponly=True, samesite="strict", path="/")
+    return out
 
 
 @router.post("/api/window/ticket")

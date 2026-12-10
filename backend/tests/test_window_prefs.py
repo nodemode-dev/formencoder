@@ -10,7 +10,11 @@ def allowed(monkeypatch):
     from app.agent import consent
 
     set_policy("ask")
-    monkeypatch.setattr(consent, "_session", {"cli", "ui"})
+
+    async def answered(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(consent, "gate", answered)
     yield
     set_policy("ask")
 

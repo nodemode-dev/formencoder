@@ -13,7 +13,11 @@ def allowed(monkeypatch):
     from app.agent import approvals, consent
 
     set_policy("ask")
-    monkeypatch.setattr(consent, "_session", {"cli"})
+
+    async def answered(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(consent, "gate", answered)
     monkeypatch.setattr(approvals, "full_faith", lambda: False)
     yield
     approvals.pending.clear()
@@ -29,9 +33,9 @@ def waits(out):
 
 
 @pytest.mark.parametrize("method", ["family.add", "family.addLink"])
-def test_family_items_that_publish_wait_for_the_person(client, allowed, method):
+def test_family_items_that_publish_wait_for_the_person(client, allowed, method, tmp_path):
     settings = {"format": "h264", "publish": [{"type": "webhook", "url": "https://example.com/hook"}]}
-    out = rpc(client, method, {"app": "formcut", "id": "p1", "path": "x.fvxlink", "settings": settings, "start": True})
+    out = rpc(client, method, {"app": "formcut", "id": "p1", "path": str(tmp_path / "x.fvxlink"), "settings": settings, "start": True})
     assert waits(out), out
 
 

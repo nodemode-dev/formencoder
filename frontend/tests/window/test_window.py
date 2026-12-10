@@ -1,4 +1,5 @@
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -23,7 +24,9 @@ ENGINE_ENV = {
     "FORMENCODER_FFMPEG_AUTO": "0",
     "FORMENCODER_AUTOSTART": "0",
     "FORMENCODER_FAMILY_HEADLESS": "0",
+    "FORMENCODER_WINDOW_CLAIM": "{claim}",
 }
+CLAIM = secrets.token_hex(24)
 CLEAR_ENV_PREFIX = "FORMENCODER_"
 DIST = REPO / "frontend" / "dist"
 HEALTH_PATH = "/api/health"
@@ -62,7 +65,7 @@ def engine():
     sandbox = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-window-"))
     (sandbox / "data").mkdir()
     (sandbox / "home").mkdir()
-    values = {"port": str(port), "data": str(sandbox / "data"), "dist": str(DIST)}
+    values = {"port": str(port), "data": str(sandbox / "data"), "dist": str(DIST), "claim": CLAIM}
     env = {k: v for k, v in os.environ.items() if not k.startswith(CLEAR_ENV_PREFIX)}
     env.update({k: v.format(**values) for k, v in ENGINE_ENV.items()})
     env["HOME"] = str(sandbox / "home")
@@ -110,7 +113,7 @@ def test_window_loads_throttled_without_shift_errors_or_refusals(engine, path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("requestfailed", lambda r: failed.append(f"{r.url} {r.failure}") if not ignored(r.url) else None)
         page.on("response", lambda r: failed.append(f"{r.url} {r.status}") if r.status >= 400 and not ignored(r.url) else None)
-        page.goto(engine + path, wait_until="load", timeout=120_000)
+        page.goto(f"{engine}{path}#claim={CLAIM}", wait_until="load", timeout=120_000)
         page.wait_for_load_state("networkidle", timeout=120_000)
         page.wait_for_timeout(SETTLE_MS)
         cls = page.evaluate("window.__cls")

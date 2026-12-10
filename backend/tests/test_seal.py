@@ -52,21 +52,17 @@ def sealed(tmp_path, monkeypatch):
 def test_choices_the_window_makes_are_sealed_and_stand(sealed):
     from app.agent import approvals, consent
 
-    consent._remember("claude")
     approvals.set_full_faith(True)
-    assert consent.state()["seal"] == "ok" and consent.state()["always"] == ["claude"]
+    assert consent.state()["seal"] == "ok" and consent.state()["always"] == []
     assert approvals.full_faith() is True
 
 
-def test_a_client_added_by_hand_is_caught_and_treated_as_ask(sealed):
+def test_a_stored_agent_list_grants_nothing(sealed):
     from app.agent import consent
 
-    consent._remember("claude")
-    stored = json.loads((sealed / "agents.json").read_text())
-    stored["allowed"].append("intruder")
-    (sealed / "agents.json").write_text(json.dumps(stored))
+    (sealed / "agents.json").write_text(json.dumps({"allowed": ["intruder"]}))
     state = consent.state()
-    assert state["sealBroken"] is True and state["always"] == []
+    assert state["always"] == [] and "intruder" not in consent.ALWAYS_TOOLS
 
 
 def test_full_faith_written_by_hand_is_ignored(sealed):
@@ -92,10 +88,8 @@ def test_without_a_keychain_the_stored_values_stand(tmp_path, monkeypatch):
     keyring.set_keyring(Missing())
     seal.reset()
     try:
-        (tmp_path / "agents.json").write_text(json.dumps({"allowed": ["claude"]}))
-        state = consent.state()
-        assert state["seal"] == "unavailable" and state["always"] == ["claude"]
         approvals.set_full_faith(False)
+        assert consent.state()["seal"] == "unavailable"
         assert json.loads((tmp_path / "approvals.json").read_text()) == {"fullFaith": False}
     finally:
         keyring.set_keyring(before)

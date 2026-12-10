@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from ..core import discovery
+from ..core import config, discovery, window_key
 
 _started = False
 
@@ -59,7 +59,10 @@ def headers(source: str | None = None) -> dict:
     h["x-formencoder-source"] = source or os.environ.get("FORMENCODER_AGENT_NAME") or "cli"
     token = os.environ.get("FORMENCODER_AGENT_TOKEN")
     if token:
-        h["x-formencoder-agent-token"] = token
+        h[window_key.TAB_HEADER] = token
+    key = window_key.read_agent_key(config.data_dir())
+    if key:
+        h[window_key.AGENT_HEADER] = key
     return h
 
 

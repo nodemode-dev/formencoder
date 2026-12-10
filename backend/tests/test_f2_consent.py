@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from conftest import CHANGING_TOOL, INAPP_HEADER, MCP_PATH, READ_TOOL, consent_refusals, inapp_token, set_policy
@@ -28,8 +30,7 @@ def refused(reply, kind):
 def policy_reset(monkeypatch):
     from app.agent import consent
 
-    monkeypatch.setattr(consent, "_session", set())
-    monkeypatch.setattr(consent, "_declined", {})
+    consent.forget_all()
     set_policy("ask")
     yield
     consent.forget_all()
@@ -97,8 +98,7 @@ def test_deny_in_any_spelling_blocks(client, monkeypatch, value):
 def test_deny_blocks_an_agent_the_person_allowed_always(client, monkeypatch):
     from app.agent import consent
 
-    monkeypatch.setattr(consent, "_session", {"family-test-agent"})
-    monkeypatch.setattr(consent, "_always", lambda: {"family-test-agent"})
+    monkeypatch.setattr(consent, "ALWAYS_TOOLS", {CHANGING_TOOL[0]})
     assert not call(client, CHANGING_TOOL)["result"].get("isError")
     set_policy("blocked")
     reply = call(client, CHANGING_TOOL)
@@ -116,7 +116,7 @@ def test_allow_value_still_honours_a_stored_allow(client, monkeypatch):
     from app.agent import consent
 
     monkeypatch.setenv("FORMENCODER_AGENTS", "allow")
-    monkeypatch.setattr(consent, "_always", lambda: {"family-test-agent"})
+    monkeypatch.setattr(consent, "ALWAYS_TOOLS", {CHANGING_TOOL[0]})
     assert not call(client, CHANGING_TOOL)["result"].get("isError")
 
 
@@ -146,8 +146,8 @@ def test_wrong_inapp_token_does_not_skip_the_ask(client, token):
     assert refused(call(client, CHANGING_TOOL, {INAPP_HEADER: token}), "no_window")
 
 
-def test_window_is_asked_and_allow_lasts_for_the_session(client, monkeypatch):
-    asked = with_window(monkeypatch, {"allow": True})
+def test_window_is_asked_and_always_lasts_for_this_tool(client, monkeypatch):
+    asked = with_window(monkeypatch, {"allow": True, "remember": "always"})
     first = call(client, CHANGING_TOOL)
     second = call(client, CHANGING_TOOL)
     assert not first["result"].get("isError") and not second["result"].get("isError")
@@ -164,11 +164,11 @@ def test_decline_blocks_the_agent_for_the_cooldown(client, monkeypatch):
     assert len(asked) == 1
 
 
-def test_decline_of_one_agent_does_not_block_another(client, monkeypatch):
+def test_decline_of_one_tool_does_not_block_another(client, monkeypatch):
     with_window(monkeypatch, {"allow": False})
     assert call(client, CHANGING_TOOL, agent="agent-one")["result"].get("isError")
     with_window(monkeypatch, {"allow": True})
-    assert not call(client, CHANGING_TOOL, agent="agent-two")["result"].get("isError")
+    assert not call(client, ("ui", {"action": "panel", "panel": "queue"}), agent="agent-one")["result"].get("isError")
 
 
 @pytest.mark.parametrize("answer", [{"allow": True, "remember": "once"}, {"allow": True, "once": True}])
@@ -186,6 +186,6 @@ def test_allow_once_runs_this_call_and_the_next_one_asks_again(client, monkeypat
 def test_the_question_says_who_asks_for_what_and_which_answers_there_are(client, monkeypatch):
     asked = with_window(monkeypatch, {"allow": False})
     call(client, CHANGING_TOOL, agent="Some-Agent")
-    name, _ = CHANGING_TOOL
-    assert asked[0] == asked[0] | {"type": "consent", "client": "mcp:Some-Agent", "detail": name, "agent": "Some-Agent", "what": f"use the {name} tool",
-                                   "answers": ["deny", "once", "session", "always"], "alwaysScope": "agent"}
+    name, args = CHANGING_TOOL
+    assert asked[0] == asked[0] | {"type": "consent", "client": "mcp:Some-Agent", "detail": name, "agent": "Some-Agent", "agentSelfReported": True,
+                                   "what": f"use {name} with {json.dumps(args, sort_keys=True)}", "answers": ["deny", "once", "always"], "alwaysScope": "all"}
