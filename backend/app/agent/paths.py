@@ -22,7 +22,8 @@ FREE_TEXT_KEYS = frozenset({"text", "title", "name", "comment", "description", "
                             "filter", "command", "tags"})
 URL_KEYS = frozenset({"url", "endpoint", "href", "webhook"})
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
-_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
+_SCHEME = re.compile(r"^[A-Za-z0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*[:,]")
+_DRIVE_ROOT = re.compile(r"^[A-Za-z]:\\")
 _PARENT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)")
 _REF = re.compile(r"^\$\d+")
 
@@ -129,14 +130,15 @@ def _strings(args) -> list[tuple[str | None, str]]:
 
 
 def address_refusal(args) -> str | None:
-    """The engine and ffmpeg open any protocol address (file:, concat:, pipe: and the rest) and resolve relative paths, so
-    every string that is not free text is checked as given: no addresses (web addresses only in url arguments), no .. parts."""
+    """ffmpeg treats a leading name followed by : or , as a protocol (file:, concat:, pipe:, data:, subfile,,...) and the
+    engine resolves relative paths, so every string that is not free text is checked as given: no such prefix (except a
+    drive root such as C:\\, and web addresses in url arguments), no .. parts. Numbers such as 16:9 or 00:00:05 pass."""
     for key, value in _strings(args):
         leaf = _leaf(key)
         if leaf in FREE_TEXT_KEYS:
             continue
         web = leaf in URL_KEYS and value.lower().startswith(("https://", "http://"))
-        if _SCHEME.match(value) and not web:
+        if _SCHEME.match(value) and not web and not _DRIVE_ROOT.match(value):
             return URL_REFUSED.format(arg=key or "value", value=value)
         if _PARENT.search(value) and not web:
             return PARENT_REFUSED.format(arg=key or "value", value=value)

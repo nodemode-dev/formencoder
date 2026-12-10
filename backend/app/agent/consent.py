@@ -134,11 +134,14 @@ def state() -> dict:
 
 
 def secret_name(name) -> bool:
-    """A secret by its name, split on _, - and camelCase: the last part is token, secret, password, auth, bearer, cookie,
-    credential and the like, or the last two are api key, access key, secret key, private key or signing key
-    (api_token, github_password, stripe-secret, access_key, youtubeToken). A bare key is not a secret name."""
+    """Fails closed: a name, split on _, - and camelCase, is a secret when any part is token, secret, password, auth, bearer,
+    cookie, credential and the like, any two neighbouring parts are api key, access key, secret key, private key or signing
+    key, or the whole name is key (api_token, token_expiry_raw, password_hint, access_key, key). One rule for the question
+    (length and fingerprint), for always and for the logs (masked)."""
     words = [w.lower() for w in _WORDS.findall(str(name))]
-    return bool(words) and (words[-1] in SECRET_WORDS or "".join(words[-2:]) in SECRET_PAIRS)
+    if words == ["key"]:
+        return True
+    return any(w in SECRET_WORDS for w in words) or any(a + b in SECRET_PAIRS for a, b in zip(words, words[1:]))
 
 
 def _empty(value) -> bool:

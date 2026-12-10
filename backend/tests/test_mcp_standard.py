@@ -510,7 +510,8 @@ def test_the_stdio_bridge_echoes_the_session_id(monkeypatch):
 # Paths: every string is checked as given
 
 
-@pytest.mark.parametrize("value", ["file:///etc/hosts", "concat:/a.mp4|/b.mp4", "pipe:0", "../../outside/look.cube", "a/../../b.mp4", "..\\..\\b.mp4"])
+@pytest.mark.parametrize("value", ["file:///etc/hosts", "concat:/a.mp4|/b.mp4", "pipe:0", "../../outside/look.cube", "a/../../b.mp4", "..\\..\\b.mp4",
+                                   "subfile,,start,0,end,0,,:/etc/hosts", "data:image/png;base64,AAAA", "x:/etc/hosts", "f,/etc/hosts", "fd:3"])
 def test_urls_and_parent_segments_under_any_key_are_refused(client, monkeypatch, value):
     asked = with_window(monkeypatch, {"allow": True})
     result = call(client, "export_settings", {"output": "#1", "settings": {"effects.overlay.image": value}})
@@ -519,6 +520,9 @@ def test_urls_and_parent_segments_under_any_key_are_refused(client, monkeypatch,
 
 def test_web_addresses_are_fine_in_url_arguments_and_free_text_is_not_a_path():
     from app.agent import paths
+
+    assert paths.check({"settings": {"aspect": "16:9", "start": "00:00:05", "frames": "1,2,3"}}) == (None, [])
+    assert paths.address_refusal({"path": "C:\\media\\a.mp4"}) is None and paths.address_refusal({"path": "C:/media/a.mp4"})
 
     assert paths.check({"publish": [{"type": "webhook", "url": "https://example.com/hook", "secret": "s"}]}) == (None, [])
     assert paths.check({"text": "see note: ../readme and file:x"}) == (None, [])
@@ -547,7 +551,7 @@ def test_a_secret_shows_its_length_and_fingerprint_not_its_value(client, monkeyp
 def test_content_nested_under_a_secret_name_stays_visible():
     from app.agent import consent
 
-    shown = consent.describe_args("x", {"credentials": {"region": "eu-west", "secretKey": "xyz-123"}, "key": "queue.pause"})
+    shown = consent.describe_args("x", {"credentials": {"region": "eu-west", "secretKey": "xyz-123"}, "command": "queue.pause"})
     assert "eu-west" in shown and "queue.pause" in shown and "xyz-123" not in shown
 
 
@@ -657,12 +661,32 @@ def test_secret_names_by_their_last_parts(name):
     assert consent.carries_secret({"outer": [{name: "s3cret-value-9"}]})
 
 
-@pytest.mark.parametrize("name", ["key", "keys", "tokenCount", "secretary", "author", "passwordHint_shown", "monkey", "keyframe"])
+@pytest.mark.parametrize("name", ["keys", "secretary", "author", "monkey", "keyframe", "region"])
 def test_names_that_are_not_secrets(name):
     from app.agent import consent
 
     assert not consent.secret_name(name)
     assert "plain-value-7" in consent.describe_args("x", {name: "plain-value-7"})
+    assert "plain-value-7" in json.dumps(consent.hidden({name: "plain-value-7"}))
+
+
+@pytest.mark.parametrize("name", ["token_expiry_raw", "password_hint", "tokenCount", "api_key_id", "AuthHeaderValue", "secret_key_file"])
+def test_a_secret_word_anywhere_in_the_name_fails_closed(name):
+    from app.agent import consent
+
+    assert consent.secret_name(name)
+    assert "s3cret-value-9" not in json.dumps(consent.hidden({name: "s3cret-value-9"}))
+    shown = consent.describe_args("x", {name: "s3cret-value-9"})
+    assert "s3cret-value-9" not in shown and "14 characters" in shown
+    assert consent.carries_secret({name: "s3cret-value-9"})
+
+
+def test_a_bare_key_is_masked_in_logs_and_shown_by_fingerprint_in_the_question():
+    from app.agent import consent
+
+    assert "k-value-5" not in json.dumps(consent.hidden({"key": "k-value-5"}))
+    shown = consent.describe_args("x", {"key": "k-value-5"})
+    assert "k-value-5" not in shown and "9 characters" in shown
 
 
 def test_a_list_under_a_secret_name_is_hidden_whole_and_a_dict_shows_its_keys():
