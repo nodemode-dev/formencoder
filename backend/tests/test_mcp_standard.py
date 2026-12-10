@@ -71,7 +71,7 @@ def agent(app, client):
     return TestClient(app, base_url=own_origin(), headers=agent_headers())
 
 
-# The guard: deny by default, the cookie opens reads only
+# The guard: deny by default, signed URLs open element reads only
 
 
 @pytest.mark.parametrize("path", ["/api/fs/file?path=/etc/hosts", "/api/fs/list?path=/", "/api/fs/roots", "/api/system", "/api/terminal/status",
@@ -86,25 +86,131 @@ def test_health_version_and_the_window_page_stay_open(bare):
     assert bare.get("/api/extensions/files/none/0/x.js").status_code != 403
 
 
-def test_the_cookie_is_only_given_to_the_window(bare, client):
-    assert bare.post("/api/window/cookie", headers={LOCAL_HEADER: "1"}).status_code == 403
-    r = client.post("/api/window/cookie", headers={LOCAL_HEADER: "1"})
-    assert r.status_code == 200
-    assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
+def _canonical(query: str) -> str:
+    from urllib.parse import parse_qsl
+
+    pairs = sorted([k, v] for k, v in parse_qsl(query, keep_blank_values=True) if k not in ("fex", "fes"))
+    return json.dumps(pairs, ensure_ascii=False, separators=(",", ":"))
 
 
-def test_the_cookie_opens_reads_only(bare, tmp_path):
+def signed(path: str, exp: int | None = None, sign_as: str | None = None, key: bytes | None = None) -> str:
+    import base64
+    import hashlib
+    import hmac as hm
+    import time
+    from urllib.parse import unquote
+
     from app.core import window_key
 
-    cookie = {"cookie": f"{window_key.COOKIE}={window_key.cookie_value()}"}
+    exp = int(time.time()) + 300 if exp is None else exp
+    bare_path, _, query = path.partition("?")
+    signing = key if key is not None else window_key.SIGNING_KEY
+    digest = hm.new(signing, f"{exp}\n{unquote(sign_as or bare_path)}\n{_canonical(query)}".encode(), hashlib.sha256).digest()
+    sig = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+    return f"{bare_path}?{query + '&' if query else ''}fex={exp}&fes={sig}"
+
+
+def test_the_window_has_no_cookie_any_more(client, bare, tmp_path):
+    made = client.post("/api/window/cookie", headers={LOCAL_HEADER: "1"})
+    assert made.status_code in (404, 405) and "set-cookie" not in made.headers
     picture = f"/api/fs/thumb?path={tmp_path / 'none.mp4'}"
-    assert bare.get(picture, headers=cookie).status_code == 404
-    assert bare.get(picture).status_code == 403
-    assert bare.get(picture, headers={**cookie, "sec-fetch-site": "same-site"}).status_code == 403
-    assert bare.get("/api/system", headers=cookie).status_code == 403
-    assert bare.get("/api/fs/file?path=/etc/hosts", headers=cookie).status_code == 403
-    assert bare.post("/api/fs/mkdir", json={"path": str(tmp_path / "x")}, headers={LOCAL_HEADER: "1", **cookie}).status_code == 403
-    assert bare.get(picture, headers={"cookie": f"{window_key.COOKIE}=forged"}).status_code == 403
+    assert bare.get(picture, headers={"cookie": "formencoder-window=x", "sec-fetch-site": "same-origin"}).status_code == 403
+
+
+def test_the_signing_key_is_given_only_to_the_window(bare, client):
+    assert bare.post("/api/window/signing-key", headers={LOCAL_HEADER: "1"}).status_code == 403
+    r = client.post("/api/window/signing-key", headers={LOCAL_HEADER: "1"})
+    assert r.status_code == 200 and len(r.json()["key"]) >= 40
+
+
+def test_a_signed_url_lets_thumbnails_and_previews_load(bare, tmp_path):
+    for path in (f"/api/fs/thumb?path={tmp_path / 'none.mp4'}&at=1&width=200", "/api/preview.png?output=none&time=1.00&width=320"):
+        assert bare.get(path).status_code == 403
+        assert bare.get(signed(path)).status_code != 403
+
+
+@pytest.mark.parametrize("path", ["/api/system", "/api/fs/file?path=/etc/hosts", "/api/fs/list?path=/", "/api/agents/status", "/api/notices"])
+def test_a_signed_url_never_opens_other_reads(bare, path):
+    assert bare.get(signed(path)).status_code == 403
+
+
+def test_a_signature_is_bound_to_its_path_and_query(bare, tmp_path):
+    url = signed(f"/api/fs/thumb?path={tmp_path / 'a.mp4'}&width=200")
+    assert bare.get(url).status_code != 403
+    assert bare.get(url.replace("a.mp4", "b.mp4")).status_code == 403
+    assert bare.get(url + "&at=9").status_code == 403
+    assert bare.get(signed("/api/preview.png?output=x", sign_as="/api/fs/thumb")).status_code == 403
+
+
+def test_a_signed_url_expires_and_cannot_be_made_long_lived(bare):
+    import time
+
+    from app.core import window_key
+
+    now = int(time.time())
+    assert bare.get(signed("/api/preview.png?output=x", exp=now - 1)).status_code == 403
+    assert bare.get(signed("/api/preview.png?output=x", exp=now + window_key.SIGNED_MAX + 60)).status_code == 403
+
+
+def test_a_signature_with_odd_characters_is_refused_not_an_error(bare):
+    import time
+
+    assert bare.get(f"/api/preview.png?output=x&fex={int(time.time()) + 300}&fes=%C3%A9").status_code == 403
+
+
+def test_a_signed_url_never_unlocks_a_write(bare, tmp_path):
+    assert bare.post(signed("/api/fs/mkdir"), json={"path": str(tmp_path / "x")}, headers={LOCAL_HEADER: "1"}).status_code == 403
+
+
+def test_the_signing_key_is_per_boot_and_not_the_window_key():
+    from app.core import window_key
+
+    assert len(window_key.SIGNING_KEY) == 32 and window_key.SIGNING_KEY not in window_key.KEY.encode()
+
+
+def test_the_access_log_never_shows_a_signature():
+    import logging
+
+    from app.core import window_key
+
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("127.0.0.1:1", "GET", "/api/preview.png?output=x&fex=1&fes=SECRETSIG", "1.1", 200), None)
+    window_key.HideSignatures().filter(record)
+    assert "SECRETSIG" not in record.getMessage()
+
+
+def test_the_server_signature_matches_the_window(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    from app.core import window_key
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "engine" / "signed-url.ts").read_text(encoding="utf-8")
+    source = source.replace("import { signingKey } from './window-key';", "const signingKey = (): Uint8Array | null => (globalThis as any).__key;")
+    module = tmp_path / "signed-url.ts"
+    module.write_text(source, encoding="utf-8")
+    url = "/api/fs/thumb?path=%2Ftmp%2Fa%20b%C3%A9.mp4&width=200&at=1&q=x+y"
+    script = (f"import {{ signedUrl }} from {json.dumps(module.as_uri())};\n"
+              f"(globalThis as any).__key = Uint8Array.from({json.dumps(list(window_key.SIGNING_KEY))});\n"
+              f"console.log(signedUrl({json.dumps(url)}));\n")
+    runner = tmp_path / "run.ts"
+    runner.write_text(script, encoding="utf-8")
+    out = subprocess.run([node, str(runner)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = out.stdout.strip()
+    path, _, query = got.partition("?")
+    assert window_key._signed_read({"method": "GET", "path": "/api/fs/thumb", "query_string": query.encode()}) is True
+
+
+def test_a_claim_code_is_forgotten_once_the_engine_answers():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "engine" / "window-key.ts").read_text(encoding="utf-8")
+    assert "removeItem(CLAIM_STORE)" in source
 
 
 # The agent key: its own credential, scoped to /mcp and the command line route
@@ -126,7 +232,7 @@ def test_an_agent_tab_token_opens_mcp(bare):
 
 
 @pytest.mark.parametrize("method,path", [("GET", "/api/fs/file?path=/etc/hosts"), ("GET", "/api/agents/status"), ("POST", "/api/window/ticket"),
-                                         ("POST", "/api/window/cookie"), ("POST", "/api/agents/forget"), ("POST", "/api/agents/folders"), ("GET", "/api/system")])
+                                         ("POST", "/api/window/signing-key"), ("POST", "/api/agents/forget"), ("POST", "/api/agents/folders"), ("GET", "/api/system")])
 def test_the_agent_key_reaches_nothing_else(agent, method, path):
     assert agent.request(method, path, json={}, headers={LOCAL_HEADER: "1"}).status_code == 403
 

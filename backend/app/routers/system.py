@@ -2,7 +2,7 @@ import os
 import platform
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import PlainTextResponse
 
 from .. import __version__, native
 from ..core import config, window_key
@@ -53,12 +53,10 @@ async def claim_window_key(request: Request) -> dict:
     return {"key": key}
 
 
-@router.post("/api/window/cookie")
-def window_cookie(request: Request) -> JSONResponse:
+@router.post("/api/window/signing-key")
+def window_signing_key(request: Request) -> dict:
     window_key.require(request)
-    out = JSONResponse({"ok": True})
-    out.set_cookie(window_key.COOKIE, window_key.cookie_value(), httponly=True, samesite="strict", path="/")
-    return out
+    return {"key": window_key.signing_key()}
 
 
 @router.post("/api/window/ticket")

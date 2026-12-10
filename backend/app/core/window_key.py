@@ -1,7 +1,10 @@
+import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -13,7 +16,6 @@ AGENT_HEADER = "x-formencoder-agent-key"
 TAB_HEADER = "x-formencoder-agent-token"
 AGENT_ENV = "FORMENCODER_AGENT_KEY"
 AGENT_FILE = "agent.key"
-COOKIE = "formencoder-window"
 STDOUT_ENV = "FORMENCODER_WINDOW_KEY_STDOUT"
 CLAIM_ENV = "FORMENCODER_WINDOW_CLAIM"
 LINE = "formencoder-window-key: "
@@ -26,7 +28,9 @@ READS = ("GET", "HEAD")
 OPEN = ("/api/window/key", "/api/health", "/api/version", "/api/family/hooks/formcut")
 OPEN_READ_PREFIXES = ("/api/extensions/files/",)
 AGENT_PATHS = ("/mcp", "/api/rpc")
-COOKIE_READS = ("/api/fs/thumb", "/api/preview.png")
+SIGNED_READS = (re.compile(r"/api/fs/thumb"), re.compile(r"/api/preview\.png"))
+SIGNED_MAX = 1860
+SIGNATURE_PARAMS = ("fex", "fes")
 CALLER = "formencoder_caller"
 KEY = secrets.token_urlsafe(32)
 AGENT_KEY = secrets.token_urlsafe(32)
@@ -40,7 +44,7 @@ def _digest(value: str) -> str:
 
 _KEY_DIGEST = _digest(KEY)
 _AGENT_DIGEST = _digest(AGENT_KEY)
-_COOKIE_DIGEST = _digest(hmac.new(KEY.encode("utf-8"), b"cookie", hashlib.sha256).hexdigest())
+SIGNING_KEY = secrets.token_bytes(32)
 CLAIM_DIGEST = _digest(os.environ[CLAIM_ENV]) if os.environ.get(CLAIM_ENV) else ""
 os.environ.pop(CLAIM_ENV, None)
 
@@ -61,12 +65,53 @@ def agent_valid(value) -> bool:
     return _same(value, _AGENT_DIGEST)
 
 
-def cookie_value() -> str:
-    return hmac.new(KEY.encode("utf-8"), b"cookie", hashlib.sha256).hexdigest()
+def canonical_query(query: str) -> str:
+    from urllib.parse import parse_qsl
+
+    pairs = sorted([k, v] for k, v in parse_qsl(query, keep_blank_values=True) if k not in SIGNATURE_PARAMS)
+    return json.dumps(pairs, ensure_ascii=False, separators=(",", ":"))
 
 
-def cookie_valid(value) -> bool:
-    return _same(value, _COOKIE_DIGEST)
+def sign(path: str, exp: int, query: str = "") -> str:
+    """The window's signature for an element-loaded URL: HMAC-SHA-256 with the per-boot signing key over the expiry, the
+    decoded path and the sorted query without the signature parameters."""
+    message = f"{int(exp)}\n{path}\n{canonical_query(query)}".encode("utf-8")
+    return base64.urlsafe_b64encode(hmac.new(SIGNING_KEY, message, hashlib.sha256).digest()).decode("ascii").rstrip("=")
+
+
+def signing_key() -> str:
+    return base64.urlsafe_b64encode(SIGNING_KEY).decode("ascii").rstrip("=")
+
+
+def _signed_read(scope) -> bool:
+    from urllib.parse import parse_qs
+
+    path = str(scope.get("path", ""))
+    if not any(rule.fullmatch(path) for rule in SIGNED_READS):
+        return False
+    raw = scope.get("query_string", b"").decode("latin-1")
+    query = parse_qs(raw)
+    try:
+        exp = int((query.get("fex") or [""])[-1])
+    except ValueError:
+        return False
+    given = (query.get("fes") or [""])[-1]
+    now = time.time()
+    if not (now <= exp <= now + SIGNED_MAX) or not given or not given.isascii():
+        return False
+    return hmac.compare_digest(sign(path, exp, raw).encode("ascii"), given.encode("ascii"))
+
+
+class HideSignatures(logging.Filter):
+    PATTERN = re.compile(r"([?&]fes=)[^&\s]*")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self.PATTERN.sub(r"\1-", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HideSignatures())
 
 
 def require(request: Request) -> None:
@@ -144,14 +189,6 @@ def _headers(scope) -> dict[str, str]:
     return {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
 
 
-def _cookie(headers: dict[str, str]) -> str | None:
-    for part in headers.get("cookie", "").split(";"):
-        name, _, value = part.strip().partition("=")
-        if name == COOKIE:
-            return value
-    return None
-
-
 def _tab(token) -> bool:
     if not isinstance(token, str) or not token:
         return False
@@ -180,8 +217,8 @@ def caller(scope) -> str | None:
         if _tab(headers.get(TAB_HEADER)):
             return "tab"
         return None
-    if method in READS and path in COOKIE_READS and headers.get("sec-fetch-site", "same-origin") == "same-origin" and cookie_valid(_cookie(headers)):
-        return "window"
+    if method in READS and _signed_read(scope):
+        return "signed"
     return None
 
 

@@ -29,18 +29,29 @@ async function keyWorks(value: string): Promise<boolean> {
   }
 }
 
-async function windowCookie(value: string): Promise<void> {
+let signing: Uint8Array | null = null;
+
+async function loadSigningKey(value: string): Promise<void> {
   try {
-    await fetch('/api/window/cookie', { method: 'POST', headers: { 'x-formencoder-local': '1', [WINDOW_KEY_HEADER]: value } });
-  } catch {
-    return;
-  }
+    const res = await fetch('/api/window/signing-key', { method: 'POST', headers: { 'x-formencoder-local': '1', [WINDOW_KEY_HEADER]: value } });
+    const body = res.ok ? await res.json() as { key?: unknown } : {};
+    if (typeof body.key !== 'string' || !body.key) return;
+    const raw = atob(body.key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (body.key.length % 4)) % 4));
+    signing = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  } catch { signing = null; }
+}
+
+export const signingKey = (): Uint8Array | null => signing;
+
+function forgetClaim(): void {
+  try { sessionStorage.removeItem(CLAIM_STORE); } catch { return; }
 }
 
 async function claimKey(code: string): Promise<string> {
   if (!code) return '';
   try {
     const res = await fetch('/api/window/key', { method: 'POST', headers: { 'x-formencoder-local': '1', 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+    forgetClaim();
     const body = res.ok ? await res.json() as { key?: unknown } : {};
     if (typeof body.key === 'string' && body.key) {
       remember(body.key);
@@ -65,6 +76,6 @@ async function findKey(): Promise<string> {
 
 export async function loadWindowKey(): Promise<string> {
   const key = await findKey();
-  if (key) await windowCookie(key);
+  if (key) await loadSigningKey(key);
   return key;
 }
