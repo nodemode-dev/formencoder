@@ -97,11 +97,13 @@ jobs:
           source backend/venv/bin/activate
           clip="${{ runner.temp }}/ci_clip.mp4"
           ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25:duration=3 -f lavfi -i sine=frequency=440:duration=3 -c:v mpeg4 -c:a aac -shortest "$clip"
+          export FORMENCODER_WINDOW_CLAIM="$(python -c 'import secrets; print(secrets.token_hex(24))')"
           (cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8270 &)
           for i in $(seq 1 60); do curl -sf -H 'x-formencoder-local: 1' http://127.0.0.1:8270/api/health && break; sleep 1; done
           python - <<'PY' &
           import asyncio
           import json
+          import os
           import urllib.request
 
           import websockets
@@ -109,12 +111,12 @@ jobs:
           base = 'http://127.0.0.1:8270'
 
 
-          def post(path, headers=None):
-              req = urllib.request.Request(base + path, method='POST', data=b'', headers={'x-formencoder-local': '1', **(headers or {})})
+          def post(path, headers=None, body=b''):
+              req = urllib.request.Request(base + path, method='POST', data=body, headers={'x-formencoder-local': '1', 'content-type': 'application/json', **(headers or {})})
               return json.load(urllib.request.urlopen(req))
 
 
-          key = post('/api/window/key')['key']
+          key = post('/api/window/key', body=json.dumps({'code': os.environ['FORMENCODER_WINDOW_CLAIM']}).encode())['key']
           ticket = post('/api/window/ticket', {'x-formencoder-window-key': key})['ticket']
 
 

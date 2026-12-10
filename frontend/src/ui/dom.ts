@@ -1,3 +1,5 @@
+import { signedUrl } from '../engine/signed-url';
+
 export type Disposer = () => void;
 
 export function delayedIndicator(show: () => void, hide: () => void, delay = 300, minVisible = 250): Disposer {
@@ -46,7 +48,8 @@ export function patchList<T>(container: HTMLElement, items: T[], opts: PatchList
   for (const [k, node] of byKey) if (!seen.has(k)) node.remove();
 }
 
-export function swapMedia(img: HTMLImageElement, nextSrc: string): Promise<void> {
+export function swapMedia(img: HTMLImageElement, src: string): Promise<void> {
+  const nextSrc = signedUrl(src);
   if (img.src === nextSrc) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const probe = new Image();

@@ -10,6 +10,7 @@ from . import client
 
 _name = {"value": os.environ.get("FORMENCODER_AGENT_NAME", "")}
 _profile = {"value": os.environ.get("FORMENCODER_MCP_PROFILE", "")}
+_session = {"value": ""}
 
 
 def _url() -> str | None:
@@ -38,10 +39,15 @@ def forward(line: str) -> str | None:
     h["MCP-Protocol-Version"] = version
     if _profile["value"]:
         h["x-formencoder-mcp-profile"] = _profile["value"]
+    if _session["value"] and msg.get("method") != "initialize":
+        h["Mcp-Session-Id"] = _session["value"]
     req = urllib.request.Request(url, data=line.encode(), method="POST", headers=h)
     try:
         with urllib.request.urlopen(req, timeout=3600) as r:
             body = r.read().decode()
+            issued = r.headers.get("Mcp-Session-Id") if msg.get("method") == "initialize" else None
+            if issued:
+                _session["value"] = issued
     except urllib.error.HTTPError as exc:
         body = exc.read().decode() or ""
     except (urllib.error.URLError, OSError) as exc:

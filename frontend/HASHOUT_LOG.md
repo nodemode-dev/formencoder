@@ -373,3 +373,19 @@ Refers to `ui/popup.ts` `barFloor` (new), `PopupMenu.openAt`, the window `resize
 ```ts
 const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
 ```
+
+## The window claims its key with the launcher's code and gets the read cookie (unreleased)
+
+Refers to `src/engine/window-key.ts` `claimCode`, `claimKey`, `windowCookie`, `loadWindowKey`; `src/dock-adapter.ts` `consentAlwaysAll`
+
+- `loadWindowKey`: the key the desktop shell gave, else the kept key if it still works, else a claim with `#claim=<code>` from the address (kept in sessionStorage, removed from the address bar with `history.replaceState`). It no longer falls back to a remembered key that failed. Then `POST /api/window/cookie`, so `<img>` thumbnails and previews load once GETs are guarded.
+- The consent dialog's Always button reads "Always allow this tool, for any outside agent, until formencoder restarts" through the adapter's string override; the shared dock module is not edited.
+
+## Signed URLs replace the read cookie (unreleased)
+
+Refers to `src/engine/signed-url.ts` (new: `sha256`, `hmacSha256`, `signedUrl`); `src/engine/window-key.ts` `loadSigningKey`, `signingKey`, `forgetClaim`, `claimKey`, `loadWindowKey`; `src/ui/dom.ts` `swapMedia`; `src/panels/media.ts` thumbnail probe
+
+- Why: a cookie on localhost goes to every port whatever its name, and a local process can replay it with forged headers. Page elements now load URLs the window signs.
+- After it has its key, the window fetches the engine's per-boot signing key (`POST /api/window/signing-key`, window key required) and keeps it in memory. `signedUrl` appends `fex=<expiry>&fes=<signature>`: base64url HMAC-SHA-256 over the expiry, the decoded path and the sorted query, with expiries on 15 minute steps so a URL stays the same within a step. SHA-256 and HMAC are written out because WebCrypto is async; a backend test runs this file under node and checks the engine accepts its signature.
+- `swapMedia` signs every URL it loads (file thumbnails in Info, encode previews), and the media thumbnail probe signs its URL. formencoder has no EventSource or download link to sign.
+- The claim code is removed from sessionStorage once the engine answers the claim, whatever the answer; a network error keeps it for a retry.

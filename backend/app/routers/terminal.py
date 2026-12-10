@@ -195,6 +195,7 @@ class Term:
         self.kind, self.window, self.argv, self.program = kind, window, argv, program
         self.token: str | None = None
         self.opener = "ui"
+        self.opener_session: str | None = None
         self.created = time.time()
         self.buffer = ""
         self.offset = 0

@@ -143,7 +143,8 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
       agentTab: 'A terminal an outside agent opened, read only',
       tourPanelBody: 'This panel holds your terminals and Claude Code, an assistant that can work on your {noun} for you. Close it from its tab and open it again from the Window menu.',
       tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Claude Code opens in a new tab and does it in {app}.',
-      tourAskBody: 'If another AI program on this computer wants to change your {noun}, {app} asks you first in a box in the middle of the window. Choose Deny, Allow once or Always allow. Outside agents in the menu here opens the Agents panel, where the allowed agents are listed and can be forgotten.',
+      tourAskBody: 'If another AI program on this computer wants to change your {noun}, {app} asks you first in a box in the middle of the window. Choose Deny, Allow once or Always allow. Outside agents in the menu here opens the Agents panel, where the tools you always allowed are listed and can be forgotten.',
+      consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts',
     },
     placement: { mode: 'hosted', request: (open) => { if (open) host.show(); else host.close(); } },
     isDockChord: () => false,
@@ -205,7 +206,7 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
         const status = await api<{ consent: { policy: string; sealBroken?: boolean } }>('/api/agents/status');
         return { value: status.consent.policy === 'deny' ? 'blocked' : 'ask', changedOutside: status.consent.sealBroken === true };
       },
-      set: async () => { throw new Error('formencoder keeps one answer per agent; forget them in the Agents panel.'); },
+      set: async () => { throw new Error('formencoder keeps one answer per tool until it restarts; forget them in the Agents panel.'); },
     },
     openSettings: () => host.settings(),
   };

@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import re
+import secrets
 import time
 from typing import Any
 
@@ -25,6 +26,8 @@ INSTRUCTIONS = (
     "Every command is also a tool of its own, named from its id (queue.addSource is `queue_add_source`), unless this client loads the core "
     "profile, where `execute` reaches the same commands. Readable resources: formencoder://status, queue, presets, formats, encoders, commands, "
     "log/encoding, log/error and guide/[topic], plus templates for one output, preset, format or command. "
+    "Each change, and any file or folder outside the agent folders (status lists them), waits while formencoder's window asks the person "
+    "(deny, once, or always for that tool until formencoder restarts); paths are absolute. A refusal says whether to retry. "
     "Consequential actions wait for the person's approval in formencoder's Agent Connect panel unless they turned on full faith: deleting, "
     "clearing or resetting, publishing to an outside service, overwriting an existing file, changing where a watch folder writes, and typing "
     "into a terminal. Such a call waits up to two minutes for the decision; if none comes it answers pendingApproval with an id, nothing has run, "
@@ -98,79 +101,79 @@ _PRESET = {"type": "string", "description": "Preset id (system/youtube-1080p, us
 _SETTINGS = {"type": "object", "additionalProperties": True, "description": "Export settings patch: nested objects or dotted keys (video.targetBitrate)."}
 
 
-def _tool(name: str, description: str, props: dict, required: list[str] | None = None, **hints: bool) -> dict:
+HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+
+
+def hints(title: str, *, readOnlyHint: bool, destructiveHint: bool, idempotentHint: bool, openWorldHint: bool) -> dict:
+    """The four MCP hints, each a declared boolean; refuses a read-only tool that is destructive."""
+    values = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
+    if not isinstance(title, str) or not title.strip():
+        raise TypeError("every MCP tool needs a title")
+    if not all(isinstance(v, bool) for v in values):
+        raise TypeError(f"{title}: readOnlyHint, destructiveHint, idempotentHint and openWorldHint are each true or false")
+    if readOnlyHint and destructiveHint:
+        raise TypeError(f"{title}: a read-only tool cannot be destructive")
+    return {"title": title, **dict(zip(HINTS, values))}
+
+
+def _tool(name: str, title: str, description: str, props: dict, required: list[str] | None = None, *,
+          readOnlyHint: bool, destructiveHint: bool, idempotentHint: bool, openWorldHint: bool) -> dict:
+    if title.strip() == name:
+        raise TypeError(f"{name}: the title is a human title, not the tool name")
+    missing = [r for r in required or [] if r not in props]
+    if missing:
+        raise TypeError(f"{name}: required {missing} not in its properties")
     return {
         "name": name,
+        "title": title,
         "description": description,
         "inputSchema": {"type": "object", "properties": props, "required": required or [], "additionalProperties": False},
-        "annotations": {"readOnlyHint": hints.get("read", False), "destructiveHint": hints.get("destructive", False), "idempotentHint": hints.get("idempotent", False), "openWorldHint": hints.get("world", False)},
+        "annotations": hints(title, readOnlyHint=readOnlyHint, destructiveHint=destructiveHint, idempotentHint=idempotentHint, openWorldHint=openWorldHint),
     }
 
 
 TOOLS = [
-    _tool("status", "Start here. The queue (items, outputs by status, running or paused), what is encoding now with progress, FFmpeg and the hardware encoders found, watch folders, the last messages, how many formencoder windows are watching and the suggested next step.", {}, read=True, idempotent=True),
-    _tool("list_commands", "formencoder's commands (every menu item and button is one): id, label, menu, parameter summary, whether it is undoable or a query. Filter by text, namespace (queue, encode, preset, watch, format, media, captions, lut, log, prefs, family, ui, ingest, proxy, analyze) or menu name.",
-          {"filter": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 200}}, read=True, idempotent=True),
-    _tool("describe_command", "One command in full: label, menu, documentation and JSON Schema of its parameters.", {"command": {"type": "string"}}, ["command"], read=True, idempotent=True),
-    _tool("execute", "Runs one formencoder command by id with its parameters (see describe_command) and returns its result. Undoable commands are one step in the person's History.",
-          {"command": {"type": "string"}, "params": {"type": "object", "additionalProperties": True}}, ["command"]),
-    _tool("batch", "Runs several commands as one undo step. Each step is {command, params}; a string \"$N.key\" in a later step is replaced by step N's result field, counting from 1 (\"$1.output\" is the output the first queue.addSource made). atomic (default true) undoes everything if a step fails.",
-          {"steps": {"type": "array", "items": {"type": "object", "properties": {"command": {"type": "string"}, "params": {"type": "object", "additionalProperties": True}}, "required": ["command"]}, "minItems": 1, "maxItems": 500},
-           "label": {"type": "string", "maxLength": 120}, "atomic": {"type": "boolean", "default": True}}, ["steps"]),
-    _tool("probe", "Media information of a file: kind, duration, container, video (codec, size, rate, pixel format, bit depth, chroma, field order, colour, HDR, rotation, frames), audio streams, subtitles, timecode, tags; with loudness, its integrated loudness, range and true peak.",
-          {"path": {"type": "string"}, "loudness": {"type": "boolean", "default": False}, "frameRate": {"type": "number", "description": "for an image sequence"}}, ["path"], read=True, idempotent=True),
-    _tool("encode", "The quick path: queues files (absolute paths) with a preset or settings, starts the queue, waits for the outputs and verifies each file. settings patches the preset. outputs gives several outputs per file instead ([{preset, settings, folder}]). stitch joins the files into one output. Returns each output's status, file, notes and verification.",
-          {"paths": {"type": "array", "items": {"type": "string"}, "minItems": 1}, "preset": _PRESET, "format": {"type": "string"}, "settings": _SETTINGS, "folder": {"type": "string"},
+    _tool("status", "Queue and engine status", "Start here. The queue (items, outputs by status, running or paused), what is encoding now with progress, FFmpeg and the hardware encoders found, watch folders, the last messages, how many formencoder windows are watching and the suggested next step.", {}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("list_commands", "List formencoder's commands", "formencoder's commands (every menu item and button is one): id, label, menu, parameter summary, whether it is undoable or a query. Filter by text, namespace (queue, encode, preset, watch, format, media, captions, lut, log, prefs, family, ui, ingest, proxy, analyze) or menu name.", {"filter": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 200}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("describe_command", "Describe one command", "One command in full: label, menu, documentation and JSON Schema of its parameters.", {"command": {"type": "string"}}, ["command"], readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("execute", "Run any formencoder command", "Runs one formencoder command by id with its parameters (see describe_command) and returns its result. Undoable commands are one step in the person's History.", {"command": {"type": "string"}, "params": {"type": "object", "additionalProperties": True}}, ["command"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
+    _tool("batch", "Run several commands as one undo step", "Runs several commands as one undo step. Each step is {command, params}; a string \"$N.key\" in a later step is replaced by step N's result field, counting from 1 (\"$1.output\" is the output the first queue.addSource made). atomic (default true) undoes everything if a step fails.", {"steps": {"type": "array", "items": {"type": "object", "properties": {"command": {"type": "string"}, "params": {"type": "object", "additionalProperties": True}}, "required": ["command"]}, "minItems": 1, "maxItems": 500},
+           "label": {"type": "string", "maxLength": 120}, "atomic": {"type": "boolean", "default": True}}, ["steps"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
+    _tool("probe", "Probe a media file", "Media information of a file: kind, duration, container, video (codec, size, rate, pixel format, bit depth, chroma, field order, colour, HDR, rotation, frames), audio streams, subtitles, timecode, tags; with loudness, its integrated loudness, range and true peak.", {"path": {"type": "string"}, "loudness": {"type": "boolean", "default": False}, "frameRate": {"type": "number", "description": "for an image sequence"}}, ["path"], readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("encode", "Encode files and verify them", "The quick path: queues files (absolute paths) with a preset or settings, starts the queue, waits for the outputs and verifies each file. settings patches the preset. outputs gives several outputs per file instead ([{preset, settings, folder}]). stitch joins the files into one output. Returns each output's status, file, notes and verification.", {"paths": {"type": "array", "items": {"type": "string"}, "minItems": 1}, "preset": _PRESET, "format": {"type": "string"}, "settings": _SETTINGS, "folder": {"type": "string"},
            "outputs": {"type": "array", "items": {"type": "object", "additionalProperties": True}}, "stitch": {"type": "boolean", "default": False}, "wait": {"type": "boolean", "default": True},
-           "verify": {"type": "boolean", "default": True}, "timeout": {"type": "number", "minimum": 5, "maximum": 86400, "default": 3600}}, ["paths"]),
-    _tool("queue", "The queue: list (items and outputs), start, pause, stop, stopCurrent {refs}, clearDone, remove {refs}, resetStatus {refs} (encode again), skip {refs, skip}, duplicate {refs}, reorder {item, to}, setPreset {refs, preset}, setOutput {refs, path|folder|name}, setRange {refs, mode, in, out}, addOutput {item, preset}.",
-          {"action": {"type": "string", "enum": ["list", "start", "pause", "stop", "stopCurrent", "clearDone", "remove", "resetStatus", "skip", "duplicate", "reorder", "setPreset", "setOutput", "setRange", "addOutput"]},
+           "verify": {"type": "boolean", "default": True}, "timeout": {"type": "number", "minimum": 5, "maximum": 86400, "default": 3600}}, ["paths"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
+    _tool("queue", "Manage the queue", "The queue: list (items and outputs), start, pause, stop, stopCurrent {refs}, clearDone, remove {refs}, resetStatus {refs} (encode again), skip {refs, skip}, duplicate {refs}, reorder {item, to}, setPreset {refs, preset}, setOutput {refs, path|folder|name}, setRange {refs, mode, in, out}, addOutput {item, preset}.", {"action": {"type": "string", "enum": ["list", "start", "pause", "stop", "stopCurrent", "clearDone", "remove", "resetStatus", "skip", "duplicate", "reorder", "setPreset", "setOutput", "setRange", "addOutput"]},
            "refs": _REFS, "item": {"type": "string"}, "to": {"type": "integer"}, "skip": {"type": "boolean"}, "preset": _PRESET, "path": {"type": "string"}, "folder": {"type": "string"}, "name": {"type": "string"},
-           "mode": {"type": "string", "enum": ["entire", "inout", "custom", "workArea"]}, "in": {"type": "number"}, "out": {"type": "number"}}, ["action"]),
-    _tool("export_settings", "Reads one output's complete export settings with its summary, file and source; with settings, first patches them (one undo step; replace swaps the whole object). formats {format} lists the fields.",
-          {"output": _OUTPUT, "settings": _SETTINGS, "replace": {"type": "boolean", "default": False}}, ["output"]),
-    _tool("preview_frame", "Renders one frame through an output's exact export settings (scaling, crop, rotation, LUT, SDR conform, limiter, overlays, burnt-in captions) and returns the image, so you see what the encode will look like. view source shows the untouched source frame instead (the Compare view). Give output, or path with preset or settings for a file not in the queue. time is seconds from the start of the range.",
-          {"output": _OUTPUT, "path": {"type": "string"}, "preset": _PRESET, "settings": _SETTINGS, "patch": _SETTINGS, "time": {"type": "number", "default": 0}, "width": {"type": "integer", "minimum": 64, "maximum": 3840, "default": 960}, "view": {"type": "string", "enum": ["output", "source"], "default": "output"}}, read=True, idempotent=True),
-    _tool("contact_sheet", "Several frames of an output (or a file) through its export settings in one labelled grid: checks a range, a Fit Tuning, overlays and captions over time in one look.",
-          {"output": _OUTPUT, "path": {"type": "string"}, "preset": _PRESET, "settings": _SETTINGS, "count": {"type": "integer", "minimum": 2, "maximum": 24, "default": 8}, "times": {"type": "array", "items": {"type": "number"}},
-           "width": {"type": "integer", "minimum": 64, "maximum": 960, "default": 360}, "columns": {"type": "integer", "minimum": 1, "maximum": 8}, "view": {"type": "string", "enum": ["output", "source"], "default": "output"}}, read=True, idempotent=True),
-    _tool("wait", "Waits until the given outputs (or the whole queue) are done, failed or stopped, up to timeout seconds. Returns each output's status, file, error and notes.",
-          {"outputs": {"type": "array", "items": {"type": "string"}}, "timeout": {"type": "number", "minimum": 1, "maximum": 86400, "default": 600}}, read=True),
-    _tool("verify", "Probes an encoded file and checks it against its output's settings: frame size, frame rate, duration, video and audio codecs, sample rate and, when loudness was normalised, the measured loudness against the target. Give output (or path for any file; loudness true to measure it).",
-          {"output": _OUTPUT, "path": {"type": "string"}, "loudness": {"type": "boolean", "default": False}}, read=True, idempotent=True),
-    _tool("presets", "The Preset Browser: list {query, category, kind} (93 system encoding presets in Web Video, Social Media, Devices, Mezzanine, Broadcast, Cinema, DVD, Image Sequence, Image, Animated GIF, Audio Only, Archive, Proxy and Form Family, plus 5 Ingest presets), get {preset}, create {name, settings or fromOutput, group, comment}, update, delete, duplicate, alias, import {path} (.fepreset, JSON or Media Encoder .epr), export {preset, path}.",
-          {"action": {"type": "string", "enum": ["list", "get", "create", "update", "delete", "duplicate", "alias", "import", "export"]}, "preset": _PRESET, "query": {"type": "string"}, "category": {"type": "string"},
+           "mode": {"type": "string", "enum": ["entire", "inout", "custom", "workArea"]}, "in": {"type": "number"}, "out": {"type": "number"}}, ["action"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
+    _tool("export_settings", "Read or patch an output's export settings", "Reads one output's complete export settings with its summary, file and source; with settings, first patches them (one undo step; replace swaps the whole object). formats {format} lists the fields.", {"output": _OUTPUT, "settings": _SETTINGS, "replace": {"type": "boolean", "default": False}}, ["output"], readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("preview_frame", "Preview one frame through the export settings", "Renders one frame through an output's exact export settings (scaling, crop, rotation, LUT, SDR conform, limiter, overlays, burnt-in captions) and returns the image, so you see what the encode will look like. view source shows the untouched source frame instead (the Compare view). Give output, or path with preset or settings for a file not in the queue. time is seconds from the start of the range.", {"output": _OUTPUT, "path": {"type": "string"}, "preset": _PRESET, "settings": _SETTINGS, "patch": _SETTINGS, "time": {"type": "number", "default": 0}, "width": {"type": "integer", "minimum": 64, "maximum": 3840, "default": 960}, "view": {"type": "string", "enum": ["output", "source"], "default": "output"}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("contact_sheet", "Contact sheet of an output's frames", "Several frames of an output (or a file) through its export settings in one labelled grid: checks a range, a Fit Tuning, overlays and captions over time in one look.", {"output": _OUTPUT, "path": {"type": "string"}, "preset": _PRESET, "settings": _SETTINGS, "count": {"type": "integer", "minimum": 2, "maximum": 24, "default": 8}, "times": {"type": "array", "items": {"type": "number"}},
+           "width": {"type": "integer", "minimum": 64, "maximum": 960, "default": 360}, "columns": {"type": "integer", "minimum": 1, "maximum": 8}, "view": {"type": "string", "enum": ["output", "source"], "default": "output"}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("wait", "Wait for outputs to finish", "Waits until the given outputs (or the whole queue) are done, failed or stopped, up to timeout seconds. Returns each output's status, file, error and notes.", {"outputs": {"type": "array", "items": {"type": "string"}}, "timeout": {"type": "number", "minimum": 1, "maximum": 86400, "default": 600}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("verify", "Verify an encoded file", "Probes an encoded file and checks it against its output's settings: frame size, frame rate, duration, video and audio codecs, sample rate and, when loudness was normalised, the measured loudness against the target. Give output (or path for any file; loudness true to measure it).", {"output": _OUTPUT, "path": {"type": "string"}, "loudness": {"type": "boolean", "default": False}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("presets", "Browse and manage presets", "The Preset Browser: list {query, category, kind} (93 system encoding presets in Web Video, Social Media, Devices, Mezzanine, Broadcast, Cinema, DVD, Image Sequence, Image, Animated GIF, Audio Only, Archive, Proxy and Form Family, plus 5 Ingest presets), get {preset}, create {name, settings or fromOutput, group, comment}, update, delete, duplicate, alias, import {path} (.fepreset, JSON or Media Encoder .epr), export {preset, path}.", {"action": {"type": "string", "enum": ["list", "get", "create", "update", "delete", "duplicate", "alias", "import", "export"]}, "preset": _PRESET, "query": {"type": "string"}, "category": {"type": "string"},
            "kind": {"type": "string", "enum": ["encode", "ingest"]}, "name": {"type": "string"}, "settings": {"type": "object", "additionalProperties": True}, "fromOutput": {"type": "string"}, "group": {"type": "string"},
-           "comment": {"type": "string"}, "alias": {"type": "string"}, "path": {"type": "string"}}, ["action"]),
-    _tool("formats", "Without format: the 40 formats with their codecs. With format (or output): every export setting of it (key, label, type, options, unit, showIf), its codecs with the encoders this machine has, the effect defaults, loudness standards and the complete default settings.",
-          {"format": {"type": "string"}, "output": _OUTPUT}, read=True, idempotent=True),
-    _tool("watch_folder", "Watch folders: list, add {folder, preset or outputs, kind: encode|analysis, moveSources}, remove {watch}, setActive {watch, active}, addOutput {watch, preset, settings, folder}, setOutput {output, preset, settings, folder}, removeOutput {output}, scan (queue what is there now), autoEncode {enabled}.",
-          {"action": {"type": "string", "enum": ["list", "add", "remove", "setActive", "addOutput", "setOutput", "removeOutput", "scan", "autoEncode"]}, "folder": {"type": "string"}, "watch": {"type": "string"}, "output": {"type": "string"},
+           "comment": {"type": "string"}, "alias": {"type": "string"}, "path": {"type": "string"}}, ["action"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("formats", "Formats and their settings", "Without format: the 40 formats with their codecs. With format (or output): every export setting of it (key, label, type, options, unit, showIf), its codecs with the encoders this machine has, the effect defaults, loudness standards and the complete default settings.", {"format": {"type": "string"}, "output": _OUTPUT}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("watch_folder", "Manage watch folders", "Watch folders: list, add {folder, preset or outputs, kind: encode|analysis, moveSources}, remove {watch}, setActive {watch, active}, addOutput {watch, preset, settings, folder}, setOutput {output, preset, settings, folder}, removeOutput {output}, scan (queue what is there now), autoEncode {enabled}.", {"action": {"type": "string", "enum": ["list", "add", "remove", "setActive", "addOutput", "setOutput", "removeOutput", "scan", "autoEncode"]}, "folder": {"type": "string"}, "watch": {"type": "string"}, "output": {"type": "string"},
            "preset": _PRESET, "format": {"type": "string"}, "settings": {"type": "object", "additionalProperties": True}, "outputs": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
-           "kind": {"type": "string", "enum": ["encode", "analysis"]}, "moveSources": {"type": "boolean"}, "active": {"type": "boolean"}, "enabled": {"type": "boolean"}}, ["action"]),
-    _tool("family", "The form family: discover (which of formcut, formvfx, formwav and formvis are running here), sources {app} (their projects, comps, sessions, images), add {app, id or name, preset, settings, folder, in, out, start} queues one (formcut renders it, formvfx streams it over Live Link, formwav mixes it, formvis hands the image), addLink {path} queues a formvfx .fvxlink, send {app: formcut|formvfx, files, project} imports finished files there, linkFormcut {preset, folder, start} makes every formcut export arrive here (through formcut's signed webhooks) and encode with that preset, unlinkFormcut stops it, links shows the link. An app that is not running is started headless (its engine only) when formencoder finds it.",
-          {"action": {"type": "string", "enum": ["discover", "sources", "add", "addLink", "send", "linkFormcut", "unlinkFormcut", "links"]}, "app": {"type": "string", "enum": ["formcut", "formvfx", "formwav", "formvis"]}, "id": {"type": "string"}, "name": {"type": "string"},
+           "kind": {"type": "string", "enum": ["encode", "analysis"]}, "moveSources": {"type": "boolean"}, "active": {"type": "boolean"}, "enabled": {"type": "boolean"}}, ["action"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("family", "Work with the other form family apps", "The form family: discover (which of formcut, formvfx, formwav and formvis are running here), sources {app} (their projects, comps, sessions, images), add {app, id or name, preset, settings, folder, in, out, start} queues one (formcut renders it, formvfx streams it over Live Link, formwav mixes it, formvis hands the image), addLink {path} queues a formvfx .fvxlink, send {app: formcut|formvfx, files, project} imports finished files there, linkFormcut {preset, folder, start} makes every formcut export arrive here (through formcut's signed webhooks) and encode with that preset, unlinkFormcut stops it, links shows the link. An app that is not running is started headless (its engine only) when formencoder finds it.", {"action": {"type": "string", "enum": ["discover", "sources", "add", "addLink", "send", "linkFormcut", "unlinkFormcut", "links"]}, "app": {"type": "string", "enum": ["formcut", "formvfx", "formwav", "formvis"]}, "id": {"type": "string"}, "name": {"type": "string"},
            "path": {"type": "string"}, "files": {"type": "array", "items": {"type": "string"}}, "project": {"type": "string"}, "preset": _PRESET, "settings": {"type": "object", "additionalProperties": True},
-           "folder": {"type": "string"}, "in": {"type": "number"}, "out": {"type": "number"}, "start": {"type": "boolean", "default": False}}, ["action"], world=True),
-    _tool("log", "The Encoding log (every finished output: source, file, format, preset, encoder, time, size, notes) or the Error log (failures with FFmpeg's last lines).",
-          {"kind": {"type": "string", "enum": ["encoding", "error"], "default": "encoding"}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 80}}, read=True, idempotent=True),
-    _tool("history", "Undo, redo or list the queue history.", {"action": {"type": "string", "enum": ["undo", "redo", "list"]}, "steps": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}}, ["action"]),
-    _tool("ui", "The formencoder window: state, or show a panel, switch workspace, open Export Settings on an output, show a message, or open one of the three demos (queue, broadcast, inspect) as a new queue.",
-          {"action": {"type": "string", "enum": ["state", "panel", "workspace", "exportSettings", "toast", "demo"]}, "panel": {"type": "string"}, "name": {"type": "string"}, "output": {"type": "string"}, "text": {"type": "string"}, "id": {"type": "string", "enum": ["queue", "broadcast", "inspect"]}}, ["action"]),
-    _tool("guide", "formencoder know-how for agents: workflow, queue, settings, video, audio, effects, captions, metadata, publish, watch, ingest, family, presets, ui.", {"topic": {"type": "string"}}, read=True, idempotent=True),
-    _tool("approval_status", "The decision on an action that waited for the person's approval (a pendingApproval id from an earlier call): pending, approved with its result, declined, or failed with the reason.",
-          {"id": {"type": "integer"}}, ["id"], read=True, idempotent=True),
-    _tool("terminal_list", "The terminals open in formencoder's Terminal panel and by agents: id, title, folder, whether the shell has exited.", {}, read=True, idempotent=True),
-    _tool("terminal_open", "Opens a terminal in formencoder (a real shell in the agent workspace, or folder), shown to the person as a tab; command runs in it at once (needs the person's approval). Returns its id for terminal_send and terminal_read.",
-          {"title": {"type": "string", "maxLength": 80}, "cwd": {"type": "string", "description": "absolute folder, default the agent workspace"}, "command": {"type": "string"}}),
-    _tool("terminal_send", "Types text into a terminal and presses Enter (enter false to leave the line unfinished), then returns what the terminal printed in the next wait seconds. The person sees it happen; it needs their approval unless they turned on full faith. ./formencoder ID --name value works in every formencoder terminal.",
-          {"session": {"type": "string"}, "text": {"type": "string"}, "enter": {"type": "boolean", "default": True}, "wait": {"type": "number", "minimum": 0, "maximum": 30, "default": 1.5}}, ["session", "text"], destructive=True),
-    _tool("terminal_read", "What a terminal printed, colour codes removed: the whole kept history, or only what came after since (the offset an earlier read returned). Returns the text, the new offset and whether the shell exited.",
-          {"session": {"type": "string"}, "since": {"type": "integer", "minimum": 0}, "max_chars": {"type": "integer", "minimum": 200, "maximum": 100000, "default": 8000}}, ["session"], read=True, idempotent=True),
-    _tool("extensions_list", "The extensions loaded in formencoder (Form Extension Contract, API 1, installed by FormPortal or run from a form.ext folder): id, name, version, source (catalogue, sideload, development), state (ready, needs-permission, refused with its reason), permissions, panels and the commands extension_command runs.", {}, read=True, idempotent=True),
-    _tool("extension_command", "Runs a command an extension contributes (extensions_list shows them) in the open formencoder window, where the extension runs in its sandbox, and returns what the extension reports. The first run of an extension version asks the person in the window to allow its permissions; if they choose Not Now the call fails. Changes the extension makes to the queue are undoable History steps.",
-          {"id": {"type": "string", "description": "the extension id"}, "command": {"type": "string", "description": "one of its command ids"}, "args": {"type": "object", "additionalProperties": True}}, ["id", "command"]),
-    _tool("terminal_close","Closes a terminal and ends what runs in it. Closing one this agent did not open needs the person's approval.", {"session": {"type": "string"}}, ["session"], destructive=True),
+           "folder": {"type": "string"}, "in": {"type": "number"}, "out": {"type": "number"}, "start": {"type": "boolean", "default": False}}, ["action"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("log", "Read the encoding or error log", "The Encoding log (every finished output: source, file, format, preset, encoder, time, size, notes) or the Error log (failures with FFmpeg's last lines).", {"kind": {"type": "string", "enum": ["encoding", "error"], "default": "encoding"}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 80}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("history", "Undo, redo or list the queue history", "Undo, redo or list the queue history.", {"action": {"type": "string", "enum": ["undo", "redo", "list"]}, "steps": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}}, ["action"], readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("ui", "Show or switch parts of the window", "The formencoder window: state, or show a panel, switch workspace, open Export Settings on an output, show a message, or open one of the three demos (queue, broadcast, inspect) as a new queue.", {"action": {"type": "string", "enum": ["state", "panel", "workspace", "exportSettings", "toast", "demo"]}, "panel": {"type": "string"}, "name": {"type": "string"}, "output": {"type": "string"}, "text": {"type": "string"}, "id": {"type": "string", "enum": ["queue", "broadcast", "inspect"]}}, ["action"], readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("guide", "Know-how for agents", "formencoder know-how for agents: workflow, queue, settings, video, audio, effects, captions, metadata, publish, watch, ingest, family, presets, ui.", {"topic": {"type": "string"}}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("approval_status", "Decision on a waiting approval", "The decision on an action that waited for the person's approval (a pendingApproval id from an earlier call): pending, approved with its result, declined, or failed with the reason.", {"id": {"type": "integer"}}, ["id"], readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("terminal_list", "List the terminals", "The terminals open in formencoder's Terminal panel and by agents: id, title, folder, whether the shell has exited.", {}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("terminal_open", "Open a terminal", "Opens a terminal in formencoder (a real shell in the agent workspace, or folder), shown to the person as a tab; command runs in it at once (needs the person's approval). Returns its id for terminal_send and terminal_read.", {"title": {"type": "string", "maxLength": 80}, "cwd": {"type": "string", "description": "absolute folder, default the agent workspace"}, "command": {"type": "string"}}, readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("terminal_send", "Type into a terminal", "Types text into a terminal and presses Enter (enter false to leave the line unfinished), then returns what the terminal printed in the next wait seconds. The person sees it happen; it needs their approval unless they turned on full faith. ./formencoder ID --name value works in every formencoder terminal.", {"session": {"type": "string"}, "text": {"type": "string"}, "enter": {"type": "boolean", "default": True}, "wait": {"type": "number", "minimum": 0, "maximum": 30, "default": 1.5}}, ["session", "text"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("terminal_read", "Read what a terminal printed", "What a terminal printed, colour codes removed: the whole kept history, or only what came after since (the offset an earlier read returned). Returns the text, the new offset and whether the shell exited.", {"session": {"type": "string"}, "since": {"type": "integer", "minimum": 0}, "max_chars": {"type": "integer", "minimum": 200, "maximum": 100000, "default": 8000}}, ["session"], readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("extensions_list", "List the extensions", "The extensions loaded in formencoder (Form Extension Contract, API 1, installed by FormPortal or run from a form.ext folder): id, name, version, source (catalogue, sideload, development), state (ready, needs-permission, refused with its reason), permissions, panels and the commands extension_command runs.", {}, readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("extension_command", "Run an extension's command", "Runs a command an extension contributes (extensions_list shows them) in the open formencoder window, where the extension runs in its sandbox, and returns what the extension reports. The first run of an extension version asks the person in the window to allow its permissions; if they choose Not Now the call fails. Changes the extension makes to the queue are undoable History steps.", {"id": {"type": "string", "description": "the extension id"}, "command": {"type": "string", "description": "one of its command ids"}, "args": {"type": "object", "additionalProperties": True}}, ["id", "command"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
+    _tool("terminal_close", "Close a terminal", "Closes a terminal and ends what runs in it. Closing one this agent did not open needs the person's approval.", {"session": {"type": "string"}}, ["session"], readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
 ]
 NAMES = {t["name"] for t in TOOLS}
 READ_ONLY = {t["name"] for t in TOOLS if t["annotations"]["readOnlyHint"]}
@@ -178,15 +181,37 @@ _PARAMS: dict[str, set[str]] = {}
 
 _COMMANDS: dict[str, dict] = {}
 _COMMAND_TOOLS: list[dict] = []
+_COMMAND_TOOLS_BY_NAME: dict[str, dict] = {}
+
+
+DESTRUCTIVE_COMMANDS = ("plugin.run", "terminal.")
+OPEN_WORLD_COMMANDS = ("publish.", "ffmpeg.fetch", "tools.fetch", "model.fetch", "openh264.fetch")
+
+
+def command_hints(r: dict) -> dict:
+    """A catalogue command's hints: the registry's, with safe defaults for any it leaves out (destructive unless a query)
+    and commands that run programs marked destructive by id."""
+    given = r.get("annotations") or {}
+    cid, query = str(r.get("id") or ""), bool(r.get("query"))
+    destructive = given.get("destructiveHint")
+    destructive = (not query) if not isinstance(destructive, bool) else destructive
+    if cid.startswith(DESTRUCTIVE_COMMANDS) and not query:
+        destructive = True
+    idempotent = given.get("idempotentHint")
+    world = given.get("openWorldHint")
+    return hints(str(r.get("label") or cid), readOnlyHint=query, destructiveHint=destructive and not query,
+                 idempotentHint=idempotent if isinstance(idempotent, bool) else query,
+                 openWorldHint=world if isinstance(world, bool) else cid.startswith(OPEN_WORLD_COMMANDS))
 
 
 def _command_tool(r: dict) -> dict:
     where = f"{r['menu']} > {r['label']}" if r.get("menu") else r["label"]
     doc = (r.get("doc") or "").strip()
     kind = "Read-only." if r.get("query") else ("One undo step in the person's History." if r.get("undoable") else "Not undoable.")
-    ann = {k: v for k, v in (r.get("annotations") or {}).items() if k != "title"}
+    schema = dict(r.get("schema") or {"type": "object", "properties": {}})
+    schema.setdefault("additionalProperties", False)
     return {"name": r["mcpName"], "title": r["label"], "description": f"{where} (command {r['id']}). {doc + ' ' if doc else ''}{kind}",
-            "inputSchema": r.get("schema") or {"type": "object", "properties": {}}, "annotations": {"title": r["label"], **ann},
+            "inputSchema": schema, "annotations": command_hints(r),
             "_meta": {"formencoder/command": r["id"], "formencoder/category": r.get("category")}}
 
 
@@ -198,6 +223,7 @@ async def command_tools() -> list[dict]:
             if name and name not in NAMES and name not in _COMMANDS:
                 _COMMANDS[name] = r
                 _COMMAND_TOOLS.append(_command_tool(r))
+                _COMMAND_TOOLS_BY_NAME[name] = _COMMAND_TOOLS[-1]
     return _COMMAND_TOOLS
 
 
@@ -285,11 +311,76 @@ async def read_resource(uri: str, source: str) -> dict:
 
 def text(value: Any) -> dict:
     body = value if isinstance(value, str) else json.dumps(value, indent=1, ensure_ascii=False)
-    return {"content": [{"type": "text", "text": body}]}
+    out: dict = {"content": [{"type": "text", "text": body}]}
+    if isinstance(value, dict):
+        out["structuredContent"] = value
+    elif isinstance(value, list):
+        out["structuredContent"] = {"items": value}
+    return out
 
 
 def fail(message: str) -> dict:
-    return {"content": [{"type": "text", "text": message}], "isError": True}
+    return {"content": [{"type": "text", "text": message}], "structuredContent": {"error": message}, "isError": True}
+
+
+_JSON_TYPES = {"string": (str,), "integer": (int,), "number": (int, float), "boolean": (bool,), "object": (dict,), "array": (list,), "null": (type(None),)}
+
+
+def _type_ok(value: Any, spec: dict) -> bool:
+    if not isinstance(spec, dict):
+        return True
+    if "anyOf" in spec or "oneOf" in spec:
+        return any(_type_ok(value, s) for s in spec.get("anyOf") or spec.get("oneOf") or [])
+    if "enum" in spec and value not in spec["enum"]:
+        return False
+    kinds = spec.get("type")
+    if kinds is None:
+        return True
+    for kind in kinds if isinstance(kinds, list) else [kinds]:
+        want = _JSON_TYPES.get(kind)
+        if want is None:
+            return True
+        if isinstance(value, bool) and kind in ("integer", "number"):
+            continue
+        if isinstance(value, want):
+            return True
+    return False
+
+
+def _takes(name: str, schema: dict) -> str:
+    props = schema.get("properties") or {}
+    need = set(schema.get("required") or [])
+    return ", ".join(f"{k}{' (required)' if k in need else ''}" for k in props) or "no arguments"
+
+
+def schema_of(name: str) -> dict | None:
+    for t in TOOLS:
+        if t["name"] == name:
+            return t["inputSchema"]
+    row = _COMMAND_TOOLS_BY_NAME.get(name)
+    return row["inputSchema"] if row else None
+
+
+def bad_args(name: str, args: dict) -> str | None:
+    """A sentence naming what the tool takes, for an unknown, missing, wrong-typed or out-of-set argument; None when they fit."""
+    schema = schema_of(name)
+    if schema is None:
+        return None
+    props = schema.get("properties") or {}
+    takes = _takes(name, schema)
+    if schema.get("additionalProperties") is False:
+        extra = sorted(k for k in args if k not in props)
+        if extra:
+            return f"{name} has no argument {', '.join(extra)}. It takes: {takes}."
+    missing = [k for k in schema.get("required") or [] if args.get(k) is None]
+    if missing:
+        return f"{name} needs {', '.join(missing)}. It takes: {takes}."
+    for k, v in args.items():
+        if k in props and v is not None and not _type_ok(v, props[k]):
+            spec = props[k]
+            want = spec.get("enum") or spec.get("type") or [s.get("type") for s in spec.get("anyOf") or []]
+            return f"{name}: {k} has the wrong type or value ({json.dumps(v, default=str)[:80]}); it is {want}. It takes: {takes}."
+    return None
 
 
 def image(png: bytes, caption: str) -> dict:
@@ -319,6 +410,9 @@ async def _status(source: str) -> dict:
     from . import workspace
 
     st["workspace"] = workspace.root().as_posix()
+    from . import paths
+
+    st["agentFolders"] = paths.granted()
     return st
 
 
@@ -359,7 +453,7 @@ async def _preview(args: dict, sheet: bool, source: str) -> dict:
     return image(png, caption)
 
 
-async def _call(name: str, args: dict, source: str) -> dict:
+async def _call(name: str, args: dict, source: str, session: str | None = None) -> dict:
     if name == "status":
         return text(await _status(source))
     if name == "list_commands":
@@ -460,7 +554,7 @@ async def _call(name: str, args: dict, source: str) -> dict:
     if name == "extension_command":
         return text(await rpc.dispatch("extensions.run", {"id": args["id"], "command": args["command"], "args": args.get("args") or {}}, source))
     if name.startswith("terminal_"):
-        return await _terminal(name, args, source)
+        return await _terminal(name, args, source, session)
     if name in _COMMANDS:
         return text(await ex(_COMMANDS[name]["id"], args, source))
     return fail(f"No tool named {name}")
@@ -474,7 +568,13 @@ def _plain(raw: str, limit: int) -> str:
     return out if len(out) <= limit else "[earlier output cut]\n" + out[-limit:]
 
 
-async def _terminal(name: str, args: dict, source: str) -> dict:
+def _owned_by(term, session: str | None) -> bool:
+    """A terminal belongs to the MCP session that opened it (a server-issued id), never to a client name."""
+    mine = getattr(term, "opener_session", None)
+    return bool(session and mine) and secrets.compare_digest(str(mine), session)
+
+
+async def _terminal(name: str, args: dict, source: str, session: str | None = None) -> dict:
     from ..routers.terminal import hub
 
     if name == "terminal_list":
@@ -482,6 +582,7 @@ async def _terminal(name: str, args: dict, source: str) -> dict:
     if name == "terminal_open":
         term = hub.open(args.get("title"), args.get("cwd"), 120, 32, f"http://127.0.0.1:{config.PORT}", run=args.get("command") or None)
         term.opener = source
+        term.opener_session = session
         return text({**term.row(), "next": "terminal_send {session, text} to type, terminal_read {session} to read"})
     term = hub.listed(str(args["session"]))
     if name == "terminal_send":
@@ -519,7 +620,17 @@ def _commands_of(name: str, args: dict) -> list[tuple[str, dict]]:
     return []
 
 
-async def _reasons(name: str, args: dict, source: str) -> list[str]:
+def command_ids(name: str, args: dict) -> list[str]:
+    """The catalogue commands a call would run, for deciding what it may be remembered for."""
+    ids = [c for c, _ in _commands_of(name, args)]
+    if name == "family" and args.get("action") in ("linkFormcut", "unlinkFormcut"):
+        ids.append("family.linkFormcut")
+    if name == "watch_folder":
+        ids.append("watch.add")
+    return ids
+
+
+async def _reasons(name: str, args: dict, source: str, session: str | None = None) -> list[str]:
     why: list[str] = []
     for command, params in _commands_of(name, args):
         why += await approvals.reasons(command, params if isinstance(params, dict) else {})
@@ -529,19 +640,30 @@ async def _reasons(name: str, args: dict, source: str) -> list[str]:
         from ..routers.terminal import hub
 
         term = hub.terms.get(str(args.get("session")))
-        if term is not None and getattr(term, "opener", "ui") != source:
+        if term is not None and not _owned_by(term, session):
             why.append("it closes a terminal this agent did not open")
     return sorted(set(why))
 
 
-async def call(name: str, args: dict, source: str) -> dict:
+def foreign_terminal(name: str, args: dict, session: str | None) -> bool:
+    """Reading a terminal this MCP session did not open asks like a change (the person's own shells, agent tabs and
+    terminals other sessions opened). Without a server-issued session id it always asks."""
+    if name != "terminal_read":
+        return False
+    from ..routers.terminal import hub
+
+    term = hub.terms.get(str(args.get("session")))
+    return term is None or not _owned_by(term, session)
+
+
+async def call(name: str, args: dict, source: str, session: str | None = None) -> dict:
     started = time.monotonic()
     approval = None
     try:
-        why = await _reasons(name, args, source)
+        why = await _reasons(name, args, source, session)
         if why:
             approval = "full faith" if approvals.full_faith() else "asked"
-        out = await approvals.guard(source, name, why, args, lambda: _call(name, args, source))
+        out = await approvals.guard(source, name, why, args, lambda: _call(name, args, source, session))
     except approvals.Pending as p:
         approval = "pending"
         out = text({"pendingApproval": p.request["id"], "why": p.request["why"],
@@ -554,5 +676,7 @@ async def call(name: str, args: dict, source: str) -> dict:
     except (KeyError, TypeError, ValueError, RuntimeError) as exc:
         out = fail(f"{name}: {exc}")
     err = out["content"][0].get("text") if out.get("isError") else None
-    approvals.note(source, name, args, not out.get("isError"), (time.monotonic() - started) * 1000, approval=approval, error=err)
+    from . import consent
+
+    approvals.note(source, name, consent.hidden(args), not out.get("isError"), (time.monotonic() - started) * 1000, approval=approval, error=err)
     return out

@@ -38,13 +38,25 @@ def notices() -> PlainTextResponse:
 
 
 @router.post("/api/window/key")
-def claim_window_key() -> dict:
-    if window_key.stdout_mode():
+async def claim_window_key(request: Request) -> dict:
+    if not window_key.claim_open():
         raise HTTPException(404, "Not Found")
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    if not window_key.claim_code_ok(body.get("code") if isinstance(body, dict) else None):
+        raise HTTPException(403, window_key.CLAIM_REFUSED)
     key = window_key.claim()
     if key is None:
         raise HTTPException(409, "Another window already holds this engine's window key; use that window, or restart formencoder")
     return {"key": key}
+
+
+@router.post("/api/window/signing-key")
+def window_signing_key(request: Request) -> dict:
+    window_key.require(request)
+    return {"key": window_key.signing_key()}
 
 
 @router.post("/api/window/ticket")

@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, Request, Response
 
 from .. import __version__
-from ..agent import consent, tools
+from ..agent import consent, paths, tools
 from ..core.security import local_origin
 from ..engine.rpc import caller_source
 
@@ -45,7 +45,10 @@ async def mcp(request: Request) -> Response:
     token = request.headers.get("x-formencoder-agent-token")
     profile = request.query_params.get("profile") or request.headers.get("x-formencoder-mcp-profile")
     caps = {"tools": {}, "prompts": {}, "resources": {}}
+    session = consent.session_of(request.headers.get("mcp-session-id"))
+    issued = None
     if method == "initialize":
+        issued = consent.new_session()
         asked = params.get("protocolVersion")
         out = _ok(rid, {"protocolVersion": asked if asked in VERSIONS else "2025-11-25", "capabilities": caps, "serverInfo": server, "instructions": tools.INSTRUCTIONS}, False)
     elif version not in VERSIONS:
@@ -79,13 +82,27 @@ async def mcp(request: Request) -> Response:
         if not isinstance(name, str) or not await tools.known(name) or not isinstance(args, dict):
             out = _err(rid, -32602, f"No tool named {name}")
         else:
-            mutating = not tools.read_only(name) and not (name == "execute" and consent.query_command(args.get("command")))
-            what = f"run the command {args.get('command')}"[:120] if name == "execute" and isinstance(args.get("command"), str) else ""
-            denied = await consent.gate_for(request, client, token, mutating, detail=name, what=what)
-            out = _ok(rid, tools.fail(denied) if denied else await tools.call(name, args, client), modern)
+            out = _ok(rid, await _call(request, name, args, client, token, session), modern)
     else:
         out = _err(rid, -32601, f"Method not found: {method}")
-    return _json(out)
+    reply = _json(out)
+    if issued:
+        reply.headers["Mcp-Session-Id"] = issued
+    return reply
+
+
+async def _call(request: Request, name: str, args: dict, client: str, token: str | None, session: str | None = None) -> dict:
+    wrong = tools.bad_args(name, args)
+    if wrong:
+        return tools.fail(wrong)
+    refused = paths.refs_refusal(args) or paths.check(args)[0]
+    if refused:
+        return tools.fail(refused)
+    _, outside = paths.check(args)
+    mutating = not tools.read_only(name) and not (name == "execute" and consent.query_command(args.get("command")))
+    mutating = mutating or tools.foreign_terminal(name, args, session)
+    denied = await consent.gate_for(request, client, token, mutating, tool=name, args=args, outside=outside)
+    return tools.fail(denied) if denied else await tools.call(name, args, client, session)
 
 
 @router.get("/api/agents/consent")

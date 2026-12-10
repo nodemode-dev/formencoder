@@ -198,8 +198,10 @@ async def reasons(command: str, params: dict) -> list[str]:
 
 
 def _register(client: str, label: str, why: list[str], params: Any, run: Callable[[], Awaitable[Any]]) -> tuple[dict, asyncio.Future]:
+    from . import consent
+
     rid = next(_ids)
-    request = {"id": rid, "client": client, "action": label, "params": _short(params, 600), "why": why, "created": time.time(), "status": "pending",
+    request = {"id": rid, "client": client, "action": label, "params": _short(consent.shown(params), 600), "why": why, "created": time.time(), "status": "pending",
                "summary": f"{client} asks to run {label}: {'; '.join(why)}"}
     fut: asyncio.Future = asyncio.get_running_loop().create_future()
     pending[rid] = (request, run, fut)

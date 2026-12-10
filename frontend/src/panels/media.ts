@@ -1,4 +1,5 @@
 import type { Ctx } from '../app/ctx';
+import { signedUrl } from '../engine/signed-url';
 import { presetEntries } from '../ui/choosers';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setHidden, setHtml, setText, setTitle } from '../ui/dom';
@@ -188,7 +189,7 @@ export class MediaPanel implements Panel {
         setHidden(img, false);
         setClass(n, 'has-thumb', true);
       };
-      probe.src = `/api/fs/thumb?path=${encodeURIComponent(n.dataset.key as string)}&at=1&width=200${n.dataset.key?.includes('%0') ? '&rate=25' : ''}`;
+      probe.src = signedUrl(`/api/fs/thumb?path=${encodeURIComponent(n.dataset.key as string)}&at=1&width=200${n.dataset.key?.includes('%0') ? '&rate=25' : ''}`);
     }
   }
 

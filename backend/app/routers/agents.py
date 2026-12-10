@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
-from ..agent import connect, consent, workspace
+from ..agent import connect, consent, paths, workspace
 from ..engine.host import host
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -34,3 +34,18 @@ def forget() -> dict:
 def ensure_workspace() -> dict:
     workspace.ensure()
     return workspace.describe()
+
+
+@router.get("/folders")
+def folders() -> dict:
+    return {"agentFolders": paths.chosen(), "granted": paths.granted()}
+
+
+@router.post("/folders")
+async def choose_folders(request: Request) -> dict:
+    body = await request.json()
+    try:
+        paths.choose(body.get("agentFolders") if isinstance(body, dict) else None)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return folders()

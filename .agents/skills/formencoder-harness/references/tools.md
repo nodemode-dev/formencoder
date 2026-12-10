@@ -40,6 +40,8 @@ Runs one formencoder command by id with its parameters (see describe_command) an
 - `command`: string; required
 - `params`: object
 
+Note: reaches other apps.
+
 ## batch
 
 Runs several commands as one undo step. Each step is {command, params}; a string "$N.key" in a later step is replaced by step N's result field, counting from 1 ("$1.output" is the output the first queue.addSource made). atomic (default true) undoes everything if a step fails.
@@ -47,6 +49,8 @@ Runs several commands as one undo step. Each step is {command, params}; a string
 - `steps`: array; required
 - `label`: string
 - `atomic`: boolean; default true
+
+Note: reaches other apps.
 
 ## probe
 
@@ -73,6 +77,8 @@ The quick path: queues files (absolute paths) with a preset or settings, starts 
 - `verify`: boolean; default true
 - `timeout`: number; default 3600
 
+Note: reaches other apps.
+
 ## queue
 
 The queue: list (items and outputs), start, pause, stop, stopCurrent {refs}, clearDone, remove {refs}, resetStatus {refs} (encode again), skip {refs, skip}, duplicate {refs}, reorder {item, to}, setPreset {refs, preset}, setOutput {refs, path|folder|name}, setRange {refs, mode, in, out}, addOutput {item, preset}.
@@ -89,6 +95,8 @@ The queue: list (items and outputs), start, pause, stop, stopCurrent {refs}, cle
 - `mode`: string (entire | inout | custom | workArea)
 - `in`: number
 - `out`: number
+
+Note: reaches other apps.
 
 ## export_settings
 
@@ -209,8 +217,6 @@ The form family: discover (which of formcut, formvfx, formwav and formvis are ru
 - `out`: number
 - `start`: boolean; default false
 
-Note: reaches other apps.
-
 ## log
 
 The Encoding log (every finished output: source, file, format, preset, encoder, time, size, notes) or the Error log (failures with FFmpeg's last lines).
@@ -304,6 +310,8 @@ Runs a command an extension contributes (extensions_list shows them) in the open
 - `id`: string; required; the extension id
 - `command`: string; required; one of its command ids
 - `args`: object
+
+Note: reaches other apps.
 
 ## terminal_close
 

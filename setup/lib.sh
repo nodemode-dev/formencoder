@@ -2,6 +2,19 @@
 FORMENCODER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export FORMENCODER_ROOT
 fe_say() { printf '[formencoder] %s\n' "$*"; }
+fe_window_claim() {
+  if [ -z "${FORMENCODER_WINDOW_CLAIM:-}" ]; then
+    FORMENCODER_WINDOW_CLAIM="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+    export FORMENCODER_WINDOW_CLAIM
+  fi
+}
+fe_window_link() {
+  if [ -t 1 ]; then
+    fe_say "open the window: $1/#claim=$FORMENCODER_WINDOW_CLAIM (the link works once per engine start; keep it to yourself)"
+  else
+    fe_say "the window's link is printed only to a terminal; run this from one to get it"
+  fi
+}
 fe_die() { printf '[formencoder] error: %s\n' "$*" >&2; exit 1; }
 fe_os() {
   case "$(uname -s 2>/dev/null)" in

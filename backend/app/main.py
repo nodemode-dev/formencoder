@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .agent import workspace
-from .core import config, discovery
+from .core import config, discovery, window_key
 from .core.security import LocalOnly
 from .core.window_key import WindowKeyGuard
 from .engine import rpc as engine_rpc
@@ -26,6 +26,7 @@ ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     loop = asyncio.get_running_loop()
+    window_key.write_agent_key(config.data_dir())
     await loop.run_in_executor(None, host.start, loop)
     await loop.run_in_executor(None, engine_rpc.query_ids)
     try:
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI):
 
     family_engines.stop_started()
     discovery.withdraw()
+    window_key.withdraw_agent_key(config.data_dir())
 
 
 app = FastAPI(title="formencoder engine", version=__version__, lifespan=lifespan)
