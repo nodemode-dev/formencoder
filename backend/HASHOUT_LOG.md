@@ -566,3 +566,10 @@ Refers to `src-tauri/src/desktop_entry.rs` (new, the family's file), `src-tauri/
 - On Linux, `setup` calls `desktop_entry::sync` (after the Wayland restart in `main`): when `APPIMAGE` is set and the person has not turned it off (`desktop-entry-off` in the config folder), it writes `~/.local/share/applications/dev.formai.formencoder.desktop` (the bundle identifier) with the AppImage's path, its icons into the hicolor theme and refreshes the menu database; a moved AppImage updates the entry. The outcome (`added`, `updated`, `kept`, `off`, `none`, `failed`) is kept for the window.
 - `desktop_entry_status` and `desktop_entry_set(on)` are registered for every system; off Linux they answer `{outcome: none, appimage: false, enabled: false, path: ""}`. Both are app commands allowed in the default capability.
 - Checked: `cargo check` in `src-tauri` on Linux. Not run: an AppImage on a desktop, Windows or macOS builds of the shell.
+
+## The interface size is the window's page zoom (0.15.0)
+
+Refers to `src-tauri/src/ui_scale.rs` (new, the family's file), `src-tauri/src/main.rs` (`mod ui_scale`, `invoke_handler`, `on_page_load`), `src-tauri/build.rs` `APP_COMMANDS`, `src-tauri/capabilities/default.json` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The shell keeps the interface size in `ui-scale.json` in its config folder (0.5 to 2) and sets it as the page zoom of every web view from the builder's `on_page_load`, so the window never paints at 100% first, and text stays sharp with each monitor's own scaling on top. `ui_scale_get` and `ui_scale_set` are app commands; `ui_scale_set` saves the value and zooms every open window. The capability allows both and `core:webview:allow-set-webview-zoom`.
+- Checked: `cargo check` in `src-tauri`. Not run: the desktop app on any system.

@@ -426,3 +426,9 @@ Refers to `src/ui/themes.ts` `THEMES`, `DEFAULT_THEME`, `accentInk`, `applyTheme
 - AMOLED Black takes the family's values: every background and panel `#000000`, the raised surface `#0d0d0d`, darker borders.
 - New people start on FORM-DARK with FormEncoder's accent `#f2545b` (already the default accent, the app's hue in the family list). A saved theme and accent stay exactly as saved; the storage key and `APPEARANCE` are unchanged, so nobody's choice is reset. The pre-paint script in `index.html` holds the same 26 profiles and default, so the first paint matches.
 - Text drawn on the accent: `applyTheme` sets `--accent-contrast` to black or white by contrast (`accentInk`, the family's function), and `--text-on-accent`, which the primary buttons and the Encode button use, now reads it. `--accent-ink` keeps its existing meaning here (accent-tinted text), so the family's readable-text variable is named `--accent-contrast`, as the family notes say.
+
+## The interface size engine (0.15.0)
+
+Refers to `src/ui/ui-scale.ts` (new, the family's file), `src/main.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- `main.ts` calls `bootScale()` before the app starts: in a browser tab it applies the saved size (`formai.uiScale` in localStorage) as CSS zoom on the root before the first paint; in the desktop app the shell has already zoomed the page and `syncScale()` copies the shell's value into localStorage. FormEncoder had no zoom or interface-size setting of its own, so nothing is carried over.
