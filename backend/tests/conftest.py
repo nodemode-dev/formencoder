@@ -91,7 +91,7 @@ os.environ["HOME"] = str(_SANDBOX / "home")
 os.environ["USERPROFILE"] = str(_SANDBOX / "home")
 for _key in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[_key] = str(_SANDBOX / "home" / _key.lower())
-AGENT_STAND_INS = ("claude", "codex", "cursor-agent", "agent", "agy")
+AGENT_STAND_INS = ("claude", "codex", "cursor-agent", "agent", "agy", "grok")
 AGENT_CALLS = _SANDBOX / "agent-calls.log"
 AGENT_SHELL = """#!/bin/sh
 login=0; inter=0; script=""

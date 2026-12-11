@@ -39,7 +39,7 @@ def test_the_agent_manifest_describes_the_dock():
     dock = json.loads((REPO / "agents" / "manifest.json").read_text(encoding="utf-8"))["dock"]
     assert dock == {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity", "grok"]}
     adapter = (FRONTEND / "src" / "dock-adapter.ts").read_text(encoding="utf-8")
-    assert "builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity']" in adapter and "DockAdapter<Agy>" in adapter
+    assert "builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok']" in adapter and "DockAdapter<Agy>" in adapter
 
 
 def test_the_dialog_offers_only_what_the_engine_sends():

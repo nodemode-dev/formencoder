@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/terminal", tags=["terminal"])
 POSIX = os.name == "posix"
 AGENTS = {kind: spec["bin"] for kind, spec in finder.PROGRAMS.items()}
 PROGRAMS = {kind: {"title": spec["title"], "install": finder.install(kind)} for kind, spec in finder.PROGRAMS.items()}
-TABS = ("claude", "codex", "cursor", "antigravity")
+TABS = ("claude", "codex", "cursor", "antigravity", "grok")
 RESUME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{7,79}")
 PROMPT_MAX = 20000
 
@@ -38,10 +38,11 @@ def _typed(kind: str) -> str:
     return shlex.quote(path) if POSIX else (f'"{path}"' if " " in path else path)
 
 
-def _tab_entry(base_url: str, token: str) -> dict:
+def _tab_entry(base_url: str, token: str, kind: str = "antigravity") -> dict:
     command, _ = workspace.mcp_command()
-    return {"command": command, "args": workspace.client_args("antigravity"),
-            "env": {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}}
+    entry = {"command": command, "args": workspace.client_args(kind),
+             "env": {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}}
+    return {"type": "stdio", **entry} if kind == "grok" else entry
 
 
 def _environment(base_url: str, token: str | None, program: str | None = None) -> dict:
@@ -209,9 +210,9 @@ class Term:
         self.exited = False
         consent.revoke(self.token)
         self.token = consent.issue() if self.trusted else None
-        if self.kind == "antigravity" and self.token:
+        if self.kind in finder.OWN_FOLDER and self.token:
             try:
-                finder.write_tab_entry(self.cwd, _tab_entry(self.base, self.token), workspace.root() / finder.TAB_GUIDE)
+                finder.write_tab_entry(self.cwd, _tab_entry(self.base, self.token, self.kind), workspace.root() / finder.TAB_GUIDE, self.kind)
             except OSError:
                 consent.revoke(self.token)
                 self.token = None
@@ -291,9 +292,9 @@ class Term:
                 q.put_nowait({"type": "closed"})
 
     def _forget(self) -> None:
-        if self.kind == "antigravity":
-            finder.remove_tab_entry(self.cwd, self.token)
-            finder.clear_tab_folder(self.cwd, workspace.root() / finder.TAB_GUIDE)
+        if self.kind in finder.OWN_FOLDER:
+            finder.remove_tab_entry(self.cwd, self.token, self.kind)
+            finder.clear_tab_folder(self.cwd, workspace.root() / finder.TAB_GUIDE, self.kind)
 
     def row(self) -> dict:
         return {"id": self.id, "title": self.title, "cwd": self.cwd, "created": self.created, "exited": self.exited, "owned": self.owned, "offset": self.offset, "opener": self.opener,
@@ -327,7 +328,7 @@ class Hub:
              kind: str = "shell", window: bool = False, argv: list[str] | None = None, program: str | None = None) -> Term:
         self._n += 1
         tid = f"t{self._n}"
-        own = kind == "antigravity"
+        own = kind in finder.OWN_FOLDER
         home = workspace.ensure() if own or not cwd else None
         place = str(finder.tab_folder(kind, tid)) if own else cwd or str(home)
         term = Term(tid, title or f"Terminal {self._n}", place, cols, rows, base, owned, trusted, kind, window, argv, program)
@@ -401,7 +402,7 @@ async def open_tab(request: Request) -> dict:
         except agent_lookup.CommandLineRefused as exc:
             raise HTTPException(422, {"code": "refused", "message": str(exc)}) from None
     title = body.get("title") if isinstance(body.get("title"), str) else None
-    cwd = body.get("cwd") if isinstance(body.get("cwd"), str) and kind != "antigravity" else None
+    cwd = body.get("cwd") if isinstance(body.get("cwd"), str) and kind not in finder.OWN_FOLDER else None
     try:
         term = hub.open(title or (PROGRAMS[kind]["title"] if argv else None), cwd, cols, rows, _base(request.headers.get("host")), trusted=argv is not None, kind=kind, window=True, argv=argv, program=path)
     except OSError as exc:

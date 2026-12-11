@@ -6,7 +6,7 @@ import type { Panel } from './ui/dock';
 import './dock/dock.css';
 import './styles/dock-tokens.css';
 
-type Agy = 'antigravity';
+type Agy = 'antigravity' | 'grok';
 type Kind = Exclude<PtyKind, 'agent'> | Agy;
 interface Row { id: string; title: string; cwd?: string; kind?: string; alive?: boolean; exited?: boolean }
 interface Program { installed: boolean; version: string | null; signedIn: boolean | null; install: string; finding?: string; said?: string }
@@ -18,9 +18,9 @@ export interface PanelHost {
   settings(): void;
 }
 
-const KINDS: (PtyKind | Agy)[] = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'agent'];
-const PROGRAMS: (DockProgram | Agy)[] = ['claude', 'codex', 'cursor', 'antigravity'];
-const NOTES = ['Changes to the queue can be undone.', 'Claude Code, Codex, Cursor and Antigravity tabs you start in the Terminal panel do not ask.'];
+const KINDS: (PtyKind | Agy)[] = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'agent'];
+const PROGRAMS: (DockProgram | Agy)[] = ['claude', 'codex', 'cursor', 'antigravity', 'grok'];
+const NOTES = ['Changes to the queue can be undone.', 'Claude Code, Codex, Cursor, Antigravity and Grok tabs you start in the Terminal panel do not ask.'];
 
 function detail(err: unknown): Refusal | string | null {
   if (!(err instanceof RpcFailure)) return null;
@@ -149,7 +149,7 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
     placement: { mode: 'hosted', request: (open) => { if (open) host.show(); else host.close(); } },
     isDockChord: () => false,
     chordLabel: () => '',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity'] }),
+    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
     classes: { iconButton: 'cv-icon-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'fx-select', note: 'cv-note' },
     t: (_key, english) => english,
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },

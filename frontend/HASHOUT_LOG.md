@@ -397,3 +397,9 @@ Refers to `frontend/src/dock/` (every file, from the family's 2.3.0 folder), `se
 - Why: the FormAI suite release. 2.3.0 lists Grok after Antigravity (`agents.ts`, its picture in `icons.ts`), gives an adapter that has `install(kind, {cols, rows})` an Install button in each missing program's More agents row and in Claude Code's not-installed note, opens the newly installed program when its install tab ends, and opens Claude Code first when the dock opens with no tab. New sentences: `grok`, `install`, `installing`, `installed`; changed: `programMissing`, `notInstalled`, `tourInstalledBody`, `tourReadyBody`.
 - Copied unchanged, `CONTRACT.md` and `MANIFEST.json` included. FormEncoder carries no translations of the panel's sentences and pins no module version of its own; `DOCK` in `setup/agents.py` (and so the agent manifest) lists `grok` as a tab.
 - The adapter is unchanged in this step, so the dock behaves as 2.2.1 apart from the first tab; Grok and Install come with the adapter in the next entries.
+
+## Grok in the dock adapter (0.15.0)
+
+Refers to `src/dock-adapter.ts` `Agy`, `KINDS`, `PROGRAMS`, `NOTES`, `tabs`; `src/app/app.ts` agent menu; `src/panels/agents.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The adapter's further kinds are `antigravity | grok`: `grok` is in `tabs().builtin`, in the kinds a tab record may carry and in `agentStatus()`. The title bar's agent menu gets Start Grok; the Agents panel and the consent notes name five programs. The Agents panel's Set up buttons stay four, as `./formencoder agents install` does.

@@ -193,6 +193,7 @@ class App {
             { label: 'Start Codex', run: () => this.terminal.launch('codex') },
             { label: 'Start Cursor', run: () => this.terminal.launch('cursor') },
             { label: 'Start Antigravity', run: () => this.terminal.launch('antigravity') },
+            { label: 'Start Grok', run: () => this.terminal.launch('grok') },
             '-',
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },
             { label: 'Agent Activity and Setup', run: () => this.dock.show('agents') },
