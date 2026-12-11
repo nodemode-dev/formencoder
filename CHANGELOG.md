@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.15.1 · 2026-12-11
+
+0.15.0 was never published: its Windows build did not finish on the build service. 0.15.1 is the same app as 0.15.0, built again, and carries everything below.
+
 ## v0.15.0 · 2026-12-11
 
 The FormAI suite release: Grok as the fifth agent program, Install buttons, safer starts on Windows, the AppImage on Wayland and in the applications menu, an interface size, and 26 themes.
