@@ -417,3 +417,12 @@ Refers to `src/ui/desktop-entry.ts` (new: `announceEntry`, `entryKnown`, `setEnt
 
 - When the window is revealed in the desktop app it asks `desktop_entry_status`; only when the shell just added the entry it shows one toast, "FormEncoder was added to your applications menu. You can remove it now or turn this off at any time in Preferences.", with a Remove button (`desktop_entry_set(false)`). A toast with an action stays 12 s; its text and button sit in one flex row, nothing else moves.
 - Preferences, General, ends with "Add to the applications menu (AppImage)". The row is built hidden and shown only when the shell says it runs from an AppImage, so no other row moves when it appears.
+
+## 26 themes, FORM-DARK for new people, readable text on the accent (0.15.0)
+
+Refers to `src/ui/themes.ts` `THEMES`, `DEFAULT_THEME`, `accentInk`, `applyTheme`; `index.html` (the pre-paint profiles); `src/styles/tokens.css` `--text-on-accent` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: the family's theme set. FormEncoder had the 16 themes of FormDeck's set and none of its own, so it takes FORM-DARK (first) and the nine new family themes: Paper, Mist, Sage and Blossom (light), Graphite, Dusk, Fjord, Aurora and Cocoa. 26 in all, six of them light.
+- AMOLED Black takes the family's values: every background and panel `#000000`, the raised surface `#0d0d0d`, darker borders.
+- New people start on FORM-DARK with FormEncoder's accent `#f2545b` (already the default accent, the app's hue in the family list). A saved theme and accent stay exactly as saved; the storage key and `APPEARANCE` are unchanged, so nobody's choice is reset. The pre-paint script in `index.html` holds the same 26 profiles and default, so the first paint matches.
+- Text drawn on the accent: `applyTheme` sets `--accent-contrast` to black or white by contrast (`accentInk`, the family's function), and `--text-on-accent`, which the primary buttons and the Encode button use, now reads it. `--accent-ink` keeps its existing meaning here (accent-tinted text), so the family's readable-text variable is named `--accent-contrast`, as the family notes say.
