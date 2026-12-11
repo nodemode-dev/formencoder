@@ -1,6 +1,7 @@
 import type { Ctx } from '../app/ctx';
 import type { FieldSpec } from '../engine/types';
 import { formats } from './choosers';
+import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialogs';
 import { el, q, setChecked, setClass, setText } from './dom';
 import { fieldControl, type FieldControl } from './fields';
@@ -63,6 +64,10 @@ export class Preferences {
     if (!this.dialog) await this.build(r.describe);
     for (const [k, c] of this.controls) c.set(r.prefs[k]);
     setText(q(this.dialog!.body, '.fe-prefs-data'), `Data folder: ${r.dataDir}`);
+    const entry = entryKnown();
+    const entryRow = q(this.dialog!.body, '.fe-prefs-entry');
+    entryRow.hidden = !entry?.appimage;
+    setChecked(q<HTMLInputElement>(entryRow, 'input'), entry?.enabled ?? false);
     this.show(page);
     void this.hardware();
     void this.cacheInfo();
@@ -106,6 +111,7 @@ export class Preferences {
       if (pg.id === 'tools') await this.toolRows(pane);
       if (pg.id === 'appearance') this.appearance(pane);
       if (pg.id === 'general') pane.appendChild(el('<p class="fx-prefs-note fe-prefs-data"></p>'));
+      if (pg.id === 'general') pane.appendChild(this.menuEntry());
       panes.appendChild(pane);
     }
     const reset = d.button('Reset All', 'ghost', async () => {
@@ -115,6 +121,13 @@ export class Preferences {
     });
     reset.classList.add('cv-btn-apart');
     d.button('Done', 'primary', () => d.close());
+  }
+
+  private menuEntry(): HTMLElement {
+    const row = el('<label class="fe-field fe-prefs-row fe-prefs-entry" hidden><span class="fe-field-label">Add to the applications menu (AppImage)</span><span class="fe-field-ctl"><input type="checkbox" class="fx-check" data-automation-id="preferences.desktopEntry"></span></label>');
+    const box = q<HTMLInputElement>(row, 'input');
+    box.addEventListener('change', () => void setEntry(box.checked).then((s) => setChecked(box, s?.enabled ?? box.checked)));
+    return row;
   }
 
   private async cacheInfo(): Promise<void> {

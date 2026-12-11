@@ -410,3 +410,10 @@ Refers to `src/dock-adapter.ts` `install`, `TerminalPanel.install`; `src/app/app
 
 - The adapter's `install(kind, {cols, rows})` posts to `/api/terminal/install` and returns the tab record, so the dock shows Install buttons in the More agents rows and in Claude Code's not-installed note, and opens the program when its install tab ends.
 - The command palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (path Agents), and the title bar's Agent menu an Install submenu with the same five; each shows the Terminal panel and calls the dock's `install`, which runs one install at a time.
+
+## The applications menu notice and switch (0.15.0)
+
+Refers to `src/ui/desktop-entry.ts` (new: `announceEntry`, `entryKnown`, `setEntry`), `src/ui/toast.ts` `toast` (an optional action), `src/styles/base.css` `.cv-toast.has-action`, `.cv-toast-act`; `src/ui/prefs.ts` `menuEntry`, `open`; `src/app/app.ts` `reveal` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- When the window is revealed in the desktop app it asks `desktop_entry_status`; only when the shell just added the entry it shows one toast, "FormEncoder was added to your applications menu. You can remove it now or turn this off at any time in Preferences.", with a Remove button (`desktop_entry_set(false)`). A toast with an action stays 12 s; its text and button sit in one flex row, nothing else moves.
+- Preferences, General, ends with "Add to the applications menu (AppImage)". The row is built hidden and shown only when the shell says it runs from an AppImage, so no other row moves when it appears.

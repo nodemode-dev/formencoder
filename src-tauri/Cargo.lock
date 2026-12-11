@@ -898,6 +898,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "regex",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

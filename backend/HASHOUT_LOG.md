@@ -557,3 +557,12 @@ Refers to `src-tauri/src/system_wayland.rs` (new, FormVis 2.10.1's file with thi
 - Why: the AppImage carries the libwayland libraries of the machine it was built on. A newer system's Mesa EGL driver needs its own newer libwayland-client, and with the bundled one found first WebKitGTK stopped at start with `Could not create default EGL display: EGL_BAD_PARAMETER`.
 - `use_system_wayland()` runs first in `main()` on Linux: when `APPDIR` is set and the AppImage holds a Wayland library that the system also has (an ELF for this processor outside the AppImage), the window starts itself once more with the system's copies in `LD_PRELOAD`; the web view's processes inherit it. `FORMENCODER_BUNDLED_WAYLAND=1` keeps the bundled copies. Outside an AppImage (deb, rpm, Flatpak, a source run) it does nothing.
 - Checked: `cargo check --locked` in `src-tauri`. Not run: an AppImage on a real Wayland desktop.
+
+## The AppImage adds itself to the applications menu (0.15.0)
+
+Refers to `src-tauri/src/desktop_entry.rs` (new, the family's file), `src-tauri/src/main.rs` `DESKTOP`, `desktop_entry_status`, `desktop_entry_set`, `main`; `src-tauri/build.rs` `APP_COMMANDS`; `src-tauri/capabilities/default.json`; `src-tauri/Cargo.toml` (serde with derive, already in the lock through tauri) · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: an AppImage has no menu entry of its own, unlike the deb and rpm.
+- On Linux, `setup` calls `desktop_entry::sync` (after the Wayland restart in `main`): when `APPIMAGE` is set and the person has not turned it off (`desktop-entry-off` in the config folder), it writes `~/.local/share/applications/dev.formai.formencoder.desktop` (the bundle identifier) with the AppImage's path, its icons into the hicolor theme and refreshes the menu database; a moved AppImage updates the entry. The outcome (`added`, `updated`, `kept`, `off`, `none`, `failed`) is kept for the window.
+- `desktop_entry_status` and `desktop_entry_set(on)` are registered for every system; off Linux they answer `{outcome: none, appimage: false, enabled: false, path: ""}`. Both are app commands allowed in the default capability.
+- Checked: `cargo check` in `src-tauri` on Linux. Not run: an AppImage on a desktop, Windows or macOS builds of the shell.

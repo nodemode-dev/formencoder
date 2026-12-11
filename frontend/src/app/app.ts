@@ -13,6 +13,7 @@ import { PresetsPanel } from '../panels/presets';
 import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { WatchPanel } from '../panels/watch';
+import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
 import { Dock, WORKSPACES } from '../ui/dock';
@@ -138,6 +139,7 @@ class App {
     this.revealed = true;
     revealApp();
     this.announceReady();
+    void announceEntry();
   }
 
   private announceReady(): void {
