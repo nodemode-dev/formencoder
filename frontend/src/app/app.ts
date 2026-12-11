@@ -31,6 +31,7 @@ import { VERSION } from '../version';
 import { ctx } from './ctx';
 
 const WS_MAP: Record<string, string> = { Default: 'Default', Encoding: 'Encoding', Ingest: 'Ingest', Agent: 'Agent', Minimal: 'Minimal' };
+const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const;
 
 class App {
   private readonly dock = new Dock();
@@ -109,6 +110,7 @@ class App {
     this.palette.extraEntries = () => [
       ...this.dock.panelIds().map((id) => ({ id: `panel.${id}`, label: `Show ${this.dock.titleOf(id)}`, path: 'Window', keys: '', kind: 'panel' as const, run: () => this.dock.show(id) })),
       ...this.extensions.paletteEntries(),
+      ...INSTALLS.map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
     ];
     this.keys.handlers = {
       palette: () => void this.palette.open(),
@@ -194,6 +196,7 @@ class App {
             { label: 'Start Cursor', run: () => this.terminal.launch('cursor') },
             { label: 'Start Antigravity', run: () => this.terminal.launch('antigravity') },
             { label: 'Start Grok', run: () => this.terminal.launch('grok') },
+            { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
             '-',
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },
             { label: 'Agent Activity and Setup', run: () => this.dock.show('agents') },

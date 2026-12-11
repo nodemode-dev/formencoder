@@ -244,6 +244,7 @@ class Term:
         self.loop = asyncio.get_running_loop()
         self.exited = False
         self.session: Session | None = None
+        self.when_ended: list = []
         self._start(cols, rows)
 
     def _start(self, cols: int, rows: int) -> None:
@@ -291,6 +292,8 @@ class Term:
         if session is not self.session:
             return
         self.exited = True
+        for then in self.when_ended:
+            then()
         if self.window:
             self._forget()
             consent.revoke(self.token)
@@ -450,6 +453,34 @@ async def open_tab(request: Request) -> dict:
     if later:
         _type_when_ready(term, later)
     return term.row()
+
+
+@router.post("/install")
+async def install_tab(request: Request) -> dict:
+    window_key.require(request)
+    body = await request.json() if (await request.body()) else {}
+    kind = body.get("kind") if isinstance(body, dict) else None
+    if kind not in TABS:
+        raise HTTPException(422, {"code": "unknown_kind", "message": f"No agent program called {kind}. Programs: {', '.join(TABS)}."})
+    name = PROGRAMS[kind]["title"]
+    argv = agent_lookup.install_argv(kind)
+    if not argv:
+        raise HTTPException(422, {"code": "no_install", "message": f"There is no install command for {name} on this system."})
+    title = f"Install {name}"
+    running = next((t for t in hub.terms.values() if t.window and t.kind == "shell" and not t.exited and t.title == title), None)
+    if running:
+        return running.row()
+    try:
+        cols, rows = int(body.get("cols") or 100), int(body.get("rows") or 30)
+    except (TypeError, ValueError):
+        cols, rows = 100, 30
+    try:
+        term = hub.open(title, os.path.expanduser("~"), cols, rows, _base(request.headers.get("host")), kind="shell", window=True, argv=argv)
+    except OSError as exc:
+        raise HTTPException(500, {"code": "failed", "message": f"The installer could not start: {exc}"}) from None
+    term._feed(f"[formencoder] {agent_lookup.install(kind)}\r\n")
+    term.when_ended.append(agent_lookup.forget)
+    return term.row() | {"install": agent_lookup.install(kind)}
 
 
 @router.post("/sessions")

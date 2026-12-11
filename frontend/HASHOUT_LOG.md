@@ -403,3 +403,10 @@ Refers to `frontend/src/dock/` (every file, from the family's 2.3.0 folder), `se
 Refers to `src/dock-adapter.ts` `Agy`, `KINDS`, `PROGRAMS`, `NOTES`, `tabs`; `src/app/app.ts` agent menu; `src/panels/agents.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
 
 - The adapter's further kinds are `antigravity | grok`: `grok` is in `tabs().builtin`, in the kinds a tab record may carry and in `agentStatus()`. The title bar's agent menu gets Start Grok; the Agents panel and the consent notes name five programs. The Agents panel's Set up buttons stay four, as `./formencoder agents install` does.
+
+## Install buttons and Install commands (0.15.0)
+
+Refers to `src/dock-adapter.ts` `install`, `TerminalPanel.install`; `src/app/app.ts` `INSTALLS`, palette entries, the agent menu's Install submenu · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The adapter's `install(kind, {cols, rows})` posts to `/api/terminal/install` and returns the tab record, so the dock shows Install buttons in the More agents rows and in Claude Code's not-installed note, and opens the program when its install tab ends.
+- The command palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (path Agents), and the title bar's Agent menu an Install submenu with the same five; each shows the Terminal panel and calls the dock's `install`, which runs one install at a time.

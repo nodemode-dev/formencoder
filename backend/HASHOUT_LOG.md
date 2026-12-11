@@ -532,3 +532,12 @@ Refers to `routers/terminal.py` `_windows_shell`, `_shell` · kind: fix · logge
 - Why: the shell tab took `COMSPEC` as it was, so a quoted value (`"C:\Windows\system32\cmd.exe"`) named no file, and a missing one fell back to a bare `cmd.exe` searched on the engine's PATH.
 - `_windows_shell` takes `COMSPEC` without surrounding quotes when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`, else `powershell.exe`; the path is one word however many spaces it has. The tab's folder (the agent workspace or the folder asked for, either may hold spaces) goes to pywinpty, or to `subprocess.Popen` when pywinpty is missing, as its working folder, never as a word. The app types nothing into the shell tab.
 - Checked with stand-in files on Linux (a quoted spaced COMSPEC, a missing one with a spaced SystemRoot, none). Not run: Windows itself.
+
+## Install tabs for the five agent programs (0.15.0)
+
+Refers to `routers/terminal.py` `install_tab`, `Term.when_ended`, `Term._ended` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: dock 2.3.0 gives a missing program an Install button when the adapter has `install(kind, {cols, rows})`.
+- `POST /api/terminal/install {kind, cols, rows}` (the window only, like every terminal route) opens a window tab of kind `shell` titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab first shows `[formencoder] <the line>`, holds no token, and its end clears the finder's cache so the dock's next status finds the new program. A second request while that install tab is still running returns it. A kind that is not one of the five, or has no line for this system, answers 422 (`unknown_kind`, `no_install`). The route is not `/api/agents/install`, which already sets up an account's MCP clients.
+- Outside agents cannot reach it: their key opens `/mcp` and `/api/rpc` only, and no MCP tool or engine command runs an installer.
+- Checked once with a throwaway test and a stand-in line: the window-only refusal, 422 for an unknown kind, the banner, the tab title and the cache cleared when it ended. The real installers were not run.

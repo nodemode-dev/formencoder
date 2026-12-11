@@ -190,6 +190,7 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
       }
       return out;
     },
+    install: async (kind, o) => record(await api<Row>('/api/terminal/install', { method: 'POST', body: JSON.stringify({ kind, cols: o.cols, rows: o.rows }) })),
     consent: {
       subscribe: (add, withdraw) => {
         ctx.client.events.on('consent', (ev) => add(question(ev)));
@@ -239,5 +240,10 @@ export class TerminalPanel implements Panel {
   launch(kind: 'shell' | DockProgram | Agy): void {
     this.host.show();
     void this.dock.show(kind);
+  }
+
+  install(kind: DockProgram | Agy): void {
+    this.host.show();
+    void this.dock.install(kind);
   }
 }
