@@ -95,10 +95,23 @@ def _shell_path() -> str:
     return os.environ.get("SHELL") or ("/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/bash")
 
 
+def _windows_shell(env: dict | None = None) -> list[str]:
+    env = os.environ if env is None else env
+    named = (env.get("COMSPEC") or "").strip().strip('"')
+    if named and os.path.isfile(named):
+        return [named]
+    root = env.get("SystemRoot") or env.get("SYSTEMROOT") or "C:\\Windows"
+    powershell = os.path.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    if os.path.isfile(powershell):
+        return [powershell, "-NoLogo"]
+    command = os.path.join(root, "System32", "cmd.exe")
+    return [command] if os.path.isfile(command) else ["powershell.exe", "-NoLogo"]
+
+
 def _shell() -> list[str]:
     if POSIX:
         return workspace.shell_command(_shell_path())[0]
-    return [os.environ.get("COMSPEC", "cmd.exe")]
+    return _windows_shell()
 
 
 class Session:

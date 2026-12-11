@@ -524,3 +524,11 @@ Refers to `routers/terminal.py` `PASTE`, `_launch`, `_type_when_ready`, `open_ta
 - `_launch` tries the words with the prompt first; when the finder refuses them on Windows, it starts the program without the prompt and `_type_when_ready` types it into the tab as one bracketed paste and Enter once the program's output has been still for 1.5 s (at most 45 s, never into an ended tab). A refusal that the prompt did not cause (the program's own path) still answers 422.
 - What formencoder does not pass on a command line at all: no system note (the workspace's `CLAUDE.md` and `AGENTS.md` carry it), no inline connection settings (each tab's MCP entry is a file in its folder, its token in the environment), no token. Spaced program paths go by their short names inside finder 1.2.0's `start_argv`.
 - Checked here: `_launch` with a stand-in for Windows (`cmd.exe /c` without the prompt and the prompt returned for `&`; plain words passed as before). Not run: Windows itself.
+
+## The Terminal's shell tab on Windows (0.15.0)
+
+Refers to `routers/terminal.py` `_windows_shell`, `_shell` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: the shell tab took `COMSPEC` as it was, so a quoted value (`"C:\Windows\system32\cmd.exe"`) named no file, and a missing one fell back to a bare `cmd.exe` searched on the engine's PATH.
+- `_windows_shell` takes `COMSPEC` without surrounding quotes when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`, else `powershell.exe`; the path is one word however many spaces it has. The tab's folder (the agent workspace or the folder asked for, either may hold spaces) goes to pywinpty, or to `subprocess.Popen` when pywinpty is missing, as its working folder, never as a word. The app types nothing into the shell tab.
+- Checked with stand-in files on Linux (a quoted spaced COMSPEC, a missing one with a spaced SystemRoot, none). Not run: Windows itself.
