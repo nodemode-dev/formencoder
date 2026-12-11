@@ -389,3 +389,11 @@ Refers to `src/engine/signed-url.ts` (new: `sha256`, `hmacSha256`, `signedUrl`);
 - After it has its key, the window fetches the engine's per-boot signing key (`POST /api/window/signing-key`, window key required) and keeps it in memory. `signedUrl` appends `fex=<expiry>&fes=<signature>`: base64url HMAC-SHA-256 over the expiry, the decoded path and the sorted query, with expiries on 15 minute steps so a URL stays the same within a step. SHA-256 and HMAC are written out because WebCrypto is async; a backend test runs this file under node and checks the engine accepts its signature.
 - `swapMedia` signs every URL it loads (file thumbnails in Info, encode previews), and the media thumbnail probe signs its URL. formencoder has no EventSource or download link to sign.
 - The claim code is removed from sessionStorage once the engine answers the claim, whatever the answer; a network error keeps it for a retry.
+
+## The shared dock is module 2.3.0 (0.15.0)
+
+Refers to `frontend/src/dock/` (every file, from the family's 2.3.0 folder), `setup/agents.py` `DOCK`, `agents/manifest.json`, `backend/tests/test_dock_module.py` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: the FormAI suite release. 2.3.0 lists Grok after Antigravity (`agents.ts`, its picture in `icons.ts`), gives an adapter that has `install(kind, {cols, rows})` an Install button in each missing program's More agents row and in Claude Code's not-installed note, opens the newly installed program when its install tab ends, and opens Claude Code first when the dock opens with no tab. New sentences: `grok`, `install`, `installing`, `installed`; changed: `programMissing`, `notInstalled`, `tourInstalledBody`, `tourReadyBody`.
+- Copied unchanged, `CONTRACT.md` and `MANIFEST.json` included. FormEncoder carries no translations of the panel's sentences and pins no module version of its own; `DOCK` in `setup/agents.py` (and so the agent manifest) lists `grok` as a tab.
+- The adapter is unchanged in this step, so the dock behaves as 2.2.1 apart from the first tab; Grok and Install come with the adapter in the next entries.
