@@ -1,4 +1,4 @@
-"""How an agent program is started on Windows (the family finder, agent_lookup 1.1.0), tested through the argv builder with
+"""How an agent program is started on Windows (the family finder, agent_lookup 1.2.0), tested through the argv builder with
 a made-up folder and environment, so it runs on any system and nothing is started."""
 
 import pytest
