@@ -28,11 +28,11 @@ SKILL = ROOT / ".claude" / "skills" / "formencoder-harness"
 MIRROR = ROOT / ".agents" / "skills" / "formencoder-harness"
 SKILLS = ROOT / ".claude" / "skills"
 MANIFEST = ROOT / "agents" / "manifest.json"
-DOCK = {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity"]}
+DOCK = {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity", "grok"]}
 DOCK_FOLDER = ROOT / "frontend" / "src" / "dock"
 DOCK_IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*['"]([^'"]+)['"]""")
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
-LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "8d026ab2907b5c998f423d467017d215cd043dbdd6e880bbe2b7bbccf05f2fae", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e"}
+LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "8d026ab2907b5c998f423d467017d215cd043dbdd6e880bbe2b7bbccf05f2fae", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e", "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
 ORDER = ["queue", "encode", "preset", "format", "watch", "ingest", "proxy", "analyze", "media", "captions", "lut", "family", "publish", "log", "prefs", "edit", "history", "ui", "app", "settings"]
 HEAD = "Generated from the formencoder engine by `./formencoder agents sync`; do not edit by hand."
 

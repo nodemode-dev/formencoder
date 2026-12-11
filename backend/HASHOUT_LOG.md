@@ -498,3 +498,84 @@ Refers to `core/window_key.py` `SIGNING_KEY`, `SIGNED_READS`, `SIGNED_MAX`, `SIG
 - Why: the family rules dropped the cookie (browsers send a localhost cookie to every port, and a local process can replay it with forged `Sec-Fetch-Site` and `Host`).
 - `SIGNING_KEY` is 32 random bytes made at import, kept only in memory, not derived from the window key, and given to the window only with its key (`POST /api/window/signing-key`).
 - A GET or HEAD of `/api/fs/thumb` or `/api/preview.png` (full match) opens with `fex` and `fes`: the expiry must be between now and now plus 1860 s, the signature ASCII, and equal (compared as bytes) to the HMAC over the expiry, the decoded path and the sorted query without the two signature parameters. A signature never opens another route or a write. A `HideSignatures` filter on the `uvicorn.access` logger replaces signatures in access log lines.
+
+## The family finder is version 1.2.0 (0.15.0)
+
+Refers to `services/agent_lookup.py` (the family's file, version 1.2.0, copied byte for byte, never edited here), `setup/agents.py` `LOOKUP_HASHES` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: the FormAI suite release adds Grok as the fifth agent program, an install line per maker and system, and a route past cmd.exe for spaced Windows paths. 1.2.0 is held to sha256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded in `LOOKUP_HASHES` beside 1.0.0 to 1.1.0.
+- New in it: the `grok` entry (folders `~/.grok/bin`, Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`, x.ai's install lines), Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`, which `start_argv` tries for every spaced word when the program path and another word both have a space, before it refuses.
+- Tests: `test_agent_start.py` names 1.2.0. Its spaced program path cases use paths that do not exist, so their short name is the path itself on Windows too; they pass with and without the sprint's stand-in for short names, and no case changed.
+
+## Grok is the fifth agent program (0.15.0)
+
+Refers to `services/agent_programs.py` `PROGRAMS`, `OVERRIDES`, `OWN_FOLDER`, `MCP_FILES`, `_mcp_file`, `write_tab_entry`, `clear_tab_folder`, `remove_tab_entry`; `routers/terminal.py` `TABS`, `_tab_entry`, `Term._start`, `Term._forget`, `Hub.open`, `open_tab`; `agent/workspace.py` `CLIENT_PROFILES`; `agent/templates/CLAUDE.md`; `backend/tests/conftest.py`, `test_dock_engine.py`, `test_dock_module.py` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: dock 2.3.0 and finder 1.2.0 know Grok (xAI's `grok` program, Grok Build). The engine finds it (`FORMENCODER_GROK_BIN` overrides), reports it in `/api/terminal/agents` and `/api/terminal/status`, and opens a `grok` tab with `POST /api/terminal/tabs`.
+- Grok reads project `.mcp.json` files in Claude Code's format, so a Grok tab works like an Antigravity tab: it runs in `agent-tabs/grok/<pid>-<tab>` of the data folder, whose `.mcp.json` (mode 0600, other entries kept) holds `formencoder_tab` with `type: stdio`, the core profile and the tab's token, taken out when the tab closes or ends; the folder goes when nothing else is in it. `clear_tab_folder` no longer removes the folder itself as the config file's parent when the file sits at its top.
+- `./formencoder agents install` stays with its four clients: Grok's user-level MCP file is not documented, and a Grok tab needs none.
+- Tests: the stand-in programs include `grok`, the status and tab tests name five programs. A Grok tab's `.mcp.json` (entry, token, mode, removal) was checked once by hand with a throwaway test.
+
+## A refused first prompt is typed into the tab (0.15.0)
+
+Refers to `routers/terminal.py` `PASTE`, `_launch`, `_type_when_ready`, `open_tab` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: on Windows a Claude Code started through a `.cmd` or `.bat` goes through cmd.exe, which refuses a first prompt with `& | < > ^ ( ) ! % "` (finder 1.1.0 and 1.2.0 refuse it rather than let cmd.exe change it). `open_tab` answered 422 `refused` and the dock showed the sentence, although another route existed.
+- `_launch` tries the words with the prompt first; when the finder refuses them on Windows, it starts the program without the prompt and `_type_when_ready` types it into the tab as one bracketed paste and Enter once the program's output has been still for 1.5 s (at most 45 s, never into an ended tab). A refusal that the prompt did not cause (the program's own path) still answers 422.
+- What formencoder does not pass on a command line at all: no system note (the workspace's `CLAUDE.md` and `AGENTS.md` carry it), no inline connection settings (each tab's MCP entry is a file in its folder, its token in the environment), no token. Spaced program paths go by their short names inside finder 1.2.0's `start_argv`.
+- Checked here: `_launch` with a stand-in for Windows (`cmd.exe /c` without the prompt and the prompt returned for `&`; plain words passed as before). Not run: Windows itself.
+
+## The Terminal's shell tab on Windows (0.15.0)
+
+Refers to `routers/terminal.py` `_windows_shell`, `_shell` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: the shell tab took `COMSPEC` as it was, so a quoted value (`"C:\Windows\system32\cmd.exe"`) named no file, and a missing one fell back to a bare `cmd.exe` searched on the engine's PATH.
+- `_windows_shell` takes `COMSPEC` without surrounding quotes when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`, else `powershell.exe`; the path is one word however many spaces it has. The tab's folder (the agent workspace or the folder asked for, either may hold spaces) goes to pywinpty, or to `subprocess.Popen` when pywinpty is missing, as its working folder, never as a word. The app types nothing into the shell tab.
+- Checked with stand-in files on Linux (a quoted spaced COMSPEC, a missing one with a spaced SystemRoot, none). Not run: Windows itself.
+
+## Install tabs for the five agent programs (0.15.0)
+
+Refers to `routers/terminal.py` `install_tab`, `Term.when_ended`, `Term._ended` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: dock 2.3.0 gives a missing program an Install button when the adapter has `install(kind, {cols, rows})`.
+- `POST /api/terminal/install {kind, cols, rows}` (the window only, like every terminal route) opens a window tab of kind `shell` titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab first shows `[formencoder] <the line>`, holds no token, and its end clears the finder's cache so the dock's next status finds the new program. A second request while that install tab is still running returns it. A kind that is not one of the five, or has no line for this system, answers 422 (`unknown_kind`, `no_install`). The route is not `/api/agents/install`, which already sets up an account's MCP clients.
+- Outside agents cannot reach it: their key opens `/mcp` and `/api/rpc` only, and no MCP tool or engine command runs an installer.
+- Checked once with a throwaway test and a stand-in line: the window-only refusal, 422 for an unknown kind, the banner, the tab title and the cache cleared when it ended. The real installers were not run.
+
+## The Windows installer ends a running engine first (0.15.0)
+
+Refers to `src-tauri/windows/hooks.nsh` (new), `src-tauri/tauri.conf.json` `bundle.windows.nsis.installerHooks` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: installing over or removing FormEncoder while its engine (the `formencoder-engine.exe` sidecar of `bundle.externalBin`) or an encode it started was still running stopped the NSIS installer with a file-in-use error.
+- `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` run `"$SYSDIR\taskkill.exe" /F /T /IM formencoder-engine.exe` (the whole tree, so FFmpeg and the delivery tools it started end too), discard the result and wait 800 ms. No engine running: taskkill fails quietly and the install goes on.
+- Not run: a Windows install. `cargo check` reads the config.
+
+## The AppImage starts on Wayland desktops (0.15.0)
+
+Refers to `src-tauri/src/system_wayland.rs` (new, FormVis 2.10.1's file with this app's names), `src-tauri/src/main.rs` `main` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: the AppImage carries the libwayland libraries of the machine it was built on. A newer system's Mesa EGL driver needs its own newer libwayland-client, and with the bundled one found first WebKitGTK stopped at start with `Could not create default EGL display: EGL_BAD_PARAMETER`.
+- `use_system_wayland()` runs first in `main()` on Linux: when `APPDIR` is set and the AppImage holds a Wayland library that the system also has (an ELF for this processor outside the AppImage), the window starts itself once more with the system's copies in `LD_PRELOAD`; the web view's processes inherit it. `FORMENCODER_BUNDLED_WAYLAND=1` keeps the bundled copies. Outside an AppImage (deb, rpm, Flatpak, a source run) it does nothing.
+- Checked: `cargo check --locked` in `src-tauri`. Not run: an AppImage on a real Wayland desktop.
+
+## The AppImage adds itself to the applications menu (0.15.0)
+
+Refers to `src-tauri/src/desktop_entry.rs` (new, the family's file), `src-tauri/src/main.rs` `DESKTOP`, `desktop_entry_status`, `desktop_entry_set`, `main`; `src-tauri/build.rs` `APP_COMMANDS`; `src-tauri/capabilities/default.json`; `src-tauri/Cargo.toml` (serde with derive, already in the lock through tauri) · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: an AppImage has no menu entry of its own, unlike the deb and rpm.
+- On Linux, `setup` calls `desktop_entry::sync` (after the Wayland restart in `main`): when `APPIMAGE` is set and the person has not turned it off (`desktop-entry-off` in the config folder), it writes `~/.local/share/applications/dev.formai.formencoder.desktop` (the bundle identifier) with the AppImage's path, its icons into the hicolor theme and refreshes the menu database; a moved AppImage updates the entry. The outcome (`added`, `updated`, `kept`, `off`, `none`, `failed`) is kept for the window.
+- `desktop_entry_status` and `desktop_entry_set(on)` are registered for every system; off Linux they answer `{outcome: none, appimage: false, enabled: false, path: ""}`. Both are app commands allowed in the default capability.
+- Checked: `cargo check` in `src-tauri` on Linux. Not run: an AppImage on a desktop, Windows or macOS builds of the shell.
+
+## The interface size is the window's page zoom (0.15.0)
+
+Refers to `src-tauri/src/ui_scale.rs` (new, the family's file), `src-tauri/src/main.rs` (`mod ui_scale`, `invoke_handler`, `on_page_load`), `src-tauri/build.rs` `APP_COMMANDS`, `src-tauri/capabilities/default.json` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The shell keeps the interface size in `ui-scale.json` in its config folder (0.5 to 2) and sets it as the page zoom of every web view from the builder's `on_page_load`, so the window never paints at 100% first, and text stays sharp with each monitor's own scaling on top. `ui_scale_get` and `ui_scale_set` are app commands; `ui_scale_set` saves the value and zooms every open window. The capability allows both and `core:webview:allow-set-webview-zoom`.
+- Checked: `cargo check` in `src-tauri`. Not run: the desktop app on any system.
+
+## The notices check runs on its own again (0.15.0)
+
+Refers to `setup/notices_python.py` (imports) · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: `python3 setup/notices.py --check` stopped at import with `AttributeError: module 'email' has no attribute 'message'`: the module imported `email` and named `email.message.Message` in a signature, which works only when something else has already imported the submodule (as the test run does). It now imports `email.message`; `email.message_from_bytes` still comes with it. The check passes: "third-party notices cover everything that ships".

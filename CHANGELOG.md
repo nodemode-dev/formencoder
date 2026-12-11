@@ -1,6 +1,24 @@
 # Changelog
 
-## v0.14.0 · 2026-11-30
+## v0.15.0 · 2026-12-11
+
+The FormAI suite release: Grok as the fifth agent program, Install buttons, safer starts on Windows, the AppImage on Wayland and in the applications menu, an interface size, and 26 themes.
+
+- New: Grok (xAI's grok program, Grok Build) is the fifth agent program beside Claude Code, Codex, Cursor and Antigravity. The Terminal panel has a tab for it, the Agent menu has Start Grok, and a Grok tab finds FormEncoder's tools in a .mcp.json of its own folder, with the tab's own access that ends when the tab closes. FORMENCODER_GROK_BIN names the program when it is somewhere unusual.
+- New: a program that is not on this computer gets an Install button in the Terminal panel. One click runs its maker's own installer in a new tab, with the command shown first (PowerShell on Windows, your login shell elsewhere); when it ends, FormEncoder finds the program and opens it. The command palette and the Agent menu have Install Claude Code, Codex, Cursor, Antigravity and Grok. Agents cannot start an install.
+- New: the Terminal panel opens on Claude Code when it is installed and no tab is open.
+- New: Interface size in Preferences, Appearance: 75, 90, 100, 110, 125 or 150%, or any value from 50 to 200%. The Window menu and the command palette have Zoom In, Zoom Out and Actual Size, and Cmd or Ctrl with = and 0 change it. Cmd or Ctrl with - stays Stop Current Item, so Zoom Out has no key. In the desktop app the size is the window's own zoom, saved and applied before the window paints.
+- New: 26 themes. FORM-DARK and nine more join the 16 FormEncoder had: Paper, Mist, Sage and Blossom (light), Graphite, Dusk, Fjord, Aurora and Cocoa. New installs start on FORM-DARK with FormEncoder's accent. If you already chose a theme or an accent, you keep it, and you can switch at any time in Preferences, Appearance.
+- Changed: AMOLED Black is true black on every background and panel.
+- Changed: text on accent-coloured buttons turns black or white by contrast, so it stays readable with any accent.
+- New, Linux AppImage: FormEncoder adds itself to your applications menu, with its icon, the first time it starts, and says so once with a Remove button. Preferences, General has "Add to the applications menu (AppImage)" to turn it off or on at any time. The deb and rpm are not affected.
+- Fixed, Linux: the AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMENCODER_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected.
+- Fixed, Windows: the installer ends a running FormEncoder engine, and the encodes it started, before it replaces or removes files, so installing over a running copy no longer stops with a file-in-use error.
+- Fixed, Windows: a first message for Claude Code that the command interpreter would refuse is typed into the new tab once Claude Code is ready, instead of being refused. A program installed in a folder whose path has a space starts through its short name.
+- Fixed, Windows: the Terminal panel's shell tab starts your shell when COMSPEC is quoted or missing (Windows PowerShell, else the system's cmd.exe), in a folder whose path may have spaces.
+- Fixed: the third-party notices check (setup/notices.py --check) runs on its own again.
+- The shared agent finder is version 1.2.0 and the shared dock module 2.3.0. FormEncoder's ports are unchanged (interface 5270, engine 8270); FormRig moved off them, so the two can run at the same time.
+- The README's status badge reads Live with the version and is one of the release's version sites. The three browser demos are rebuilt from this version and say 0.15.0.
 
 Menus that stay under the menu bar, and a sign that a long menu has more below.
 

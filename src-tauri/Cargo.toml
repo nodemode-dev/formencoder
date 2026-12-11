@@ -1,6 +1,6 @@
 [package]
 name = "formencoder"
-version = "0.14.0"
+version = "0.15.0"
 description = "formencoder desktop shell"
 authors = ["NodeAgentc, Inc."]
 license = "Apache-2.0"
@@ -16,6 +16,7 @@ tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 regex = "1"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]

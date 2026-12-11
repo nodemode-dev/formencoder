@@ -71,6 +71,8 @@ body { font-size: var(--fs-12); line-height: 1.35; }
 .cv-toast { max-width: 420px; padding: var(--space-2) var(--space-3); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); color: var(--text-primary); font-size: var(--fs-12); pointer-events: auto; }
 .cv-toast.is-error { border-color: var(--danger-fill); color: var(--danger-text); }
 .cv-toast.is-ok { border-color: color-mix(in srgb, var(--ok) 50%, var(--line-2)); }
+.cv-toast.has-action { display: flex; align-items: center; gap: var(--space-3); }
+.cv-toast-act { flex: none; }
 
 .cv-group-head { display: flex; align-items: center; background: var(--group-head); }
 .cv-group-tabs { display: flex; align-items: center; min-width: 0; overflow: hidden; flex-wrap: nowrap; gap: 2px; }

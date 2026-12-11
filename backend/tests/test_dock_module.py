@@ -37,9 +37,9 @@ def test_a_changed_missing_or_extra_dock_file_is_named(tmp_path):
 
 def test_the_agent_manifest_describes_the_dock():
     dock = json.loads((REPO / "agents" / "manifest.json").read_text(encoding="utf-8"))["dock"]
-    assert dock == {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity"]}
+    assert dock == {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity", "grok"]}
     adapter = (FRONTEND / "src" / "dock-adapter.ts").read_text(encoding="utf-8")
-    assert "builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity']" in adapter and "DockAdapter<Agy>" in adapter
+    assert "builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok']" in adapter and "DockAdapter<Agy>" in adapter
 
 
 def test_the_dialog_offers_only_what_the_engine_sends():
@@ -115,4 +115,4 @@ def test_the_check_names_the_shared_finder_edited_in_place_or_missing(tmp_path, 
 
 def test_the_shared_finder_imports_nothing_from_the_app():
     imports = set(re.findall(r"^\s*(?:from|import)\s+([\w.]+)", (REPO / LOOKUP).read_text(encoding="utf-8"), re.M))
-    assert imports == {"__future__", "dataclasses", "os", "pathlib", "re", "shutil", "signal", "subprocess", "sys", "threading", "time", "winreg"}
+    assert imports == {"__future__", "ctypes", "dataclasses", "os", "pathlib", "re", "shutil", "signal", "subprocess", "sys", "threading", "time", "winreg"}

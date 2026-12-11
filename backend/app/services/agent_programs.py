@@ -12,13 +12,17 @@ PROGRAMS = {
     "codex": {"bin": "codex", "title": "Codex"},
     "cursor": {"bin": "cursor-agent", "title": "Cursor"},
     "antigravity": {"bin": "agy", "title": "Antigravity"},
+    "grok": {"bin": "grok", "title": "Grok"},
 }
 OVERRIDES = {
     "claude": ("FORMENCODER_CLAUDE_BIN",),
     "codex": ("FORMENCODER_CODEX_BIN",),
     "cursor": ("FORMENCODER_CURSOR_BIN",),
     "antigravity": ("FORMENCODER_ANTIGRAVITY_BIN",),
+    "grok": ("FORMENCODER_GROK_BIN",),
 }
+OWN_FOLDER = ("antigravity", "grok")
+MCP_FILES = {"antigravity": (".agents", "mcp_config.json"), "grok": ("", ".mcp.json")}
 OTHERWISE = ""
 TAB_ENTRY = "formencoder_tab"
 TAB_FOLDERS = "agent-tabs"
@@ -61,8 +65,9 @@ def tab_folder(kind: str, tab: str) -> Path:
     return config.data_dir() / TAB_FOLDERS / kind / f"{os.getpid()}-{tab}"
 
 
-def _mcp_file(folder: str | os.PathLike) -> Path:
-    return Path(folder) / ".agents" / "mcp_config.json"
+def _mcp_file(folder: str | os.PathLike, kind: str = "antigravity") -> Path:
+    sub, name = MCP_FILES[kind]
+    return Path(folder) / sub / name
 
 
 def _servers(path: Path) -> dict:
@@ -83,8 +88,8 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: str | os.PathLike, entry: dict, guide: str | os.PathLike | None = None) -> None:
-    path = _mcp_file(folder)
+def write_tab_entry(folder: str | os.PathLike, entry: dict, guide: str | os.PathLike | None = None, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     data = _servers(path)
     data.setdefault("mcpServers", {})[TAB_ENTRY] = entry
     _replace(path, data)
@@ -92,15 +97,15 @@ def write_tab_entry(folder: str | os.PathLike, entry: dict, guide: str | os.Path
         (Path(folder) / TAB_GUIDE).write_text(Path(guide).read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def clear_tab_folder(folder: str | os.PathLike, guide: str | os.PathLike | None = None) -> None:
+def clear_tab_folder(folder: str | os.PathLike, guide: str | os.PathLike | None = None, kind: str = "antigravity") -> None:
     base = Path(folder)
     if base.parent.parent.name != TAB_FOLDERS:
         return
-    path = _mcp_file(base)
+    path = _mcp_file(base, kind)
     try:
         if path.exists() and _servers(path) == {"mcpServers": {}}:
             path.unlink()
-        if path.parent.is_dir():
+        if path.parent != base and path.parent.is_dir():
             path.parent.rmdir()
         copy = base / TAB_GUIDE
         if copy.is_file() and guide and Path(guide).is_file() and copy.read_text(encoding="utf-8") == Path(guide).read_text(encoding="utf-8"):
@@ -110,10 +115,10 @@ def clear_tab_folder(folder: str | os.PathLike, guide: str | os.PathLike | None 
         return
 
 
-def remove_tab_entry(folder: str | os.PathLike, token: str | None) -> None:
+def remove_tab_entry(folder: str | os.PathLike, token: str | None, kind: str = "antigravity") -> None:
     if not token:
         return
-    path = _mcp_file(folder)
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(TAB_ENTRY)

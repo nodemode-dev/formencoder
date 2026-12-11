@@ -389,3 +389,54 @@ Refers to `src/engine/signed-url.ts` (new: `sha256`, `hmacSha256`, `signedUrl`);
 - After it has its key, the window fetches the engine's per-boot signing key (`POST /api/window/signing-key`, window key required) and keeps it in memory. `signedUrl` appends `fex=<expiry>&fes=<signature>`: base64url HMAC-SHA-256 over the expiry, the decoded path and the sorted query, with expiries on 15 minute steps so a URL stays the same within a step. SHA-256 and HMAC are written out because WebCrypto is async; a backend test runs this file under node and checks the engine accepts its signature.
 - `swapMedia` signs every URL it loads (file thumbnails in Info, encode previews), and the media thumbnail probe signs its URL. formencoder has no EventSource or download link to sign.
 - The claim code is removed from sessionStorage once the engine answers the claim, whatever the answer; a network error keeps it for a retry.
+
+## The shared dock is module 2.3.0 (0.15.0)
+
+Refers to `frontend/src/dock/` (every file, from the family's 2.3.0 folder), `setup/agents.py` `DOCK`, `agents/manifest.json`, `backend/tests/test_dock_module.py` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: the FormAI suite release. 2.3.0 lists Grok after Antigravity (`agents.ts`, its picture in `icons.ts`), gives an adapter that has `install(kind, {cols, rows})` an Install button in each missing program's More agents row and in Claude Code's not-installed note, opens the newly installed program when its install tab ends, and opens Claude Code first when the dock opens with no tab. New sentences: `grok`, `install`, `installing`, `installed`; changed: `programMissing`, `notInstalled`, `tourInstalledBody`, `tourReadyBody`.
+- Copied unchanged, `CONTRACT.md` and `MANIFEST.json` included. FormEncoder carries no translations of the panel's sentences and pins no module version of its own; `DOCK` in `setup/agents.py` (and so the agent manifest) lists `grok` as a tab.
+- The adapter is unchanged in this step, so the dock behaves as 2.2.1 apart from the first tab; Grok and Install come with the adapter in the next entries.
+
+## Grok in the dock adapter (0.15.0)
+
+Refers to `src/dock-adapter.ts` `Agy`, `KINDS`, `PROGRAMS`, `NOTES`, `tabs`; `src/app/app.ts` agent menu; `src/panels/agents.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The adapter's further kinds are `antigravity | grok`: `grok` is in `tabs().builtin`, in the kinds a tab record may carry and in `agentStatus()`. The title bar's agent menu gets Start Grok; the Agents panel and the consent notes name five programs. The Agents panel's Set up buttons stay four, as `./formencoder agents install` does.
+
+## Install buttons and Install commands (0.15.0)
+
+Refers to `src/dock-adapter.ts` `install`, `TerminalPanel.install`; `src/app/app.ts` `INSTALLS`, palette entries, the agent menu's Install submenu · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- The adapter's `install(kind, {cols, rows})` posts to `/api/terminal/install` and returns the tab record, so the dock shows Install buttons in the More agents rows and in Claude Code's not-installed note, and opens the program when its install tab ends.
+- The command palette has Install Claude Code, Codex, Cursor, Antigravity and Grok (path Agents), and the title bar's Agent menu an Install submenu with the same five; each shows the Terminal panel and calls the dock's `install`, which runs one install at a time.
+
+## The applications menu notice and switch (0.15.0)
+
+Refers to `src/ui/desktop-entry.ts` (new: `announceEntry`, `entryKnown`, `setEntry`), `src/ui/toast.ts` `toast` (an optional action), `src/styles/base.css` `.cv-toast.has-action`, `.cv-toast-act`; `src/ui/prefs.ts` `menuEntry`, `open`; `src/app/app.ts` `reveal` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- When the window is revealed in the desktop app it asks `desktop_entry_status`; only when the shell just added the entry it shows one toast, "FormEncoder was added to your applications menu. You can remove it now or turn this off at any time in Preferences.", with a Remove button (`desktop_entry_set(false)`). A toast with an action stays 12 s; its text and button sit in one flex row, nothing else moves.
+- Preferences, General, ends with "Add to the applications menu (AppImage)". The row is built hidden and shown only when the shell says it runs from an AppImage, so no other row moves when it appears.
+
+## 26 themes, FORM-DARK for new people, readable text on the accent (0.15.0)
+
+Refers to `src/ui/themes.ts` `THEMES`, `DEFAULT_THEME`, `accentInk`, `applyTheme`; `index.html` (the pre-paint profiles); `src/styles/tokens.css` `--text-on-accent` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Why: the family's theme set. FormEncoder had the 16 themes of FormDeck's set and none of its own, so it takes FORM-DARK (first) and the nine new family themes: Paper, Mist, Sage and Blossom (light), Graphite, Dusk, Fjord, Aurora and Cocoa. 26 in all, six of them light.
+- AMOLED Black takes the family's values: every background and panel `#000000`, the raised surface `#0d0d0d`, darker borders.
+- New people start on FORM-DARK with FormEncoder's accent `#f2545b` (already the default accent, the app's hue in the family list). A saved theme and accent stay exactly as saved; the storage key and `APPEARANCE` are unchanged, so nobody's choice is reset. The pre-paint script in `index.html` holds the same 26 profiles and default, so the first paint matches.
+- Text drawn on the accent: `applyTheme` sets `--accent-contrast` to black or white by contrast (`accentInk`, the family's function), and `--text-on-accent`, which the primary buttons and the Encode button use, now reads it. `--accent-ink` keeps its existing meaning here (accent-tinted text), so the family's readable-text variable is named `--accent-contrast`, as the family notes say.
+
+## The interface size engine (0.15.0)
+
+Refers to `src/ui/ui-scale.ts` (new, the family's file), `src/main.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- `main.ts` calls `bootScale()` before the app starts: in a browser tab it applies the saved size (`formai.uiScale` in localStorage) as CSS zoom on the root before the first paint; in the desktop app the shell has already zoomed the page and `syncScale()` copies the shell's value into localStorage. FormEncoder had no zoom or interface-size setting of its own, so nothing is carried over.
+
+## Interface size in Preferences, the Window menu, the palette and the keys (0.15.0)
+
+Refers to `src/ui/prefs.ts` `interfaceSize`; `src/styles/fe.css` `.fe-scale`; `src/ui/keys.ts` `taken`, `down`; `src/app/app.ts` Window menu, palette entries · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Preferences, Appearance has "Interface size": a menu of 75, 90, 100, 110, 125 and 150% and Custom, and beside it a percent field (50 to 200, steps of 5) that is always there, so choosing Custom moves nothing. Both follow every change made elsewhere.
+- The Window menu ends with Zoom In, Zoom Out and Actual Size, and the command palette has the same three.
+- Keys: Cmd or Ctrl with `=` (or `+`) and `0` change the size through `scaleChord`, only when no command holds that chord. Cmd or Ctrl with `-` is already Stop Current Item (`queue.stopCurrent`), so it keeps that and Zoom Out is a menu and palette item without a key; a person who rebinds a command onto `=` or `0` gets the command, and the menu then shows no key for the zoom.

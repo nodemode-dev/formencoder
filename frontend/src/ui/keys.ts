@@ -1,6 +1,7 @@
 import type { Ctx } from '../app/ctx';
 import { anyDialogOpen } from './dialogs';
 import { isMac } from './dom';
+import { scaleChord } from './ui-scale';
 
 export function comboOf(e: KeyboardEvent): string {
   const parts: string[] = [];
@@ -39,6 +40,10 @@ export class Keys {
     this.table.set('Backspace', 'queue.remove');
   }
 
+  taken(combo: string): boolean {
+    return this.table.has(combo);
+  }
+
   shortcutFor(command: string): string {
     for (const [k, id] of this.table) if (id === command && k !== 'Backspace') return k;
     return '';
@@ -62,7 +67,10 @@ export class Keys {
       return;
     }
     const id = this.table.get(combo);
-    if (!id) return;
+    if (!id) {
+      if (scaleChord(e)) e.preventDefault();
+      return;
+    }
     if ((id === 'queue.remove' || id === 'queue.start' || id === 'queue.stop') && this.handlers && !['queue', 'encoding', 'watch'].includes(this.handlers.focused())) return;
     e.preventDefault();
     void this.ctx.invoke(id);

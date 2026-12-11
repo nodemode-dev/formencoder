@@ -22,9 +22,10 @@ router = APIRouter(prefix="/api/terminal", tags=["terminal"])
 POSIX = os.name == "posix"
 AGENTS = {kind: spec["bin"] for kind, spec in finder.PROGRAMS.items()}
 PROGRAMS = {kind: {"title": spec["title"], "install": finder.install(kind)} for kind, spec in finder.PROGRAMS.items()}
-TABS = ("claude", "codex", "cursor", "antigravity")
+TABS = ("claude", "codex", "cursor", "antigravity", "grok")
 RESUME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{7,79}")
 PROMPT_MAX = 20000
+PASTE = ("\x1b[200~", "\x1b[201~")
 
 
 def _program(kind: str) -> dict:
@@ -38,10 +39,11 @@ def _typed(kind: str) -> str:
     return shlex.quote(path) if POSIX else (f'"{path}"' if " " in path else path)
 
 
-def _tab_entry(base_url: str, token: str) -> dict:
+def _tab_entry(base_url: str, token: str, kind: str = "antigravity") -> dict:
     command, _ = workspace.mcp_command()
-    return {"command": command, "args": workspace.client_args("antigravity"),
-            "env": {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}}
+    entry = {"command": command, "args": workspace.client_args(kind),
+             "env": {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}}
+    return {"type": "stdio", **entry} if kind == "grok" else entry
 
 
 def _environment(base_url: str, token: str | None, program: str | None = None) -> dict:
@@ -63,14 +65,53 @@ def _environment(base_url: str, token: str | None, program: str | None = None) -
     return agent_lookup.child_env(program, base=env, front=[str(ws / "bin")]) if program else env
 
 
+def _launch(path: str, prompt: str | None, resume: str | None) -> tuple[list[str], str | None]:
+    head = [path, *(["--resume", resume] if resume else [])]
+    try:
+        return agent_lookup.start_argv([*head, *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])]), None
+    except agent_lookup.CommandLineRefused:
+        if not prompt or not agent_lookup.windows():
+            raise
+    return agent_lookup.start_argv(head), prompt
+
+
+def _type_when_ready(term: "Term", text: str, limit: float = 45.0) -> None:
+    def wait() -> None:
+        started, seen, still = time.monotonic(), -1, 0.0
+        while not term.exited and time.monotonic() - started < limit:
+            time.sleep(0.3)
+            now = term.offset
+            still = still + 0.3 if now and now == seen else 0.0
+            seen = now
+            if still >= 1.5:
+                with contextlib.suppress(RuntimeError):
+                    term.loop.call_soon_threadsafe(term.write, PASTE[0] + text + PASTE[1] + "\r")
+                return
+
+    threading.Thread(target=wait, name=f"first-message-{term.id}", daemon=True).start()
+
+
 def _shell_path() -> str:
     return os.environ.get("SHELL") or ("/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/bash")
+
+
+def _windows_shell(env: dict | None = None) -> list[str]:
+    env = os.environ if env is None else env
+    named = (env.get("COMSPEC") or "").strip().strip('"')
+    if named and os.path.isfile(named):
+        return [named]
+    root = env.get("SystemRoot") or env.get("SYSTEMROOT") or "C:\\Windows"
+    powershell = os.path.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    if os.path.isfile(powershell):
+        return [powershell, "-NoLogo"]
+    command = os.path.join(root, "System32", "cmd.exe")
+    return [command] if os.path.isfile(command) else ["powershell.exe", "-NoLogo"]
 
 
 def _shell() -> list[str]:
     if POSIX:
         return workspace.shell_command(_shell_path())[0]
-    return [os.environ.get("COMSPEC", "cmd.exe")]
+    return _windows_shell()
 
 
 class Session:
@@ -203,15 +244,16 @@ class Term:
         self.loop = asyncio.get_running_loop()
         self.exited = False
         self.session: Session | None = None
+        self.when_ended: list = []
         self._start(cols, rows)
 
     def _start(self, cols: int, rows: int) -> None:
         self.exited = False
         consent.revoke(self.token)
         self.token = consent.issue() if self.trusted else None
-        if self.kind == "antigravity" and self.token:
+        if self.kind in finder.OWN_FOLDER and self.token:
             try:
-                finder.write_tab_entry(self.cwd, _tab_entry(self.base, self.token), workspace.root() / finder.TAB_GUIDE)
+                finder.write_tab_entry(self.cwd, _tab_entry(self.base, self.token, self.kind), workspace.root() / finder.TAB_GUIDE, self.kind)
             except OSError:
                 consent.revoke(self.token)
                 self.token = None
@@ -250,6 +292,8 @@ class Term:
         if session is not self.session:
             return
         self.exited = True
+        for then in self.when_ended:
+            then()
         if self.window:
             self._forget()
             consent.revoke(self.token)
@@ -291,9 +335,9 @@ class Term:
                 q.put_nowait({"type": "closed"})
 
     def _forget(self) -> None:
-        if self.kind == "antigravity":
-            finder.remove_tab_entry(self.cwd, self.token)
-            finder.clear_tab_folder(self.cwd, workspace.root() / finder.TAB_GUIDE)
+        if self.kind in finder.OWN_FOLDER:
+            finder.remove_tab_entry(self.cwd, self.token, self.kind)
+            finder.clear_tab_folder(self.cwd, workspace.root() / finder.TAB_GUIDE, self.kind)
 
     def row(self) -> dict:
         return {"id": self.id, "title": self.title, "cwd": self.cwd, "created": self.created, "exited": self.exited, "owned": self.owned, "offset": self.offset, "opener": self.opener,
@@ -327,7 +371,7 @@ class Hub:
              kind: str = "shell", window: bool = False, argv: list[str] | None = None, program: str | None = None) -> Term:
         self._n += 1
         tid = f"t{self._n}"
-        own = kind == "antigravity"
+        own = kind in finder.OWN_FOLDER
         home = workspace.ensure() if own or not cwd else None
         place = str(finder.tab_folder(kind, tid)) if own else cwd or str(home)
         term = Term(tid, title or f"Terminal {self._n}", place, cols, rows, base, owned, trusted, kind, window, argv, program)
@@ -390,23 +434,53 @@ async def open_tab(request: Request) -> dict:
         cols, rows = int(body.get("cols") or 100), int(body.get("rows") or 30)
     except (TypeError, ValueError):
         cols, rows = 100, 30
-    argv = path = None
+    argv = path = later = None
     if kind in TABS:
         found = finder.usable(kind)
         if found.state != "runs":
             raise HTTPException(404, {"code": "not_installed", "message": finder.said(found), "install": PROGRAMS[kind]["install"]})
         path = found.path
         try:
-            argv = agent_lookup.start_argv([path, *(["--resume", resume] if resume else []), *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])])
+            argv, later = _launch(path, prompt, resume)
         except agent_lookup.CommandLineRefused as exc:
             raise HTTPException(422, {"code": "refused", "message": str(exc)}) from None
     title = body.get("title") if isinstance(body.get("title"), str) else None
-    cwd = body.get("cwd") if isinstance(body.get("cwd"), str) and kind != "antigravity" else None
+    cwd = body.get("cwd") if isinstance(body.get("cwd"), str) and kind not in finder.OWN_FOLDER else None
     try:
         term = hub.open(title or (PROGRAMS[kind]["title"] if argv else None), cwd, cols, rows, _base(request.headers.get("host")), trusted=argv is not None, kind=kind, window=True, argv=argv, program=path)
     except OSError as exc:
         raise HTTPException(500, {"code": "failed", "message": f"The program could not start: {exc}"}) from None
+    if later:
+        _type_when_ready(term, later)
     return term.row()
+
+
+@router.post("/install")
+async def install_tab(request: Request) -> dict:
+    window_key.require(request)
+    body = await request.json() if (await request.body()) else {}
+    kind = body.get("kind") if isinstance(body, dict) else None
+    if kind not in TABS:
+        raise HTTPException(422, {"code": "unknown_kind", "message": f"No agent program called {kind}. Programs: {', '.join(TABS)}."})
+    name = PROGRAMS[kind]["title"]
+    argv = agent_lookup.install_argv(kind)
+    if not argv:
+        raise HTTPException(422, {"code": "no_install", "message": f"There is no install command for {name} on this system."})
+    title = f"Install {name}"
+    running = next((t for t in hub.terms.values() if t.window and t.kind == "shell" and not t.exited and t.title == title), None)
+    if running:
+        return running.row()
+    try:
+        cols, rows = int(body.get("cols") or 100), int(body.get("rows") or 30)
+    except (TypeError, ValueError):
+        cols, rows = 100, 30
+    try:
+        term = hub.open(title, os.path.expanduser("~"), cols, rows, _base(request.headers.get("host")), kind="shell", window=True, argv=argv)
+    except OSError as exc:
+        raise HTTPException(500, {"code": "failed", "message": f"The installer could not start: {exc}"}) from None
+    term._feed(f"[formencoder] {agent_lookup.install(kind)}\r\n")
+    term.when_ended.append(agent_lookup.forget)
+    return term.row() | {"install": agent_lookup.install(kind)}
 
 
 @router.post("/sessions")

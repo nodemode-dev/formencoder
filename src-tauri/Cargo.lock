@@ -893,11 +893,12 @@ dependencies = [
 
 [[package]]
 name = "formencoder"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "objc2",
  "objc2-app-kit",
  "regex",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

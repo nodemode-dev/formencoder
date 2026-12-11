@@ -13,6 +13,7 @@ import { PresetsPanel } from '../panels/presets';
 import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { WatchPanel } from '../panels/watch';
+import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
 import { Dock, WORKSPACES } from '../ui/dock';
@@ -27,10 +28,12 @@ import { ShortcutEditor } from '../ui/shortcuts';
 import { applyTheme } from '../ui/themes';
 import { thirdPartyNotices } from '../ui/notices';
 import { toast } from '../ui/toast';
+import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import { VERSION } from '../version';
 import { ctx } from './ctx';
 
 const WS_MAP: Record<string, string> = { Default: 'Default', Encoding: 'Encoding', Ingest: 'Ingest', Agent: 'Agent', Minimal: 'Minimal' };
+const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const;
 
 class App {
   private readonly dock = new Dock();
@@ -81,6 +84,10 @@ class App {
           { label: 'Reset Workspace', run: () => this.dock.resetWorkspace() },
           { label: 'Command Palette...', shortcut: 'Cmd+K', run: () => void this.palette.open() },
           { label: 'Maximize Panel', shortcut: '`', run: () => this.dock.toggleMaximizeFocused() },
+          '-',
+          { label: 'Zoom In', shortcut: this.keys.taken('Cmd+=') ? '' : 'Cmd+=', run: () => void zoomIn() },
+          { label: 'Zoom Out', shortcut: this.keys.taken('Cmd+-') ? '' : 'Cmd+-', run: () => void zoomOut() },
+          { label: 'Actual Size', shortcut: this.keys.taken('Cmd+0') ? '' : 'Cmd+0', run: () => void zoomReset() },
         ],
         Help: () => [
           ...demoMenuEntries(ctx),
@@ -109,6 +116,10 @@ class App {
     this.palette.extraEntries = () => [
       ...this.dock.panelIds().map((id) => ({ id: `panel.${id}`, label: `Show ${this.dock.titleOf(id)}`, path: 'Window', keys: '', kind: 'panel' as const, run: () => this.dock.show(id) })),
       ...this.extensions.paletteEntries(),
+      { id: 'view.zoomIn', label: 'Zoom In', path: 'Window', keys: this.keys.taken('Cmd+=') ? '' : 'Cmd+=', kind: 'panel' as const, run: () => void zoomIn() },
+      { id: 'view.zoomOut', label: 'Zoom Out', path: 'Window', keys: this.keys.taken('Cmd+-') ? '' : 'Cmd+-', kind: 'panel' as const, run: () => void zoomOut() },
+      { id: 'view.actualSize', label: 'Actual Size', path: 'Window', keys: this.keys.taken('Cmd+0') ? '' : 'Cmd+0', kind: 'panel' as const, run: () => void zoomReset() },
+      ...INSTALLS.map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
     ];
     this.keys.handlers = {
       palette: () => void this.palette.open(),
@@ -136,6 +147,7 @@ class App {
     this.revealed = true;
     revealApp();
     this.announceReady();
+    void announceEntry();
   }
 
   private announceReady(): void {
@@ -193,6 +205,8 @@ class App {
             { label: 'Start Codex', run: () => this.terminal.launch('codex') },
             { label: 'Start Cursor', run: () => this.terminal.launch('cursor') },
             { label: 'Start Antigravity', run: () => this.terminal.launch('antigravity') },
+            { label: 'Start Grok', run: () => this.terminal.launch('grok') },
+            { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
             '-',
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },
             { label: 'Agent Activity and Setup', run: () => this.dock.show('agents') },

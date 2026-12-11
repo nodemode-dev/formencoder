@@ -36,6 +36,7 @@ INAPP_HEADER = "x-formencoder-agent-token"
 LOCAL_HEADER = "x-formencoder-local"
 VERSION_SITES = [
     ("README.md", r"^Version (\S+) "),
+    ("README.md", r"status-Live%20--%20v([0-9.]+)-2ea043"),
     ("backend/app/__init__.py", r'^__version__ = "([^"]+)"'),
     ("frontend/package.json", r'^  "version": "([^"]+)"'),
     ("frontend/src/version.ts", r"^export const VERSION = '([^']+)'"),
@@ -91,7 +92,7 @@ os.environ["HOME"] = str(_SANDBOX / "home")
 os.environ["USERPROFILE"] = str(_SANDBOX / "home")
 for _key in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[_key] = str(_SANDBOX / "home" / _key.lower())
-AGENT_STAND_INS = ("claude", "codex", "cursor-agent", "agent", "agy")
+AGENT_STAND_INS = ("claude", "codex", "cursor-agent", "agent", "agy", "grok")
 AGENT_CALLS = _SANDBOX / "agent-calls.log"
 AGENT_SHELL = """#!/bin/sh
 login=0; inter=0; script=""
@@ -173,7 +174,7 @@ def repo_versions():
     for rel, pattern in VERSION_SITES:
         text = (REPO / rel).read_text(encoding="utf-8")
         match = re.search(pattern, text, re.MULTILINE)
-        found[rel] = match.group(1) if match else None
+        found[rel if rel not in found else f"{rel} {pattern}"] = match.group(1) if match else None
     return found
 
 

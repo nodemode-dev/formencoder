@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The interface talks HTTP to its engine on loopback; through Tauri it opens native file dialogs, receives dropped files and tells the shell when its first content is painted (app_ready, allowed by the build script).",
+  "description": "The interface talks HTTP to its engine on loopback; through Tauri it opens native file dialogs, receives dropped files and tells the shell when its first content is painted (app_ready, allowed by the build script), and reads or turns off the AppImage's applications menu entry (desktop_entry_status, desktop_entry_set), and reads or sets the interface size, the window's page zoom (ui_scale_get, ui_scale_set).",
   "windows": ["splash", "main"],
   "remote": {
     "urls": ["http://127.0.0.1:*"]
   },
-  "permissions": ["core:default", "dialog:default", "allow-app-ready"]
+  "permissions": ["core:default", "dialog:default", "allow-app-ready", "allow-desktop-entry-status", "allow-desktop-entry-set", "allow-ui-scale-get", "allow-ui-scale-set", "core:webview:allow-set-webview-zoom"]
 }

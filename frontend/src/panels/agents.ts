@@ -31,7 +31,7 @@ export class AgentsPanel implements Panel {
     this.el = el(`<div class="fx-agents">
       <section class="fx-agents-sec">
         <div class="fx-agents-h">${icon('agent', 14)}<span>Drive formencoder with an agent</span></div>
-        <p class="fx-note">Start Claude Code, Codex, Cursor or Antigravity in the Terminal panel: they open in formencoder's agent workspace and already know the queue, presets, export settings and the form family. From any other folder, set your account up once:</p>
+        <p class="fx-note">Start Claude Code, Codex, Cursor, Antigravity or Grok in the Terminal panel: they open in formencoder's agent workspace and already know the queue, presets, export settings and the form family. From any other folder, set your account up once:</p>
         <div class="fx-agents-row">
           <button class="cv-btn" type="button" data-install="claude">Set up Claude Code</button>
           <button class="cv-btn" type="button" data-install="codex">Set up Codex</button>
@@ -102,7 +102,7 @@ export class AgentsPanel implements Panel {
       setText(q(this.el, '.fx-agents-ws'), s.workspace.path);
       for (const b of Array.from(this.el.querySelectorAll<HTMLElement>('[data-install]'))) setClass(b, 'is-missing', !s.clients[b.dataset.install as string]);
       const allowed = [...s.consent.always.map((c) => `${c} (always)`), ...s.consent.session.filter((c) => !s.consent.always.includes(c)).map((c) => `${c} (this session)`)];
-      setText(q(this.el, '.fx-agents-allowed'), allowed.length ? allowed.join(', ') : `Policy: ${s.consent.policy}. Claude Code, Codex, Cursor and Antigravity tabs started in the Terminal panel are trusted; every other agent asks.`);
+      setText(q(this.el, '.fx-agents-allowed'), allowed.length ? allowed.join(', ') : `Policy: ${s.consent.policy}. Claude Code, Codex, Cursor, Antigravity and Grok tabs started in the Terminal panel are trusted; every other agent asks.`);
       setClass(q(this.el, '.fx-agents-seal'), 'is-shown', s.consent.sealBroken === true);
       if (!this.feed.length) this.feed = s.activity.filter((a) => a.source !== 'ui');
       this.renderFeed();

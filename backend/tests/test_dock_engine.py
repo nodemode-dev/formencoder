@@ -16,7 +16,7 @@ REFUSED = {"detail": "Only the formencoder window can do this"}
 def stand_ins(tmp_path, monkeypatch):
     folder = tmp_path / "bin"
     folder.mkdir()
-    for name in ("claude", "codex", "cursor-agent", "agy"):
+    for name in ("claude", "codex", "cursor-agent", "agy", "grok"):
         script = folder / name
         script.write_text(f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "{name} 9.9.9"; exit 0; fi\n'
                           'echo "stand-in args=$*"\necho "token-present=${FORMENCODER_AGENT_TOKEN:+yes}"\nread line\n')
@@ -88,7 +88,7 @@ def test_a_question_that_has_its_own_id_keeps_it():
 def test_the_agent_status_names_each_program_its_version_and_its_install_line(client, bare, stand_ins):
     assert bare.get("/api/terminal/agents").status_code == 403
     agents = client.get("/api/terminal/agents").json()["agents"]
-    assert list(agents) == ["claude", "codex", "cursor", "antigravity"]
+    assert list(agents) == ["claude", "codex", "cursor", "antigravity", "grok"]
     assert agents["codex"] == agents["codex"] | {"installed": True, "path": str(stand_ins / "codex"), "version": "9.9.9", "finding": "runs", "how": "path", "signedIn": None, "title": "Codex", "program": "codex"}
     assert agents["cursor"]["version"] == "9.9.9" and agents["claude"]["version"] == "9.9.9"
     assert agents["codex"]["said"] == f"Codex is at {stand_ins / 'codex'} (the engine's PATH)."
@@ -97,10 +97,10 @@ def test_the_agent_status_names_each_program_its_version_and_its_install_line(cl
 
 def test_the_agent_status_says_what_is_missing(client, no_programs):
     agents = client.get("/api/terminal/agents").json()["agents"]
-    for kind in ("claude", "codex", "cursor", "antigravity"):
+    for kind in ("claude", "codex", "cursor", "antigravity", "grok"):
         assert agents[kind]["installed"] is False and agents[kind]["path"] is None and agents[kind]["version"] is None and agents[kind]["install"]
         assert agents[kind]["finding"] == "missing" and agents[kind]["looked"] and "was not found. Looked in:" in agents[kind]["said"]
-    assert client.get("/api/terminal/status").json()["agents"] == {"claude": False, "codex": False, "cursor": False, "antigravity": False}
+    assert client.get("/api/terminal/status").json()["agents"] == {"claude": False, "codex": False, "cursor": False, "antigravity": False, "grok": False}
 
 
 @POSIX_ONLY
@@ -136,7 +136,7 @@ def test_a_program_outside_the_engine_path_is_found_in_a_known_folder_and_throug
 
 
 @POSIX_ONLY
-@pytest.mark.parametrize("kind,title", [("claude", "Claude Code"), ("codex", "Codex"), ("cursor", "Cursor"), ("antigravity", "Antigravity")])
+@pytest.mark.parametrize("kind,title", [("claude", "Claude Code"), ("codex", "Codex"), ("cursor", "Cursor"), ("antigravity", "Antigravity"), ("grok", "Grok")])
 def test_an_agent_tab_runs_the_program_with_its_own_token_which_dies_with_the_tab(client, stand_ins, kind, title):
     from app.agent import consent
     from app.routers.terminal import hub

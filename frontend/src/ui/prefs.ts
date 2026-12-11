@@ -1,11 +1,13 @@
 import type { Ctx } from '../app/ctx';
 import type { FieldSpec } from '../engine/types';
 import { formats } from './choosers';
+import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialogs';
 import { el, q, setChecked, setClass, setText } from './dom';
 import { fieldControl, type FieldControl } from './fields';
 import { readChoice, setAccent, setIntensity, setTheme, THEMES } from './themes';
 import { toast } from './toast';
+import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS } from './ui-scale';
 
 interface ToolRow {
   id: string;
@@ -63,6 +65,10 @@ export class Preferences {
     if (!this.dialog) await this.build(r.describe);
     for (const [k, c] of this.controls) c.set(r.prefs[k]);
     setText(q(this.dialog!.body, '.fe-prefs-data'), `Data folder: ${r.dataDir}`);
+    const entry = entryKnown();
+    const entryRow = q(this.dialog!.body, '.fe-prefs-entry');
+    entryRow.hidden = !entry?.appimage;
+    setChecked(q<HTMLInputElement>(entryRow, 'input'), entry?.enabled ?? false);
     this.show(page);
     void this.hardware();
     void this.cacheInfo();
@@ -106,6 +112,7 @@ export class Preferences {
       if (pg.id === 'tools') await this.toolRows(pane);
       if (pg.id === 'appearance') this.appearance(pane);
       if (pg.id === 'general') pane.appendChild(el('<p class="fx-prefs-note fe-prefs-data"></p>'));
+      if (pg.id === 'general') pane.appendChild(this.menuEntry());
       panes.appendChild(pane);
     }
     const reset = d.button('Reset All', 'ghost', async () => {
@@ -115,6 +122,13 @@ export class Preferences {
     });
     reset.classList.add('cv-btn-apart');
     d.button('Done', 'primary', () => d.close());
+  }
+
+  private menuEntry(): HTMLElement {
+    const row = el('<label class="fe-field fe-prefs-row fe-prefs-entry" hidden><span class="fe-field-label">Add to the applications menu (AppImage)</span><span class="fe-field-ctl"><input type="checkbox" class="fx-check" data-automation-id="preferences.desktopEntry"></span></label>');
+    const box = q<HTMLInputElement>(row, 'input');
+    box.addEventListener('change', () => void setEntry(box.checked).then((s) => setChecked(box, s?.enabled ?? box.checked)));
+    return row;
   }
 
   private async cacheInfo(): Promise<void> {
@@ -269,7 +283,34 @@ export class Preferences {
     inten.addEventListener('input', () => setIntensity(Number(inten.value)));
     const row2 = el('<div class="fe-field fe-prefs-row"><span class="fe-field-label">Accent strength</span><span class="fe-field-ctl"></span></div>');
     q(row2, '.fe-field-ctl').appendChild(inten);
-    pane.append(row1, row2);
+    pane.append(row1, row2, this.interfaceSize());
+  }
+
+  private interfaceSize(): HTMLElement {
+    const row = el('<div class="fe-field fe-prefs-row"><span class="fe-field-label">Interface size</span><span class="fe-field-ctl fe-scale"><select class="fx-select fe-scale-pick" data-automation-id="preferences.interfaceSize"></select><input type="number" class="cv-input fe-scale-custom" min="50" max="200" step="5" aria-label="Custom interface size in percent"><span class="fx-note">%</span></span></div>');
+    const pick = q<HTMLSelectElement>(row, 'select');
+    const custom = q<HTMLInputElement>(row, 'input');
+    for (const v of UI_SCALE_PRESETS) pick.appendChild(Object.assign(document.createElement('option'), { value: String(v), textContent: `${Math.round(v * 100)}%` }));
+    pick.appendChild(Object.assign(document.createElement('option'), { value: 'custom', textContent: 'Custom' }));
+    const show = (scale: number): void => {
+      const preset = UI_SCALE_PRESETS.find((v) => Math.abs(v - scale) < 0.001);
+      const want = preset === undefined ? 'custom' : String(preset);
+      if (pick.value !== want) pick.value = want;
+      const pct = String(Math.round(scale * 100));
+      if (custom.value !== pct && document.activeElement !== custom) custom.value = pct;
+    };
+    show(readScale());
+    pick.addEventListener('change', () => {
+      if (pick.value === 'custom') custom.focus();
+      else void setScale(Number(pick.value));
+    });
+    custom.addEventListener('change', () => {
+      const n = Number(custom.value);
+      if (Number.isFinite(n) && custom.value !== '') void setScale(n / 100).then((s) => { custom.value = String(Math.round(s * 100)); show(s); });
+      else custom.value = String(Math.round(readScale() * 100));
+    });
+    document.addEventListener(UI_SCALE_EVENT, (e) => show((e as CustomEvent<{ scale: number }>).detail.scale));
+    return row;
   }
 
   private show(page: string): void {

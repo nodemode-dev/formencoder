@@ -237,6 +237,7 @@
 .fe-field-ctl { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fe-field-note .fe-field-ctl { color: var(--text-muted); line-height: 1.35; overflow-wrap: anywhere; }
 .fe-field-ctl > .fx-select, .fe-field-ctl > .cv-input:not(.fe-num) { flex: 1; min-width: 0; height: 26px; }
+.fe-scale > .cv-input.fe-scale-custom { flex: none; width: 72px; }
 .fe-dd { flex: 1; min-width: 0; height: 28px; padding: 0 26px 0 10px; border: 1px solid var(--line-2); border-radius: 7px; background-color: var(--surface-field); background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; background-size: 4px 4px; background-repeat: no-repeat; color: var(--text-primary); font: inherit; font-size: var(--fs-12); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .fe-dd:hover { border-color: var(--line-3); }
 
