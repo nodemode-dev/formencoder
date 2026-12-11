@@ -432,3 +432,11 @@ Refers to `src/ui/themes.ts` `THEMES`, `DEFAULT_THEME`, `accentInk`, `applyTheme
 Refers to `src/ui/ui-scale.ts` (new, the family's file), `src/main.ts` · kind: feat · logged: 0.15.0 · 2026-12-11
 
 - `main.ts` calls `bootScale()` before the app starts: in a browser tab it applies the saved size (`formai.uiScale` in localStorage) as CSS zoom on the root before the first paint; in the desktop app the shell has already zoomed the page and `syncScale()` copies the shell's value into localStorage. FormEncoder had no zoom or interface-size setting of its own, so nothing is carried over.
+
+## Interface size in Preferences, the Window menu, the palette and the keys (0.15.0)
+
+Refers to `src/ui/prefs.ts` `interfaceSize`; `src/styles/fe.css` `.fe-scale`; `src/ui/keys.ts` `taken`, `down`; `src/app/app.ts` Window menu, palette entries · kind: feat · logged: 0.15.0 · 2026-12-11
+
+- Preferences, Appearance has "Interface size": a menu of 75, 90, 100, 110, 125 and 150% and Custom, and beside it a percent field (50 to 200, steps of 5) that is always there, so choosing Custom moves nothing. Both follow every change made elsewhere.
+- The Window menu ends with Zoom In, Zoom Out and Actual Size, and the command palette has the same three.
+- Keys: Cmd or Ctrl with `=` (or `+`) and `0` change the size through `scaleChord`, only when no command holds that chord. Cmd or Ctrl with `-` is already Stop Current Item (`queue.stopCurrent`), so it keeps that and Zoom Out is a menu and palette item without a key; a person who rebinds a command onto `=` or `0` gets the command, and the menu then shows no key for the zoom.
