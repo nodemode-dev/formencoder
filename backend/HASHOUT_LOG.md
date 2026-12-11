@@ -541,3 +541,11 @@ Refers to `routers/terminal.py` `install_tab`, `Term.when_ended`, `Term._ended` 
 - `POST /api/terminal/install {kind, cols, rows}` (the window only, like every terminal route) opens a window tab of kind `shell` titled "Install <Program>" in the home folder that runs `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab first shows `[formencoder] <the line>`, holds no token, and its end clears the finder's cache so the dock's next status finds the new program. A second request while that install tab is still running returns it. A kind that is not one of the five, or has no line for this system, answers 422 (`unknown_kind`, `no_install`). The route is not `/api/agents/install`, which already sets up an account's MCP clients.
 - Outside agents cannot reach it: their key opens `/mcp` and `/api/rpc` only, and no MCP tool or engine command runs an installer.
 - Checked once with a throwaway test and a stand-in line: the window-only refusal, 422 for an unknown kind, the banner, the tab title and the cache cleared when it ended. The real installers were not run.
+
+## The Windows installer ends a running engine first (0.15.0)
+
+Refers to `src-tauri/windows/hooks.nsh` (new), `src-tauri/tauri.conf.json` `bundle.windows.nsis.installerHooks` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: installing over or removing FormEncoder while its engine (the `formencoder-engine.exe` sidecar of `bundle.externalBin`) or an encode it started was still running stopped the NSIS installer with a file-in-use error.
+- `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` run `"$SYSDIR\taskkill.exe" /F /T /IM formencoder-engine.exe` (the whole tree, so FFmpeg and the delivery tools it started end too), discard the result and wait 800 ms. No engine running: taskkill fails quietly and the install goes on.
+- Not run: a Windows install. `cargo check` reads the config.

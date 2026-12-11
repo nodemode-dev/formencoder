@@ -45,6 +45,11 @@
       "hardenedRuntime": true,
       "entitlements": "entitlements.plist"
     },
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    },
     "fileAssociations": [
       { "ext": ["fequeue"], "name": "formencoder Queue", "description": "formencoder encoding queue", "role": "Editor", "mimeType": "application/x-formencoder-queue" },
       { "ext": ["fepreset"], "name": "formencoder Preset", "description": "formencoder encoding preset", "role": "Viewer", "mimeType": "application/x-formencoder-preset" }
