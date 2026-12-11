@@ -573,3 +573,9 @@ Refers to `src-tauri/src/ui_scale.rs` (new, the family's file), `src-tauri/src/m
 
 - The shell keeps the interface size in `ui-scale.json` in its config folder (0.5 to 2) and sets it as the page zoom of every web view from the builder's `on_page_load`, so the window never paints at 100% first, and text stays sharp with each monitor's own scaling on top. `ui_scale_get` and `ui_scale_set` are app commands; `ui_scale_set` saves the value and zooms every open window. The capability allows both and `core:webview:allow-set-webview-zoom`.
 - Checked: `cargo check` in `src-tauri`. Not run: the desktop app on any system.
+
+## The notices check runs on its own again (0.15.0)
+
+Refers to `setup/notices_python.py` (imports) · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: `python3 setup/notices.py --check` stopped at import with `AttributeError: module 'email' has no attribute 'message'`: the module imported `email` and named `email.message.Message` in a signature, which works only when something else has already imported the submodule (as the test run does). It now imports `email.message`; `email.message_from_bytes` still comes with it. The check passes: "third-party notices cover everything that ships".

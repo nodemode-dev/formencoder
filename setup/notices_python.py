@@ -3,7 +3,7 @@ tools left out) and everything they require on macOS, Linux or Windows, extras i
 them. A package is read from the interpreter running this script, or from a wheel in the folder given with --wheels, so a
 package needed only on another platform can still be described."""
 
-import email
+import email.message
 import glob
 import hashlib
 import importlib.metadata as md
