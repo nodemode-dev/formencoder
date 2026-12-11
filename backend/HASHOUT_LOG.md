@@ -549,3 +549,11 @@ Refers to `src-tauri/windows/hooks.nsh` (new), `src-tauri/tauri.conf.json` `bund
 - Why: installing over or removing FormEncoder while its engine (the `formencoder-engine.exe` sidecar of `bundle.externalBin`) or an encode it started was still running stopped the NSIS installer with a file-in-use error.
 - `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` run `"$SYSDIR\taskkill.exe" /F /T /IM formencoder-engine.exe` (the whole tree, so FFmpeg and the delivery tools it started end too), discard the result and wait 800 ms. No engine running: taskkill fails quietly and the install goes on.
 - Not run: a Windows install. `cargo check` reads the config.
+
+## The AppImage starts on Wayland desktops (0.15.0)
+
+Refers to `src-tauri/src/system_wayland.rs` (new, FormVis 2.10.1's file with this app's names), `src-tauri/src/main.rs` `main` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: the AppImage carries the libwayland libraries of the machine it was built on. A newer system's Mesa EGL driver needs its own newer libwayland-client, and with the bundled one found first WebKitGTK stopped at start with `Could not create default EGL display: EGL_BAD_PARAMETER`.
+- `use_system_wayland()` runs first in `main()` on Linux: when `APPDIR` is set and the AppImage holds a Wayland library that the system also has (an ELF for this processor outside the AppImage), the window starts itself once more with the system's copies in `LD_PRELOAD`; the web view's processes inherit it. `FORMENCODER_BUNDLED_WAYLAND=1` keeps the bundled copies. Outside an AppImage (deb, rpm, Flatpak, a source run) it does nothing.
+- Checked: `cargo check --locked` in `src-tauri`. Not run: an AppImage on a real Wayland desktop.
