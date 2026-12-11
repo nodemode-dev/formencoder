@@ -25,6 +25,7 @@ PROGRAMS = {kind: {"title": spec["title"], "install": finder.install(kind)} for 
 TABS = ("claude", "codex", "cursor", "antigravity", "grok")
 RESUME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{7,79}")
 PROMPT_MAX = 20000
+PASTE = ("\x1b[200~", "\x1b[201~")
 
 
 def _program(kind: str) -> dict:
@@ -62,6 +63,32 @@ def _environment(base_url: str, token: str | None, program: str | None = None) -
     env["COLORTERM"] = "truecolor"
     env.pop("FORMENCODER_DESKTOP", None)
     return agent_lookup.child_env(program, base=env, front=[str(ws / "bin")]) if program else env
+
+
+def _launch(path: str, prompt: str | None, resume: str | None) -> tuple[list[str], str | None]:
+    head = [path, *(["--resume", resume] if resume else [])]
+    try:
+        return agent_lookup.start_argv([*head, *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])]), None
+    except agent_lookup.CommandLineRefused:
+        if not prompt or not agent_lookup.windows():
+            raise
+    return agent_lookup.start_argv(head), prompt
+
+
+def _type_when_ready(term: "Term", text: str, limit: float = 45.0) -> None:
+    def wait() -> None:
+        started, seen, still = time.monotonic(), -1, 0.0
+        while not term.exited and time.monotonic() - started < limit:
+            time.sleep(0.3)
+            now = term.offset
+            still = still + 0.3 if now and now == seen else 0.0
+            seen = now
+            if still >= 1.5:
+                with contextlib.suppress(RuntimeError):
+                    term.loop.call_soon_threadsafe(term.write, PASTE[0] + text + PASTE[1] + "\r")
+                return
+
+    threading.Thread(target=wait, name=f"first-message-{term.id}", daemon=True).start()
 
 
 def _shell_path() -> str:
@@ -391,14 +418,14 @@ async def open_tab(request: Request) -> dict:
         cols, rows = int(body.get("cols") or 100), int(body.get("rows") or 30)
     except (TypeError, ValueError):
         cols, rows = 100, 30
-    argv = path = None
+    argv = path = later = None
     if kind in TABS:
         found = finder.usable(kind)
         if found.state != "runs":
             raise HTTPException(404, {"code": "not_installed", "message": finder.said(found), "install": PROGRAMS[kind]["install"]})
         path = found.path
         try:
-            argv = agent_lookup.start_argv([path, *(["--resume", resume] if resume else []), *((["--", prompt] if prompt.startswith("-") else [prompt]) if prompt else [])])
+            argv, later = _launch(path, prompt, resume)
         except agent_lookup.CommandLineRefused as exc:
             raise HTTPException(422, {"code": "refused", "message": str(exc)}) from None
     title = body.get("title") if isinstance(body.get("title"), str) else None
@@ -407,6 +434,8 @@ async def open_tab(request: Request) -> dict:
         term = hub.open(title or (PROGRAMS[kind]["title"] if argv else None), cwd, cols, rows, _base(request.headers.get("host")), trusted=argv is not None, kind=kind, window=True, argv=argv, program=path)
     except OSError as exc:
         raise HTTPException(500, {"code": "failed", "message": f"The program could not start: {exc}"}) from None
+    if later:
+        _type_when_ready(term, later)
     return term.row()
 
 

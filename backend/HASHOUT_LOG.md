@@ -515,3 +515,12 @@ Refers to `services/agent_programs.py` `PROGRAMS`, `OVERRIDES`, `OWN_FOLDER`, `M
 - Grok reads project `.mcp.json` files in Claude Code's format, so a Grok tab works like an Antigravity tab: it runs in `agent-tabs/grok/<pid>-<tab>` of the data folder, whose `.mcp.json` (mode 0600, other entries kept) holds `formencoder_tab` with `type: stdio`, the core profile and the tab's token, taken out when the tab closes or ends; the folder goes when nothing else is in it. `clear_tab_folder` no longer removes the folder itself as the config file's parent when the file sits at its top.
 - `./formencoder agents install` stays with its four clients: Grok's user-level MCP file is not documented, and a Grok tab needs none.
 - Tests: the stand-in programs include `grok`, the status and tab tests name five programs. A Grok tab's `.mcp.json` (entry, token, mode, removal) was checked once by hand with a throwaway test.
+
+## A refused first prompt is typed into the tab (0.15.0)
+
+Refers to `routers/terminal.py` `PASTE`, `_launch`, `_type_when_ready`, `open_tab` · kind: fix · logged: 0.15.0 · 2026-12-11
+
+- Why: on Windows a Claude Code started through a `.cmd` or `.bat` goes through cmd.exe, which refuses a first prompt with `& | < > ^ ( ) ! % "` (finder 1.1.0 and 1.2.0 refuse it rather than let cmd.exe change it). `open_tab` answered 422 `refused` and the dock showed the sentence, although another route existed.
+- `_launch` tries the words with the prompt first; when the finder refuses them on Windows, it starts the program without the prompt and `_type_when_ready` types it into the tab as one bracketed paste and Enter once the program's output has been still for 1.5 s (at most 45 s, never into an ended tab). A refusal that the prompt did not cause (the program's own path) still answers 422.
+- What formencoder does not pass on a command line at all: no system note (the workspace's `CLAUDE.md` and `AGENTS.md` carry it), no inline connection settings (each tab's MCP entry is a file in its folder, its token in the environment), no token. Spaced program paths go by their short names inside finder 1.2.0's `start_argv`.
+- Checked here: `_launch` with a stand-in for Windows (`cmd.exe /c` without the prompt and the prompt returned for `&`; plain words passed as before). Not run: Windows itself.
