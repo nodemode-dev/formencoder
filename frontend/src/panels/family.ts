@@ -36,6 +36,7 @@ interface Source {
   frameRate?: number;
   duration?: number;
   live?: boolean;
+  variants?: Array<{ name: string; width: number; height: number }>;
 }
 
 const DEFAULT_PRESET: Record<string, string> = { formcut: 'system/match-source-high', formvfx: 'system/prores-hq', formwav: 'system/wav-48-24', formvis: 'system/png-still' };
@@ -165,15 +166,17 @@ export class FamilyPanel implements Panel {
               const [app, ...rest] = (r.dataset.key as string).split(':');
               const id = rest.join(':');
               const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              const variants = (this.sources.get(app) ?? []).find((s) => s.id === id)?.variants ?? [];
+              const each = variants.length ? [{ label: `Queue one row per variant (${variants.map((v) => v.name).join(', ')})`, run: () => void this.queue(app, id, DEFAULT_PRESET[app], true) }] : [];
               void presetEntries(this.ctx, DEFAULT_PRESET[app] ?? null, (p) => void this.queue(app, id, p)).then((entries) =>
-                contextMenu(rect.left, rect.bottom + 2, [{ label: `Queue with ${DEFAULT_PRESET[app]?.split('/')[1] ?? 'default'}`, run: () => void this.queue(app, id, DEFAULT_PRESET[app]) }, '-', ...entries]),
+                contextMenu(rect.left, rect.bottom + 2, [{ label: `Queue with ${DEFAULT_PRESET[app]?.split('/')[1] ?? 'default'}`, run: () => void this.queue(app, id, DEFAULT_PRESET[app]) }, ...each, '-', ...entries]),
               );
             });
             return r;
           },
           update: (r, s) => {
             setText(q(r, '.fe-f-sname'), s.name);
-            setText(q(r, '.fe-f-smeta'), [s.kind, s.width ? `${s.width}x${s.height}` : '', s.frameRate ? `${s.frameRate} fps` : '', fmtDuration(s.duration), s.live ? 'live' : ''].filter(Boolean).join(' · '));
+            setText(q(r, '.fe-f-smeta'), [s.kind, s.width ? `${s.width}x${s.height}` : '', s.frameRate ? `${s.frameRate} fps` : '', fmtDuration(s.duration), s.live ? 'live' : '', s.variants?.length ? `${s.variants.length} variants` : ''].filter(Boolean).join(' · '));
           },
         });
       },
@@ -191,10 +194,10 @@ export class FamilyPanel implements Panel {
     this.render();
   }
 
-  private async queue(app: string, id: string, preset?: string): Promise<void> {
+  private async queue(app: string, id: string, preset?: string, perVariant = false): Promise<void> {
     try {
-      await this.ctx.client.call('family.add', { app, id, ...(preset ? { preset } : {}) });
-      toast(`${app} source queued`, 'ok');
+      await this.ctx.client.call('family.add', { app, id, ...(preset ? { preset } : {}), ...(perVariant ? { variants: 'each' } : {}) });
+      toast(perVariant ? `${app} variants queued` : `${app} source queued`, 'ok');
       this.ctx.ui.emit('showPanel', 'queue');
     } catch (e) {
       toast(String((e as Error).message), 'error');
