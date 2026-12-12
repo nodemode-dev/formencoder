@@ -2,7 +2,7 @@
   "format": "form-functions",
   "format_version": 1,
   "app": "formencoder",
-  "app_version": "0.15.1",
+  "app_version": "0.16.0",
   "functions": [
     {
       "id": "encode",
