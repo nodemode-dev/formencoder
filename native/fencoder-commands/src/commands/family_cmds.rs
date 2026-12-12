@@ -6,7 +6,10 @@ pub(super) fn family_queue(e: &mut Engine, p: &Value) -> Res {
     let kind = match app.as_str() { "formwav" => "audio", "formvis" => "image", _ => "video" };
     let w = spec["width"].clone();
     let info = json!({"kind": kind, "duration": spec["duration"].as_f64().unwrap_or(0.0), "video": if w.is_number() { json!({"width": w, "height": spec["height"], "fps": spec["frameRate"]}) } else { Value::Null }, "audio": if app == "formwav" { json!([{"codec": "pcm", "sampleRate": 48000, "channels": 2}]) } else { json!([]) }});
-    let key = spec["descriptor"].as_str().map(String::from).unwrap_or_else(|| format!("{app}:{}", spec["id"].as_str().map(String::from).unwrap_or_else(|| spec["id"].to_string())));
+    let mut key = spec["descriptor"].as_str().map(String::from).unwrap_or_else(|| format!("{app}:{}", spec["id"].as_str().map(String::from).unwrap_or_else(|| spec["id"].to_string())));
+    if let Some(v) = spec["variant"].as_str().filter(|v| !v.is_empty()) {
+        key = format!("{key}#{v}");
+    }
     let mut it = e.new_item(&key, &info, Some("family"));
     it["name"] = json!(format!("{} ({app})", spec["name"].as_str().unwrap_or("source")));
     it["family"] = spec.clone();

@@ -216,6 +216,7 @@ The form family: discover (which of formcut, formvfx, formwav and formvis are ru
 - `in`: number
 - `out`: number
 - `start`: boolean; default false
+- `variants`: string or list; formvfx only: "each" (one queue row per aspect variant the comp has, as sources lists them) or a list of variant names
 
 ## log
 
@@ -378,7 +379,7 @@ ingest.copy {paths (files or card folders), destination, verify: size|md5|bit, p
 
 ### family
 
-family {action: discover} reports which of formcut (8040), formvfx (8250), formwav (8060) and formvis (8190) are running. family {action: sources, app}. family {action: add, app, id or name, preset, in, out, start}: formcut exports the project through its own renderer then formencoder encodes it; formvfx comps are pulled frame by frame over Live Link (no render in formvfx) with their audio; formwav sessions are mixed by formwav; formvis images become stills or sequences. A .fvxlink file: family {action: addLink, path}. family {action: send, app: formcut|formvfx, files} imports finished files there.
+family {action: discover} reports which of formcut (8040), formvfx (8250), formwav (8060) and formvis (8190) are running. family {action: sources, app}. family {action: add, app, id or name, preset, in, out, start}: formcut exports the project through its own renderer then formencoder encodes it; formvfx comps are pulled frame by frame over Live Link (no render in formvfx) with their audio; formwav sessions are mixed by formwav; formvis images become stills or sequences. A formvfx comp with aspect variants (sources lists them as variants) can be queued as one row per variant: family {action: add, app: formvfx, id, preset, variants: "each"} or a list of names; each row pulls that variant's frames. A .fvxlink file: family {action: addLink, path}. family {action: send, app: formcut|formvfx, files} imports finished files there.
 
 ### presets
 

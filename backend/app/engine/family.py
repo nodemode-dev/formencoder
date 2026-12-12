@@ -203,14 +203,19 @@ def sources(app: str) -> dict:
         project = summary.get("path")
         for it in summary.get("items") or []:
             if str(it.get("type", "")).lower() in ("comp", "composition", "compitem"):
-                info = {}
+                info, variants = {}, []
                 try:
                     q = urllib.parse.urlencode({k: v for k, v in (("project", project or ""), ("comp", it["id"])) if v != ""})
-                    info = (_get(f"{url}/api/link/info?{q}", "x-formvfx-local", 10) or {}).get("comp") or {}
+                    whole = _get(f"{url}/api/link/info?{q}", "x-formvfx-local", 10) or {}
+                    info = whole.get("comp") or {}
+                    variants = [v for v in whole.get("variants") or [] if isinstance(v, dict) and v.get("name")]
                 except (urllib.error.URLError, OSError, ValueError):
                     pass
-                out.append({"id": str(it["id"]), "name": it.get("name"), "kind": "composition", "project": project, "width": info.get("width"), "height": info.get("height"),
-                            "frameRate": info.get("frameRate"), "duration": info.get("duration"), "live": True})
+                row = {"id": str(it["id"]), "name": it.get("name"), "kind": "composition", "project": project, "width": info.get("width"), "height": info.get("height"),
+                       "frameRate": info.get("frameRate"), "duration": info.get("duration"), "live": True}
+                if variants:
+                    row["variants"] = variants
+                out.append(row)
     elif app == "formcut":
         rows = _cut_rpc(url, "project.list", {}) or []
         for p in rows if isinstance(rows, list) else rows.get("projects", []):
@@ -248,7 +253,7 @@ def materialize(spec: dict, report: Callable[[float, str], None], cancelled: Cal
     where = _need(app)
     url = where["url"]
     if app == "formvfx":
-        params = {"project": spec.get("project") or "", "comp": spec.get("id") or ""}
+        params = {"project": spec.get("project") or "", "comp": spec.get("id") or "", "variant": spec.get("variant") or ""}
         q = urllib.parse.urlencode({k: v for k, v in params.items() if v})
         info = (_get(f"{url}/api/link/info?{q}", "x-formvfx-local", 30) or {}).get("comp") or {}
         fps = float(spec.get("frameRate") or info.get("frameRate") or 30)

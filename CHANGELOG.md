@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.0 · 2026-12-12
+
+- New: formvfx compositions with aspect variants (formvfx 0.69.0 and later) show how many variants they have in the Family panel, and Queue offers one row per variant. Each row pulls that variant's frames over Live Link at its own size, so one composition becomes a 16:9, a 9:16 and a 1:1 file in one step. Agents do the same with family {action: add, app: formvfx, id, variants: "each"} or a list of names.
+- With an older formvfx, which sends no variants, nothing changes.
+
 ## v0.15.1 · 2026-12-11
 
 0.15.0 was never published: its Windows build did not finish on the build service. 0.15.1 is the same app as 0.15.0, built again, and carries everything below.

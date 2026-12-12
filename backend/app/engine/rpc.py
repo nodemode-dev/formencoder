@@ -132,6 +132,21 @@ async def family_add(p: dict, source: str) -> Any:
     for k in ("in", "out"):
         if p.get(k) is not None:
             spec[k] = p[k]
+    wanted = p.get("variants")
+    if app == "formvfx" and wanted not in (None, False, ""):
+        have = spec.pop("variants", None) or []
+        names = [v["name"] for v in have] if wanted in (True, "all", "each") else [str(n) for n in (wanted if isinstance(wanted, list) else [wanted])]
+        if not have:
+            raise RpcError(f"{spec.get('name')} has no aspect variants (formvfx's comp.aspectVariants adds them)", -32602)
+        rows = []
+        for n in names:
+            v = next((x for x in have if str(x["name"]).lower() == n.lower()), None)
+            if v is None:
+                raise RpcError(f"{spec.get('name')} has no variant {n!r}; it has: {', '.join(x['name'] for x in have)}", -32602)
+            one = {**spec, "variant": v["name"], "name": f"{spec.get('name')} {v['name']}", "width": v.get("width"), "height": v.get("height")}
+            rows.append(await execute("family.queue", {"spec": one, **{k: p[k] for k in _QUEUE_KEYS if k in p}}, source))
+        return {"queued": rows}
+    spec.pop("variants", None)
     return await execute("family.queue", {"spec": spec, **{k: p[k] for k in _QUEUE_KEYS if k in p}}, source)
 
 
