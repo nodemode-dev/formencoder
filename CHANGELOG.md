@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.17.0 · 2026-12-15
+
+FormEncoder for Android, language model providers and an Assistant, OpenCode and Ollama beside the other agent programs, and FormEncoder's own titlebar on Linux and Windows.
+
+- New: FormEncoder for Android, for Android 14 and newer on arm64 tablets, phones and desktop-mode devices. It is the same window and engine: the desktop layout on a wide window with a mouse, a touch-sized one on tablets and a single column on phones, with the full menu row at the top on every device. Share or open movies, audio, images, queues and presets from other apps, or pick them in Add Source; a finished output's menu has Save a Copy to This Device and Share.
+- New, Android: FFmpeg ships inside the app, and H.264 and HEVC use the device's own hardware encoders where it has them. x264, x265, OpenH264, the delivery tools (AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text, Content Credentials), the terminal tabs and starting another Form app's engine are not available on Android, and FormEncoder says so where you would use them.
+- New, Android: the Terminal panel's Termux agents tab starts Claude Code, Codex, OpenCode or Grok Build inside Termux when Termux has them, or shows the two steps that let FormEncoder use Termux. Other Form apps signed with the same key can find FormEncoder's engine.
+- New: Preferences, Providers sets a language model provider: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or your own OpenAI-compatible address, with a key and a model typed or picked from its list. Keys stay in your system's keychain; where there is none they go to an encrypted file only you can read, and on Android to one sealed by the Android Keystore. A key is only ever sent to its own provider.
+- New: the Assistant panel (Window, Assistant) runs FormEncoder's own commands for you through the chosen model: ask in words and watch each change land in the queue, where you can undo it. Deleting, clearing, publishing and preferences stay with you. It is off until you turn it on in Preferences, Providers.
+- New: OpenCode and Ollama join the Terminal panel, the Agent menu and the Install commands. An OpenCode tab finds FormEncoder's tools on its own; an Ollama tab runs the model you chose for Ollama. Grok is now called Grok Build everywhere.
+- New, Linux and Windows: FormEncoder draws its own titlebar, with the menus, the title, minimise, maximise or restore and close, and resize edges on every side; double-click it to maximise. On Linux, Preferences, General has "Use the desktop's titlebar", which brings your desktop's titlebar back with the menus in a row under it.
+- Changed, macOS: the menus are only in the menu bar at the top of the screen; none is drawn in the window.
+- Changed: FormEncoder finds FormCut, FormVFX, FormWAV and FormVis installed by FormPortal in the apps folder you chose in FormPortal, and reads FormPortal's extensions from the same place.
+
 ## v0.16.0 · 2026-12-12
 
 - New: formvfx compositions with aspect variants (formvfx 0.69.0 and later) show how many variants they have in the Family panel, and Queue offers one row per variant. Each row pulls that variant's frames over Live Link at its own size, so one composition becomes a 16:9, a 9:16 and a 1:1 file in one step. Agents do the same with family {action: add, app: formvfx, id, variants: "each"} or a list of names.
