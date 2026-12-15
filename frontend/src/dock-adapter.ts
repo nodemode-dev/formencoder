@@ -6,10 +6,10 @@ import type { Panel } from './ui/dock';
 import './dock/dock.css';
 import './styles/dock-tokens.css';
 
-type Agy = 'antigravity' | 'grok';
+type Agy = 'antigravity' | 'grok' | 'opencode' | 'ollama';
 type Kind = Exclude<PtyKind, 'agent'> | Agy;
+type Program = { installed: boolean; version: string | null; signedIn: boolean | null; install: string; finding?: string; said?: string; label?: string };
 interface Row { id: string; title: string; cwd?: string; kind?: string; alive?: boolean; exited?: boolean }
-interface Program { installed: boolean; version: string | null; signedIn: boolean | null; install: string; finding?: string; said?: string }
 interface Refusal { code?: string; message?: string }
 
 export interface PanelHost {
@@ -18,9 +18,11 @@ export interface PanelHost {
   settings(): void;
 }
 
-const KINDS: (PtyKind | Agy)[] = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'agent'];
-const PROGRAMS: (DockProgram | Agy)[] = ['claude', 'codex', 'cursor', 'antigravity', 'grok'];
-const NOTES = ['Changes to the queue can be undone.', 'Claude Code, Codex, Cursor, Antigravity and Grok tabs you start in the Terminal panel do not ask.'];
+const KINDS: (PtyKind | Agy)[] = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama', 'agent'];
+const PROGRAMS: (DockProgram | Agy)[] = ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
+const LABELS: Record<string, string> = { opencode: 'OpenCode', ollama: 'Ollama' };
+const ALL_AGENTS = 'Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.';
+const NOTES = ['Changes to the queue can be undone.', 'Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity tabs you start in the Terminal panel do not ask.'];
 
 function detail(err: unknown): Refusal | string | null {
   if (!(err instanceof RpcFailure)) return null;
@@ -109,6 +111,7 @@ function channel(id: string): DockChannel {
 function program(value: Program | undefined, own: boolean): DockProgramStatus | undefined {
   if (!value) return undefined;
   const status: DockProgramStatus = { installed: value.installed, version: value.version, install: value.install, signedIn: value.signedIn };
+  if (value.label) status.label = value.label;
   if (own && value.finding !== 'runs' && typeof value.said === 'string') status.note = value.said;
   return status;
 }
@@ -145,13 +148,16 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
       tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Claude Code opens in a new tab and does it in {app}.',
       tourAskBody: 'If another AI program on this computer wants to change your {noun}, {app} asks you first in a box in the middle of the window. Choose Deny, Allow once or Always allow. Outside agents in the menu here opens the Agents panel, where the tools you always allowed are listed and can be forgotten.',
       consentAlwaysAll: 'Always allow this tool, for any outside agent, until {app} restarts',
+      grok: 'Grok Build',
+      tourInstalledBody: `Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. ${ALL_AGENTS}`,
+      tourReadyBody: `Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. ${ALL_AGENTS}`,
     },
     placement: { mode: 'hosted', request: (open) => { if (open) host.show(); else host.close(); } },
     isDockChord: () => false,
     chordLabel: () => '',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'opencode', 'ollama'] }),
     classes: { iconButton: 'cv-icon-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'fx-select', note: 'cv-note' },
-    t: (_key, english) => english,
+    t: (key, english) => LABELS[key] ?? english,
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
     keyHeaders: () => ({ ...LOCAL_HEADERS }),
     errors: {
@@ -185,7 +191,7 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
       const status = await api<{ agents: Partial<Record<DockProgram | Agy, Program>> }>('/api/terminal/agents');
       const out: DockAgentStatus<Agy> = {};
       for (const kind of PROGRAMS) {
-        const found = program(status.agents[kind], kind === 'antigravity');
+        const found = program(status.agents[kind], kind !== 'claude' && kind !== 'codex' && kind !== 'cursor');
         if (found) out[kind] = found;
       }
       return out;

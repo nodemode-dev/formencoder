@@ -2,27 +2,23 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from ..core import config
-from . import agent_lookup
+from . import agent_extra, agent_lookup, providers
 
-PROGRAMS = {
-    "claude": {"bin": "claude", "title": "Claude Code"},
-    "codex": {"bin": "codex", "title": "Codex"},
-    "cursor": {"bin": "cursor-agent", "title": "Cursor"},
-    "antigravity": {"bin": "agy", "title": "Antigravity"},
-    "grok": {"bin": "grok", "title": "Grok"},
-}
-OVERRIDES = {
-    "claude": ("FORMENCODER_CLAUDE_BIN",),
-    "codex": ("FORMENCODER_CODEX_BIN",),
-    "cursor": ("FORMENCODER_CURSOR_BIN",),
-    "antigravity": ("FORMENCODER_ANTIGRAVITY_BIN",),
-    "grok": ("FORMENCODER_GROK_BIN",),
-}
-OWN_FOLDER = ("antigravity", "grok")
-MCP_FILES = {"antigravity": (".agents", "mcp_config.json"), "grok": ("", ".mcp.json")}
+agent_extra.register(agent_lookup)
+BINS = {"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "antigravity": "agy", "grok": "grok", "opencode": "opencode", "ollama": "ollama"}
+PROGRAMS = {kind: {"bin": BINS[kind], "title": agent_extra.TITLES[kind]} for kind in agent_extra.KINDS}
+OVERRIDES = {kind: (f"FORMENCODER_{kind.upper()}_BIN",) for kind in agent_extra.KINDS}
+OWN_FOLDER = ("antigravity", "grok", "opencode")
+MCP_FILES = {"antigravity": (".agents", "mcp_config.json"), "grok": ("", ".mcp.json"), "opencode": ("", "opencode.json")}
+SERVERS_KEY = {"opencode": "mcp"}
+ENV_KEY = {"opencode": "environment"}
+OPENCODE_SCHEMA = "https://opencode.ai/config.json"
+GROK_PLAN = "Grok Build needs a SuperGrok or X Premium+ plan to sign in; formencoder works the same without it."
+OLLAMA_WAIT = 15.0
 OTHERWISE = ""
 TAB_ENTRY = "formencoder_tab"
 TAB_FOLDERS = "agent-tabs"
@@ -70,14 +66,18 @@ def _mcp_file(folder: str | os.PathLike, kind: str = "antigravity") -> Path:
     return Path(folder) / sub / name
 
 
-def _servers(path: Path) -> dict:
+def _servers(path: Path, kind: str = "antigravity") -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8") or "{}") if path.exists() else {}
     except ValueError:
         data = None
-    if not isinstance(data, dict) or not isinstance(data.get("mcpServers", {}), dict):
+    if not isinstance(data, dict) or not isinstance(data.get(SERVERS_KEY.get(kind, "mcpServers"), {}), dict):
         raise OSError(f"{path} is not an MCP servers file formencoder can read, so it was left alone")
     return data
+
+
+def _empty(kind: str) -> dict:
+    return {"$schema": OPENCODE_SCHEMA, "mcp": {}} if kind == "opencode" else {"mcpServers": {}}
 
 
 def _replace(path: Path, data: dict) -> None:
@@ -90,8 +90,8 @@ def _replace(path: Path, data: dict) -> None:
 
 def write_tab_entry(folder: str | os.PathLike, entry: dict, guide: str | os.PathLike | None = None, kind: str = "antigravity") -> None:
     path = _mcp_file(folder, kind)
-    data = _servers(path)
-    data.setdefault("mcpServers", {})[TAB_ENTRY] = entry
+    data = _servers(path, kind) or _empty(kind)
+    data.setdefault(SERVERS_KEY.get(kind, "mcpServers"), {})[TAB_ENTRY] = entry
     _replace(path, data)
     if guide and Path(guide).is_file():
         (Path(folder) / TAB_GUIDE).write_text(Path(guide).read_text(encoding="utf-8"), encoding="utf-8")
@@ -103,7 +103,7 @@ def clear_tab_folder(folder: str | os.PathLike, guide: str | os.PathLike | None 
         return
     path = _mcp_file(base, kind)
     try:
-        if path.exists() and _servers(path) == {"mcpServers": {}}:
+        if path.exists() and _servers(path, kind) == _empty(kind):
             path.unlink()
         if path.parent != base and path.parent.is_dir():
             path.parent.rmdir()
@@ -119,17 +119,47 @@ def remove_tab_entry(folder: str | os.PathLike, token: str | None, kind: str = "
     if not token:
         return
     path = _mcp_file(folder, kind)
+    servers = SERVERS_KEY.get(kind, "mcpServers")
     try:
-        data = _servers(path)
-        entry = data.get("mcpServers", {}).get(TAB_ENTRY)
-        if not isinstance(entry, dict) or (entry.get("env") or {}).get(TOKEN_VAR) != token:
+        data = _servers(path, kind)
+        entry = data.get(servers, {}).get(TAB_ENTRY)
+        if not isinstance(entry, dict) or (entry.get(ENV_KEY.get(kind, "env")) or {}).get(TOKEN_VAR) != token:
             return
-        del data["mcpServers"][TAB_ENTRY]
+        del data[servers][TAB_ENTRY]
         _replace(path, data)
     except (OSError, ValueError):
         return
 
 
 def status(kind: str, fresh: bool = False) -> dict:
+    title = PROGRAMS[kind]["title"]
+    if config.on_android():
+        return {"installed": False, "version": None, "install": "", "signedIn": None, "title": title, "label": title, "program": PROGRAMS[kind]["bin"],
+                "finding": "missing", "said": config.not_on_android(f"The {title} program", "Agents that run in Termux are in the Termux panel.")}
     found = located(kind, fresh)
-    return agent_lookup.answer(found, install(kind), OTHERWISE) | {"signedIn": None, "install": install(kind), "title": PROGRAMS[kind]["title"], "program": PROGRAMS[kind]["bin"]}
+    out = agent_lookup.answer(found, install(kind), OTHERWISE) | {"signedIn": None, "install": install(kind), "title": title, "label": title, "program": PROGRAMS[kind]["bin"]}
+    if kind == "grok" and found.state != "runs":
+        out["said"] = f"{out.get('said') or ''} {GROK_PLAN}".strip()
+    if kind == "ollama":
+        address = ollama_entry().get("base_url") or ""
+        if address and providers.answers({"id": "ollama", "name": "Ollama", "kind": "preset", "base_url": address}):
+            out["server"] = address
+            if found.state != "runs":
+                out["said"] = f"An Ollama server answers at {address}. Choose Ollama in Preferences, Providers to use its models in the Assistant."
+    return out
+
+
+def ollama_entry() -> dict:
+    return providers.find(providers.normalised(providers.section("providers")), "ollama") or {}
+
+
+def ollama_argv(path: str) -> list[str]:
+    chosen = ollama_entry().get("model")
+    if chosen:
+        return [path, "run", chosen]
+    try:
+        out = agent_lookup.run([path, "list"], child_env(path), OLLAMA_WAIT)
+        rows = [line.split()[0] for line in (out.stdout or "").splitlines()[1:] if line.strip()]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        rows = []
+    return [path, "run", rows[0]] if rows else [path, "list"]

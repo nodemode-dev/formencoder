@@ -22,7 +22,8 @@ router = APIRouter(prefix="/api/terminal", tags=["terminal"])
 POSIX = os.name == "posix"
 AGENTS = {kind: spec["bin"] for kind, spec in finder.PROGRAMS.items()}
 PROGRAMS = {kind: {"title": spec["title"], "install": finder.install(kind)} for kind, spec in finder.PROGRAMS.items()}
-TABS = ("claude", "codex", "cursor", "antigravity", "grok")
+TABS = ("claude", "codex", "cursor", "antigravity", "grok", "opencode", "ollama")
+TYPED_PROMPT = ("opencode", "ollama")
 RESUME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{7,79}")
 PROMPT_MAX = 20000
 PASTE = ("\x1b[200~", "\x1b[201~")
@@ -41,8 +42,10 @@ def _typed(kind: str) -> str:
 
 def _tab_entry(base_url: str, token: str, kind: str = "antigravity") -> dict:
     command, _ = workspace.mcp_command()
-    entry = {"command": command, "args": workspace.client_args(kind),
-             "env": {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}}
+    env = {"FORMENCODER_URL": base_url, finder.TOKEN_VAR: token, "FORMENCODER_AGENT_NAME": "terminal"}
+    if kind == "opencode":
+        return {"type": "local", "command": [command, *workspace.client_args(kind)], "environment": env, "enabled": True}
+    entry = {"command": command, "args": workspace.client_args(kind), "env": env}
     return {"type": "stdio", **entry} if kind == "grok" else entry
 
 
@@ -441,7 +444,10 @@ async def open_tab(request: Request) -> dict:
             raise HTTPException(404, {"code": "not_installed", "message": finder.said(found), "install": PROGRAMS[kind]["install"]})
         path = found.path
         try:
-            argv, later = _launch(path, prompt, resume)
+            if kind in TYPED_PROMPT:
+                argv, later = agent_lookup.start_argv(finder.ollama_argv(path) if kind == "ollama" else [path]), prompt
+            else:
+                argv, later = _launch(path, prompt, resume)
         except agent_lookup.CommandLineRefused as exc:
             raise HTTPException(422, {"code": "refused", "message": str(exc)}) from None
     title = body.get("title") if isinstance(body.get("title"), str) else None

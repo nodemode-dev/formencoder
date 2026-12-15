@@ -34,7 +34,7 @@ import { VERSION } from '../version';
 import { ctx } from './ctx';
 
 const WS_MAP: Record<string, string> = { Default: 'Default', Encoding: 'Encoding', Ingest: 'Ingest', Agent: 'Agent', Minimal: 'Minimal' };
-const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const;
+const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['grok', 'Grok Build'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['ollama', 'Ollama']] as const;
 
 class App {
   private readonly dock = new Dock();
@@ -213,13 +213,10 @@ class App {
           const r = b.getBoundingClientRect();
           contextMenu(r.left, r.bottom + 4, [
             { label: 'Open Terminal', run: () => this.dock.show('terminal') },
-            { label: 'Start Claude Code', run: () => this.terminal.launch('claude') },
-            { label: 'Start Codex', run: () => this.terminal.launch('codex') },
-            { label: 'Start Cursor', run: () => this.terminal.launch('cursor') },
-            { label: 'Start Antigravity', run: () => this.terminal.launch('antigravity') },
-            { label: 'Start Grok', run: () => this.terminal.launch('grok') },
+            ...INSTALLS.map(([kind, name]) => ({ label: `Start ${name}`, run: () => this.terminal.launch(kind) })),
             { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
             '-',
+            { label: 'Assistant', run: () => this.dock.show('assistant') },
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },
             { label: 'Agent Activity and Setup', run: () => this.dock.show('agents') },
           ]);
