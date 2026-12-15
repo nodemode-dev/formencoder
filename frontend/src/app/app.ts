@@ -1,6 +1,7 @@
 import { api, type ServerEvent } from '../engine/client';
 import type { Approval } from '../engine/types';
 import { AgentsPanel } from '../panels/agents';
+import { AssistantPanel, type WindowCommand } from '../panels/assistant';
 import { Extensions } from '../ext/extensions';
 import { EncodingPanel } from '../panels/encoding';
 import { ExtensionsPanel } from '../panels/extensions';
@@ -183,6 +184,17 @@ class App {
     this.dock.register('terminal', 'Terminal', () => this.terminal);
     this.dock.register('agents', 'Agents', () => new AgentsPanel(ctx));
     this.dock.register('extensions', 'Extensions', () => new ExtensionsPanel(ctx, this.extensions));
+    this.dock.register('assistant', 'Assistant', () => new AssistantPanel(ctx, () => this.windowCommands(), () => void this.prefs.open('providers')));
+  }
+
+  private windowCommands(): WindowCommand[] {
+    return [
+      ...this.dock.panelIds().filter((id) => id !== 'assistant').map((id) => ({ id: `panel.${id}`, title: `Show ${this.dock.titleOf(id)}`, run: () => this.dock.show(id) })),
+      ...Object.keys(WORKSPACES).map((name) => ({ id: `workspace.${name.toLowerCase()}`, title: `${name} Workspace`, run: () => this.dock.switchTo(name) })),
+      { id: 'view.zoomIn', title: 'Zoom In', run: () => void zoomIn() },
+      { id: 'view.zoomOut', title: 'Zoom Out', run: () => void zoomOut() },
+      { id: 'view.actualSize', title: 'Actual Size', run: () => void zoomReset() },
+    ];
   }
 
   private buildTitleTools(shell: HTMLElement): void {

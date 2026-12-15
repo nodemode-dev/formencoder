@@ -5,6 +5,7 @@ import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialogs';
 import { el, q, setChecked, setClass, setText } from './dom';
 import { fieldControl, type FieldControl } from './fields';
+import { providersPane } from './providers-prefs';
 import { readChoice, setAccent, setIntensity, setTheme, THEMES } from './themes';
 import { toast } from './toast';
 import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS } from './ui-scale';
@@ -42,6 +43,7 @@ const PAGES: Page[] = [
   { id: 'media', label: 'Media and Hardware', fields: [['ffmpegDir', 'path'], ['hardware', 'select', { options: [['auto', 'Hardware encoding when available'], ['on', 'Hardware encoding'], ['off', 'Software encoding']] }], ['threads', 'int', { min: 0, max: 256 }]] },
   { id: 'cache', label: 'Memory and Cache', fields: [['memoryReserveGB', 'number', { min: 0, max: 512, step: 0.5, unit: 'GB' }], ['hwDecode', 'select', { options: [['off', 'Decode on the CPU'], ['auto', 'Decode on the GPU when it can']] }], ['cacheFolder', 'path'], ['cacheLimitGB', 'number', { min: 0, max: 4096, step: 1, unit: 'GB' }]] },
   { id: 'tools', label: 'Delivery Tools', fields: [] },
+  { id: 'providers', label: 'Providers', fields: [] },
   { id: 'logs', label: 'Logs', fields: [['logFolder', 'path']] },
   { id: 'appearance', label: 'Appearance', fields: [] },
 ];
@@ -110,6 +112,7 @@ export class Preferences {
         pane.appendChild(row);
       }
       if (pg.id === 'tools') await this.toolRows(pane);
+      if (pg.id === 'providers') pane.appendChild(providersPane(this.ctx));
       if (pg.id === 'appearance') this.appearance(pane);
       if (pg.id === 'general') pane.appendChild(el('<p class="fx-prefs-note fe-prefs-data"></p>'));
       if (pg.id === 'general') pane.appendChild(this.menuEntry());
