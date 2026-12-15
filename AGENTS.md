@@ -8,6 +8,8 @@ When the person wants media encoded, transcoded, normalised, captioned, ingested
 
 The MCP server is configured here in `.codex/config.toml` (Codex) and `.cursor/mcp.json` (Cursor); both run `./formencoder mcp`, which starts the engine when it is not running. Codex loads the full profile (the 29 curated tools plus one tool per engine command, such as `queue_add_source`: 123 tools today) and Cursor the core profile (the same 29 curated tools only; `execute` reaches every command). From any other folder, `./formencoder agents install` sets Claude Code, Codex and Cursor up for the user account. Without MCP, the `./formencoder` command line has the same surface: any command as `./formencoder [id] --name value` (`--help` after the id lists its flags), and `encode`, `queue`, `commands`, `describe`, `exec`, `batch`, `presets`, `probe`, `frame`, `wait`.
 
+formencoder for Android, its Assistant and language model providers, the agent programs (Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity, Ollama, and Termux on Android) and where its menus are: `.agents/skills/formencoder-harness/sub-skills/android-providers-menus/SUB-SKILL.md`.
+
 ## Changing formencoder's code
 
 Read `CLAUDE.md` and `.claude/skills/formencoder-skillset/SKILL.md`, then `frontend/HASHOUT_LOG.md`, `backend/HASHOUT_LOG.md` and `native/HASHOUT_LOG.md` (the engine's fencoder crates). After changing MCP tools or engine commands, formats or presets, run `./formencoder agents sync`.

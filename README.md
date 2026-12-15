@@ -91,12 +91,34 @@ The window, the command line and the MCP server call the same 96 commands.
 ./formencoder encode clip.mov --preset system/youtube-1080p   # queue, encode and print results
 ./formencoder queue                                           # every output and its status
 ./formencoder probe clip.mov                                  # media information
-./formencoder mcp                                             # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
+./formencoder mcp                                             # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
 ```
 
 `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. See [`AGENTS.md`](AGENTS.md).
 
-In the window, the Terminal panel starts Claude Code, Codex, Cursor, Antigravity or Grok in a tab of its own that already knows FormEncoder's tools. A program that is not on the computer gets an Install button there, which runs its maker's own installer in a new tab with the command shown, then opens the program.
+In the window, the Terminal panel starts Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity in a tab of its own that already knows FormEncoder's tools, and Ollama with the model you chose for it. A program that is not on the computer gets an Install button there, which runs its maker's own installer in a new tab with the command shown, then opens the program.
+
+### Providers and the Assistant
+
+Preferences, Providers sets a language model provider: OpenCode (`https://opencode.ai/inference/openai/v1`; a setting saved with the older `https://opencode.ai/zen/v1` keeps working), OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or your own OpenAI-compatible address with a key and a model typed or picked from its list. For OpenCode the endpoint follows the model: `/responses` for GPT models, Anthropic's Messages API for the models its list marks as Anthropic-compatible, chat completions for the rest. Keys go to the system keychain; where there is none, to an AES-GCM encrypted file readable only by you, its key kept outside the data folder (on Android, wrapped by the Android Keystore). A key is sent only to its own provider's address.
+
+The Assistant panel (Window, Assistant) runs FormEncoder's own commands through the chosen model's tool calls: you ask in words and watch each change land in the queue, where you can undo it. Deleting, clearing, publishing and preferences stay with you. It is off until you turn it on in Preferences, Providers.
+
+### Menus and the titlebar
+
+On Linux and Windows FormEncoder draws its own titlebar: the mark, the menus, the title, the run status, the tools, then minimise, maximise or restore and close, with resize edges on every side. On Linux, Preferences, General has "Use the desktop's titlebar", which brings back your desktop's own titlebar with the menus in a row under it. On macOS the menus are only in the menu bar at the top of the screen, built from the same command list, and none is drawn in the window.
+
+## Android
+
+FormEncoder for Android is the same window and the same engine, for Android 14 (API 34) and newer on arm64 tablets, phones and desktop-mode devices:
+
+- On a wide window with a mouse or touchpad you get the desktop layout; tablets get a touch-sized version of it and phones a single column. The full menu row is at the top on every device and scrolls sideways when the window is narrow.
+- Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets from other apps, or pick them from the device in Add Source. A finished output's menu has Save a Copy to This Device and Share.
+- FFmpeg ships inside the app (LGPL, as separate programs, with its source offer in the app's notices). H.264 and HEVC use the device's own hardware encoders when MediaCodec offers them through FFmpeg; VP9, Opus, AAC, FLAC, ProRes, DNxHD and the image formats are software encoders.
+- Not on Android: x264 and x265, OpenH264, the delivery tools (so AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text and Content Credentials), the terminal tabs, and starting another Form app's engine. Each says so where you would use it.
+- Agents: the Termux agents tab starts Claude Code, Codex, OpenCode or Grok Build inside Termux when Termux has them, or shows the two steps to set Termux up. Ollama is reached by its address, on the device or on another computer. The Assistant works with any provider.
+
+Build it with `setup/build_android`; the APK is `release-dist/formencoder-VERSION-android-arm64.apk`. [`android/README.md`](android/README.md) has the details.
 
 ## Extensions
 
@@ -108,7 +130,7 @@ Version 0.16.0 · Apache-2.0 · Rust encoding engine, Python service, TypeScript
 
 - **Engine:** seven `fencoder` Rust crates in `native/`, loaded by the Python service as the `fe_core` extension.
 - **FFmpeg:** a pinned LGPL build, run as a separate program and never linked.
-- **Encoders:** hardware first (VideoToolbox, Media Foundation, NVENC, QSV, AMF, VA-API), found by a test encode on each machine.
+- **Encoders:** hardware first (VideoToolbox, Media Foundation, NVENC, QSV, AMF, VA-API, and MediaCodec on Android), found by a test encode on each machine.
 - **Capabilities:** [`docs/PARITY.md`](docs/PARITY.md) traces 84 capability rows: 82 Full, 2 Partial.
 - **Tested:** backend tests (engine boot, MCP, consent, captions, versions) and a browser window test.
 

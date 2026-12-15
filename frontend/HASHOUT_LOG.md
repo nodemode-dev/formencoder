@@ -440,3 +440,19 @@ Refers to `src/ui/prefs.ts` `interfaceSize`; `src/styles/fe.css` `.fe-scale`; `s
 - Preferences, Appearance has "Interface size": a menu of 75, 90, 100, 110, 125 and 150% and Custom, and beside it a percent field (50 to 200, steps of 5) that is always there, so choosing Custom moves nothing. Both follow every change made elsewhere.
 - The Window menu ends with Zoom In, Zoom Out and Actual Size, and the command palette has the same three.
 - Keys: Cmd or Ctrl with `=` (or `+`) and `0` change the size through `scaleChord`, only when no command holds that chord. Cmd or Ctrl with `-` is already Stop Current Item (`queue.stopCurrent`), so it keeps that and Zoom Out is a menu and palette item without a key; a person who rebinds a command onto `=` or `0` gets the command, and the menu then shows no key for the zoom.
+
+## Providers and the Assistant (0.17.0)
+
+- `engine/providers.ts` holds the one provider view; Preferences, Providers (`ui/providers-prefs.ts`) and the Assistant panel (`panels/assistant.ts`) both paint from it and reload it on the engine's `providers` and `assistant` events, so a change in one shows in the other without a rebuild.
+- The Assistant panel is a dock panel like the others (Window, Assistant; the Agent button's menu). It sends the engine the window's own commands (show a panel, switch workspace, zoom) and runs the ones the model asks for itself. formencoder has no translation layer; every new string is English, the only language it ships.
+
+## The titlebar and the macOS menu bar (0.17.0)
+
+- `index.html`'s second boot script reads `window.__FORMENCODER_TITLEBAR` (set by the shell before any page script) and puts `tb-own`, `tb-desktop` or `tb-mac` on the root, plus `has-native-menus` on macOS, before the first paint. The window buttons are in the header's markup from the start and shown only under `tb-own`, so nothing moves when the window reveals. The drag region is the header's own surface (`data-tauri-drag-region` on the header, the brand and the title), double-click maximises through Tauri's own handler, and eight edge strips call `startResizeDragging`.
+- `ui/native-menu.ts` builds the macOS menu bar from `MenuBar.itemsFor`, the same rows and extras the in-window bar shows, plus the standard app and Edit items; it rebuilds only when the shape of the menus changed. If it fails, no menu bar is drawn in the window anyway; the palette (Cmd+K) reaches every command.
+- The Linux setting lives in the shell (`titlebar.json`), read before the window is built; flipping it in Preferences, General calls `titlebar_set`, which redecorates the open window and switches the root class.
+
+## Android (0.17.0)
+
+- The boot script also reads `window.__FORM_PLATFORM__` and sets `data-platform="android"` and `data-form` (`desktop`, `tablet`, `phone`) before the first paint; `ui/android.ts` follows later changes through the shell's `form-platform` event. `styles/android.css` holds every Android rule: the menu row scrolls sideways and never collapses, tablets and phones get 40px targets, phones get a two-row header and one column of panels with the queue first.
+- On Android the Terminal panel shows one own tab, Termux agents (`ui/termux.ts`), instead of shells and programs; Add Source uses the device's picker and uploads into the engine's imports folder; an output's menu gains Save a Copy to This Device and Share through the `FormencoderAndroid` bridge.
