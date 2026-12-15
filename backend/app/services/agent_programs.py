@@ -44,6 +44,8 @@ def located(kind: str, fresh: bool = False) -> agent_lookup.Found:
 
 
 def usable(kind: str) -> agent_lookup.Found:
+    if config.on_android():
+        return agent_lookup.Found(kind, PROGRAMS[kind]["title"], error=config.not_on_android(f"The {PROGRAMS[kind]['title']} program"))
     found = located(kind)
     return found if found.state == "runs" else located(kind, True)
 
@@ -53,6 +55,8 @@ def said(found: agent_lookup.Found) -> str:
 
 
 def program(kind: str) -> str | None:
+    if config.on_android():
+        return None
     found = located(kind)
     return found.path if found.state == "runs" else None
 

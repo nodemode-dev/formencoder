@@ -474,12 +474,20 @@ fn video_codec_args(codec: &str, encoder: &str, s: &Value, fps: f64, w: u32, h: 
                     "cbr" => push(&["-rate_control", "cbr", "-b:v", &tb]),
                     _ => push(&["-rate_control", "pc_vbr", "-b:v", &tb]),
                 }
+            } else if encoder.ends_with("_mediacodec") {
+                match rc {
+                    "cbr" => push(&["-bitrate_mode", "cbr", "-b:v", &tb]),
+                    _ => push(&["-bitrate_mode", "vbr", "-b:v", &tb, "-maxrate", &pb]),
+                }
+                if rc == "quality" {
+                    notes.push(format!("{encoder} has no constant quality mode on this device; it encodes at the target bitrate"));
+                }
             }
             if rc == "vbr2" && hard && !encoder.ends_with("_nvenc") {
                 notes.push(format!("{encoder} encodes in one pass; VBR 2 pass asks for software encoding"));
             }
             let level = v["level"].as_str().unwrap_or("auto");
-            if level != "auto" && (encoder == "libx264" || encoder == "libx265" || (hard && !encoder.ends_with("_videotoolbox"))) {
+            if level != "auto" && (encoder == "libx264" || encoder == "libx265" || (hard && !encoder.ends_with("_videotoolbox") && !encoder.ends_with("_mediacodec"))) {
                 push(&["-level:v", level]);
             }
         }

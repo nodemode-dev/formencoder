@@ -64,6 +64,8 @@ NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 
 def notices_path() -> Path:
+    if os.environ.get("FORMENCODER_NOTICES"):
+        return Path(os.environ["FORMENCODER_NOTICES"])
     if FROZEN:
         return bundle_dir() / NOTICES_NAME
     return Path(__file__).resolve().parents[3] / NOTICES_NAME

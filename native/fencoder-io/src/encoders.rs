@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use crate::{ffmpeg, paths};
 
 pub const VIDEO: &[(&str, &[&str])] = &[
-    ("h264", &["h264_videotoolbox", "h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi", "h264_mf", "libx264", "libopenh264"]),
-    ("hevc", &["hevc_videotoolbox", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi", "hevc_mf", "libx265"]),
+    ("h264", &["h264_videotoolbox", "h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi", "h264_mf", "h264_mediacodec", "libx264", "libopenh264"]),
+    ("hevc", &["hevc_videotoolbox", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi", "hevc_mf", "hevc_mediacodec", "libx265"]),
     ("av1", &["av1_nvenc", "av1_qsv", "av1_amf", "av1_vaapi", "libsvtav1", "libaom-av1", "librav1e"]),
     ("vp9", &["vp9_qsv", "vp9_vaapi", "libvpx-vp9"]),
     ("vp8", &["libvpx"]),
@@ -48,7 +48,7 @@ pub const AUDIO: &[(&str, &[&str])] = &[
     ("pcm", &["pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le"]),
 ];
 
-pub const HARDWARE_SUFFIX: &[&str] = &["_videotoolbox", "_nvenc", "_qsv", "_amf", "_vaapi", "_mf", "_v4l2m2m"];
+pub const HARDWARE_SUFFIX: &[&str] = &["_videotoolbox", "_nvenc", "_qsv", "_amf", "_vaapi", "_mf", "_v4l2m2m", "_mediacodec"];
 pub const VAAPI_DEVICE: &str = "/dev/dri/renderD128";
 
 pub const EXTERNAL: &[&str] = &["openh264", "kvazaar", "lame"];

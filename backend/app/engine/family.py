@@ -124,6 +124,8 @@ def _engine_under(folder: Path, exe: str) -> Path | None:
 
 
 def engine_command(app: str) -> list[str] | None:
+    if config.on_android():
+        return None
     env = os.environ.get(f"{app.upper()}_ENGINE", "").strip()
     if env:
         return shlex.split(env, posix=os.name != "nt")
@@ -195,6 +197,8 @@ def _need(app: str) -> dict:
     if not where["running"]:
         if os.environ.get("FORMENCODER_FAMILY_HEADLESS", "1") != "0" and engine_command(app):
             return start_headless(app)
+        if config.on_android():
+            raise ValueError(f"{app} is not running on this device (looked at port {APPS[app]['port']}); formencoder for Android cannot start another app's engine, so open {app} and retry")
         raise ValueError(f"{app} is not running on this computer (looked at its engine record and port {APPS[app]['port']}) and its engine was not found to start it; open {app} and retry")
     return where
 

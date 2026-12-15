@@ -38,6 +38,8 @@ pub fn host_triple() -> String {
         format!("{arch}-apple-darwin")
     } else if cfg!(windows) {
         format!("{arch}-pc-windows-msvc")
+    } else if cfg!(target_os = "android") {
+        format!("{arch}-linux-android")
     } else {
         format!("{arch}-unknown-linux-gnu")
     }
@@ -47,8 +49,12 @@ fn exe(name: &str) -> String {
     if cfg!(windows) { format!("{name}.exe") } else { name.to_string() }
 }
 
-fn names(program: &str) -> [String; 2] {
-    [exe(program), exe(&format!("{program}-{}", host_triple()))]
+fn names(program: &str) -> Vec<String> {
+    let mut out = vec![exe(program), exe(&format!("{program}-{}", host_triple()))];
+    if cfg!(target_os = "android") {
+        out.push(format!("lib{program}.so"));
+    }
+    out
 }
 
 fn holds(folder: &Path) -> Option<PathBuf> {

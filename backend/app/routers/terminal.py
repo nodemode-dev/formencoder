@@ -125,6 +125,8 @@ class Session:
         self.process = None
         self.winpty = None
         self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        if config.on_android():
+            raise OSError(config.not_on_android("A terminal tab", "Agents run in Termux; the Termux panel starts them there."))
         command = argv or _shell()
         if POSIX:
             import pty
@@ -213,8 +215,8 @@ class Session:
 def status() -> dict:
     ws = workspace.ensure()
     return {
-        "available": True,
-        "pty": POSIX,
+        "available": not config.on_android(),
+        "pty": POSIX and not config.on_android(),
         "shell": _shell()[0],
         "cwd": str(ws),
         "agents": {name: finder.program(name) is not None for name in AGENTS},

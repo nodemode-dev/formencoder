@@ -58,7 +58,7 @@ async def lifespan(app: FastAPI):
         except OSError:
             pass
     fetching = None
-    if host.available and os.environ.get("FORMENCODER_FFMPEG_AUTO", "1") != "0" and await loop.run_in_executor(None, engine_rpc.ffmpeg_missing):
+    if host.available and not config.on_android() and os.environ.get("FORMENCODER_FFMPEG_AUTO", "1") != "0" and await loop.run_in_executor(None, engine_rpc.ffmpeg_missing):
         fetching = asyncio.create_task(engine_rpc.fetch_ffmpeg())
         fetching.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
     yield
