@@ -264,6 +264,7 @@
     {
       "name": "formencoder-harness",
       "sub_skills": [
+        "android-providers-menus",
         "captions-and-metadata",
         "effects-and-loudness",
         "export-settings",
@@ -282,6 +283,7 @@
       "name": "formencoder-skillset",
       "sub_skills": [
         "agent-substrate",
+        "android-providers-menus",
         "desktop-and-release",
         "engine-core",
         "engine-service",

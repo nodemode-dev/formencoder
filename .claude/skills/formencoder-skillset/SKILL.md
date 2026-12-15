@@ -1,6 +1,6 @@
 ---
 name: formencoder-skillset
-description: Use for any change to formencoder's own code, the media encoder of the form family. Covers the Rust encoding engine in the fencoder crates under native/ (queue model, commands, settings, formats, presets, the FFmpeg pipeline planner and runner, captions, overlays, colour, previews, the PyO3 surface), the FastAPI engine service in backend/app (engine thread, bus, JSON-RPC, live socket, files, FFmpeg fetch, the family bridge, publish), the agent substrate (MCP tools, consent, agent workspace, CLI, the harness skill generator), the TypeScript interface in frontend/src (store, dock, panels, Export Settings, zero-flash rules), the Tauri desktop shell and PyInstaller sidecar, CI and releases, and verification in a headless browser. Trigger on formencoder source files, a panel, command, format or preset to add, an encode bug, an MCP tool change, a desktop build, or ./formencoder scripts. Not for encoding media with formencoder (use formencoder-harness).
+description: Use for any change to formencoder's own code, the media encoder of the form family. Covers Android, providers, the Assistant, the dock's programs, menus and the titlebar, the Rust encoding engine in the fencoder crates under native/ (queue model, commands, settings, formats, presets, the FFmpeg planner and runner, captions, overlays, colour, previews, PyO3), the FastAPI engine service in backend/app (engine thread, bus, JSON-RPC, live socket, files, FFmpeg fetch, family bridge, publish), the agent substrate (MCP tools, consent, agent workspace, CLI, the harness skill generator), the TypeScript interface in frontend/src (store, dock, panels, Export Settings, zero-flash rules), the Tauri desktop shell and PyInstaller sidecar, CI and releases, and verification in a headless browser. Trigger on formencoder source files, a panel, command, format or preset to add, an encode bug, an MCP tool change, a desktop build, or ./formencoder scripts. Not for encoding media with formencoder (use formencoder-harness).
 ---
 
 # formencoder-skillset
@@ -16,6 +16,7 @@ Route every change to formencoder's code through this file. It maps the subsyste
 | Agent substrate | `backend/app/agent/`, `setup/agents.py`, `setup/mcp_stdio.py`, `setup/fe.py`, `.claude/skills/formencoder-harness` | `sub-skills/agent-substrate/SUB-SKILL.md` |
 | Interface | `frontend/src/` | `sub-skills/interface/SUB-SKILL.md` |
 | Desktop and release | `src-tauri/`, `setup/freeze_backend`, `setup/desktop_*`, `setup/bundle_ffmpeg.py`, `.github/workflows/` | `sub-skills/desktop-and-release/SUB-SKILL.md` |
+| Android, providers and the Assistant, the dock's programs, menus and titlebar | `android/`, `setup/build_android`, `setup/android_*.py`, `backend/formencoder_android.py`, `backend/app/services/providers.py`, `backend/app/routers/assistant.py`, `src-tauri/src/titlebar.rs`, `frontend/src/ui/titlebar.ts`, `frontend/src/ui/native-menu.ts`, `frontend/src/ui/android.ts` | `sub-skills/android-providers-menus/SUB-SKILL.md` |
 | Verification | a procedure | `sub-skills/verification/SUB-SKILL.md` |
 
 ## How the pieces depend

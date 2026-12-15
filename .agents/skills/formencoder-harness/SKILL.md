@@ -53,6 +53,7 @@ Load the sub-skill for the part of the job in front of you. For a delivery with 
 | Checking work: previews, contact sheets, verify, logs, loudness reports | `sub-skills/verification/SUB-SKILL.md` |
 | The formencoder window: panels, workspaces, opening Export Settings for the person | `sub-skills/ui-automation/SUB-SKILL.md` |
 | A known deliverable (YouTube upload, broadcast master, AS-11, DCP, social cutdowns, podcast audio, archive master, proxies...) | `sub-skills/recipes/SUB-SKILL.md` |
+| formencoder on Android, the Assistant and its providers, the agent programs and Termux, where the menus are | `sub-skills/android-providers-menus/SUB-SKILL.md` |
 
 ## Rules that hold everywhere
 
