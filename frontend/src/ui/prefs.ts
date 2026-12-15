@@ -6,6 +6,7 @@ import { Dialog } from './dialogs';
 import { el, q, setChecked, setClass, setText } from './dom';
 import { fieldControl, type FieldControl } from './fields';
 import { providersPane } from './providers-prefs';
+import { titlebarState, useDesktopTitlebar } from './titlebar';
 import { readChoice, setAccent, setIntensity, setTheme, THEMES } from './themes';
 import { toast } from './toast';
 import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_PRESETS } from './ui-scale';
@@ -116,6 +117,7 @@ export class Preferences {
       if (pg.id === 'appearance') this.appearance(pane);
       if (pg.id === 'general') pane.appendChild(el('<p class="fx-prefs-note fe-prefs-data"></p>'));
       if (pg.id === 'general') pane.appendChild(this.menuEntry());
+      if (pg.id === 'general') pane.appendChild(this.titlebarRow());
       panes.appendChild(pane);
     }
     const reset = d.button('Reset All', 'ghost', async () => {
@@ -131,6 +133,22 @@ export class Preferences {
     const row = el('<label class="fe-field fe-prefs-row fe-prefs-entry" hidden><span class="fe-field-label">Add to the applications menu (AppImage)</span><span class="fe-field-ctl"><input type="checkbox" class="fx-check" data-automation-id="preferences.desktopEntry"></span></label>');
     const box = q<HTMLInputElement>(row, 'input');
     box.addEventListener('change', () => void setEntry(box.checked).then((s) => setChecked(box, s?.enabled ?? box.checked)));
+    return row;
+  }
+
+  private titlebarRow(): HTMLElement {
+    const row = el('<label class="fe-field fe-prefs-row" hidden><span class="fe-field-label">Use the desktop\'s titlebar (the menus move to a row of their own under it)</span><span class="fe-field-ctl"><input type="checkbox" class="fx-check" data-automation-id="preferences.desktopTitlebar"></span></label>');
+    const box = q<HTMLInputElement>(row, 'input');
+    void titlebarState().then((s) => {
+      if (!s?.setting) return;
+      setChecked(box, s.desktop);
+      row.hidden = false;
+    });
+    box.addEventListener('change', () => {
+      void useDesktopTitlebar(box.checked)
+        .then((s) => setChecked(box, s?.desktop ?? box.checked))
+        .catch((e: Error) => { toast(String(e), 'error'); setChecked(box, !box.checked); });
+    });
     return row;
   }
 

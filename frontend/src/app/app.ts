@@ -22,6 +22,8 @@ import { el, escapeHtml, q, revealApp, setClass, setText } from '../ui/dom';
 import { brandMark, icon } from '../ui/icons';
 import { Keys } from '../ui/keys';
 import { MenuBar } from '../ui/menubar';
+import { NativeMenus, wantsNativeMenus } from '../ui/native-menu';
+import { bindTitlebar, windowControls } from '../ui/titlebar';
 import { Palette } from '../ui/palette';
 import { contextMenu } from '../ui/popup';
 import { Preferences } from '../ui/prefs';
@@ -59,7 +61,7 @@ class App {
       <header class="cv-titlebar fx-titlebar">
         <div class="cv-brand fx-brand" title="formencoder ${VERSION}">${brandMark()}<span class="cv-brand-name">formencoder</span></div>
         <div class="fx-menubar-host"></div>
-        <div class="fe-title-run"><span class="fe-run-dot"></span><span class="fe-run-text">Idle</span><span class="fe-run-bar"><span class="fe-bar-fill"></span></span></div>
+        <div class="fe-title-run"><span class="fe-wintitle">FormEncoder</span><span class="fe-run-dot"></span><span class="fe-run-text">Idle</span><span class="fe-run-bar"><span class="fe-bar-fill"></span></span></div>
         <div class="fx-title-tools">
           <select class="fx-select fe-ws" title="Workspace" data-automation-id="workspace.select"></select>
           <button class="cv-icon-btn" type="button" data-t="undo" title="Undo">${icon('undo', 16)}</button>
@@ -68,6 +70,7 @@ class App {
           <button class="fx-agent-cta" type="button" data-t="agent" title="Open the agent terminal">${icon('agent', 14)}<span>Agent</span></button>
           <button class="cv-icon-btn" type="button" data-t="settings" title="Preferences">${icon('settings', 16)}</button>
         </div>
+        ${windowControls()}
       </header>
       <main class="fx-main"></main>
       <footer class="cv-status fx-status"></footer>
@@ -103,6 +106,8 @@ class App {
       },
     }, (id) => this.keys.shortcutFor(id));
     q(shell, '.fx-menubar-host').appendChild(menubar.el);
+    if (wantsNativeMenus()) new NativeMenus(menubar).start();
+    bindTitlebar(shell);
     this.status = q(shell, '.fx-status');
     q(shell, '.fx-main').appendChild(this.dock.el);
     this.registerPanels();

@@ -6,6 +6,7 @@ mod engine_start;
 mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
+mod titlebar;
 mod ui_scale;
 #[cfg(windows)]
 mod win_job;
@@ -145,7 +146,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     let builder = builder.manage(desktop_entry::DesktopEntry::default());
     let app = builder
-        .invoke_handler(tauri::generate_handler![reveal::app_ready, desktop_entry_status, desktop_entry_set, ui_scale::ui_scale_get, ui_scale::ui_scale_set])
+        .invoke_handler(tauri::generate_handler![reveal::app_ready, desktop_entry_status, desktop_entry_set, ui_scale::ui_scale_get, ui_scale::ui_scale_set, titlebar::titlebar_get, titlebar::titlebar_set])
         .on_page_load(|webview, _| ui_scale::apply(webview))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -262,6 +263,8 @@ fn main() {
                             .background_color(reveal::BACKGROUND)
                             .inner_size(width, height)
                             .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
+                            .decorations(titlebar::decorated(&handle))
+                            .initialization_script(format!("window.__FORMENCODER_TITLEBAR = {:?};", titlebar::mode(&handle)))
                             .center();
                         let origin = format!("http://127.0.0.1:{found}");
                         let built = match &key {

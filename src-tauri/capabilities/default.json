@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The interface talks HTTP to its engine on loopback; through Tauri it opens native file dialogs, receives dropped files and tells the shell when its first content is painted (app_ready, allowed by the build script), and reads or turns off the AppImage's applications menu entry (desktop_entry_status, desktop_entry_set), and reads or sets the interface size, the window's page zoom (ui_scale_get, ui_scale_set).",
+  "description": "The interface talks HTTP to its engine on loopback; through Tauri it opens native file dialogs, receives dropped files and tells the shell when its first content is painted (app_ready, allowed by the build script), and reads or turns off the AppImage's applications menu entry (desktop_entry_status, desktop_entry_set), and reads or sets the interface size, the window's page zoom (ui_scale_get, ui_scale_set). On Linux and Windows the main window has no decorations: the page's titlebar minimises, maximises, closes, drags and resizes it, and on Linux reads or sets the desktop-titlebar setting (titlebar_get, titlebar_set); on macOS the page builds the global menu bar.",
   "windows": ["splash", "main"],
   "remote": {
     "urls": ["http://127.0.0.1:*"]
   },
-  "permissions": ["core:default", "dialog:default", "allow-app-ready", "allow-desktop-entry-status", "allow-desktop-entry-set", "allow-ui-scale-get", "allow-ui-scale-set", "core:webview:allow-set-webview-zoom"]
+  "permissions": ["core:default", "dialog:default", "allow-app-ready", "allow-desktop-entry-status", "allow-desktop-entry-set", "allow-ui-scale-get", "allow-ui-scale-set", "core:webview:allow-set-webview-zoom", "allow-titlebar-get", "allow-titlebar-set", "core:menu:default", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-internal-toggle-maximize", "core:window:allow-is-maximized", "core:window:allow-close", "core:window:allow-start-dragging", "core:window:allow-start-resize-dragging"]
 }

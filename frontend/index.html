@@ -74,12 +74,20 @@
   }
 })();
   </script>
+  <script>
+(function () {
+  var root = document.documentElement, mode = window.__FORMENCODER_TITLEBAR;
+  if (mode === 'own' || mode === 'desktop' || mode === 'mac') root.classList.add('tb-' + mode);
+  if (mode === 'mac') root.classList.add('has-native-menus');
+})();
+  </script>
   <link rel="stylesheet" href="/src/styles/fonts.css">
   <link rel="stylesheet" href="/src/styles/tokens.css">
   <link rel="stylesheet" href="/src/styles/base.css">
   <link rel="stylesheet" href="/src/styles/fe.css">
   <link rel="stylesheet" href="/src/styles/ext.css">
   <link rel="stylesheet" href="/src/styles/assistant.css">
+  <link rel="stylesheet" href="/src/styles/titlebar.css">
   <link rel="stylesheet" href="/src/styles/scrollbars.css">
 </head>
 <body>

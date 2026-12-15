@@ -67,12 +67,15 @@ export class MenuBar {
     window.addEventListener('blur', () => this.close());
   }
 
+  onLoad: () => void = () => undefined;
+
   private async load(): Promise<void> {
     try {
       this.rows = await this.ctx.client.call<Record<string, MenuRow[]>>('menu.bar');
     } catch {
       this.rows = {};
     }
+    this.onLoad();
   }
 
   private entries(title: string): PopupEntry[] {
@@ -98,16 +101,24 @@ export class MenuBar {
     return out;
   }
 
+  titles(): string[] {
+    return [...ORDER];
+  }
+
+  itemsFor(title: string): PopupEntry[] {
+    const before = this.extras.before?.[title] ?? [];
+    const after = this.extras.after?.[title]?.() ?? [];
+    const body = this.entries(title);
+    return [...before, ...(before.length && body.length ? ['-' as const] : []), ...body, ...(after.length && body.length ? ['-' as const] : []), ...after];
+  }
+
   show(title: string): void {
     const m = this.menus.get(title);
     if (!m) return;
     closeAllMenus();
     this.open = title;
     setClass(m.btn, 'is-open', true);
-    const before = this.extras.before?.[title] ?? [];
-    const after = this.extras.after?.[title]?.() ?? [];
-    const body = this.entries(title);
-    const items: PopupEntry[] = [...before, ...(before.length && body.length ? ['-' as const] : []), ...body, ...(after.length && body.length ? ['-' as const] : []), ...after];
+    const items = this.itemsFor(title);
     m.menu.setItems(items.length ? items : [{ label: 'The engine is not answering', enabled: false }]);
     const r = m.btn.getBoundingClientRect();
     m.menu.openUnder(r.left, r.bottom + 4);
