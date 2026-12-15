@@ -14,6 +14,7 @@ import { PresetsPanel } from '../panels/presets';
 import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { WatchPanel } from '../panels/watch';
+import { onAndroid, startAndroid } from '../ui/android';
 import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
@@ -98,7 +99,7 @@ class App {
           '-',
           { label: 'formencoder on GitHub', run: () => window.open('https://github.com/nodemode-dev/formencoder', '_blank') },
           { label: 'Report an Issue', run: () => window.open('https://github.com/nodemode-dev/formencoder/issues', '_blank') },
-          { label: 'Download formencoder’s FFmpeg (LGPL)', run: () => void ctx.client.call('ffmpeg.fetch').catch((e: Error) => toast(e.message, 'error')) },
+          ...(onAndroid() ? [] : [{ label: 'Download formencoder’s FFmpeg (LGPL)', run: () => void ctx.client.call('ffmpeg.fetch').catch((e: Error) => toast(e.message, 'error')) }]),
           '-',
           { label: 'About formencoder', run: () => void this.about() },
         ],
@@ -125,7 +126,8 @@ class App {
       { id: 'view.zoomIn', label: 'Zoom In', path: 'Window', keys: this.keys.taken('Cmd+=') ? '' : 'Cmd+=', kind: 'panel' as const, run: () => void zoomIn() },
       { id: 'view.zoomOut', label: 'Zoom Out', path: 'Window', keys: this.keys.taken('Cmd+-') ? '' : 'Cmd+-', kind: 'panel' as const, run: () => void zoomOut() },
       { id: 'view.actualSize', label: 'Actual Size', path: 'Window', keys: this.keys.taken('Cmd+0') ? '' : 'Cmd+0', kind: 'panel' as const, run: () => void zoomReset() },
-      ...INSTALLS.map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
+      ...(onAndroid() ? [] : INSTALLS).map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
+      ...(onAndroid() ? [{ id: 'agents.termux', label: 'Termux Agents', path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.termux() }] : []),
     ];
     this.keys.handlers = {
       palette: () => void this.palette.open(),
@@ -134,6 +136,7 @@ class App {
     };
     this.bindEngine();
     this.bindNativeDrop();
+    startAndroid(ctx);
     ctx.ui.on('showPanel', (id) => this.dock.show(id));
     ctx.ui.on('focusPanel', (id) => this.dock.focus(id));
     ctx.ui.on('exportSettings', (id) => void this.exportSettings.open(id));
@@ -176,7 +179,7 @@ class App {
   }
 
   private registerPanels(): void {
-    this.terminal = new TerminalPanel(ctx, { show: () => this.dock.show('terminal'), close: () => this.dock.close('terminal'), settings: () => this.dock.show('agents') });
+    this.terminal = new TerminalPanel(ctx, { show: () => this.dock.show('terminal'), close: () => this.dock.close('terminal'), settings: () => this.dock.show('agents'), providers: () => void this.prefs.open('providers') });
     this.queue = new QueuePanel(ctx);
     this.dock.register('queue', 'Queue', () => this.queue);
     this.dock.register('encoding', 'Encoding', () => new EncodingPanel(ctx));
@@ -217,9 +220,11 @@ class App {
         if (t === 'agent') {
           const r = b.getBoundingClientRect();
           contextMenu(r.left, r.bottom + 4, [
-            { label: 'Open Terminal', run: () => this.dock.show('terminal') },
-            ...INSTALLS.map(([kind, name]) => ({ label: `Start ${name}`, run: () => this.terminal.launch(kind) })),
-            { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
+            ...(onAndroid() ? [{ label: 'Termux Agents', run: () => this.terminal.termux() }] : [
+              { label: 'Open Terminal', run: () => this.dock.show('terminal') },
+              ...INSTALLS.map(([kind, name]) => ({ label: `Start ${name}`, run: () => this.terminal.launch(kind) })),
+              { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
+            ]),
             '-',
             { label: 'Assistant', run: () => this.dock.show('assistant') },
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },

@@ -1,6 +1,7 @@
 import type { Ctx } from '../app/ctx';
 import { api } from '../engine/client';
 import type { Item, Output, UiState } from '../engine/types';
+import { onAndroid, saveToDevice, shareFromDevice } from '../ui/android';
 import { formatEntries, presetEntries } from '../ui/choosers';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setDisabled, setHidden, setHtml, setStyleVar, setText, setTitle } from '../ui/dom';
@@ -378,6 +379,10 @@ export class QueuePanel implements Panel {
       { label: 'Show FFmpeg Command', run: () => void this.showCommand(id) },
       { label: 'Verify Output', enabled: done, run: () => void this.verify(id) },
       { label: 'Copy Output Path', enabled: !!o?.path, run: () => void navigator.clipboard?.writeText(o?.path ?? '').then(() => toast('Path copied')) },
+      ...(onAndroid() ? [
+        { label: 'Save a Copy to This Device...', enabled: done && !!o?.path, run: () => void saveToDevice(o?.path ?? '') },
+        { label: 'Share...', enabled: done && !!o?.path, run: () => void shareFromDevice(o?.path ?? '') },
+      ] : []),
       { label: 'Send to formcut', enabled: done && !!o?.path, run: () => void this.send('formcut', o?.path ?? '') },
       { label: 'Send to formvfx', enabled: done && !!o?.path, run: () => void this.send('formvfx', o?.path ?? '') },
       { label: 'Save Settings As Preset...', run: () => void this.ctx.invoke('preset.create', { fromOutput: id }) },

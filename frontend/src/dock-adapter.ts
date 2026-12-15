@@ -1,8 +1,11 @@
 import type { Ctx } from './app/ctx';
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockChannel, DockErrorKind, DockProgram, DockProgramStatus, DockTerminal, PtyKind, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockErrorKind, DockProgram, DockProgramStatus, DockTerminal, PtyKind, StoredChoiceState } from './dock/adapter';
 import { Dock } from './dock/dock';
 import { api, LOCAL_HEADERS, RpcFailure, windowTicket, wsUrl, type ServerEvent } from './engine/client';
+import { onAndroid } from './ui/android';
 import type { Panel } from './ui/dock';
+import { ICONS } from './ui/icons';
+import { mountTermux, TERMUX } from './ui/termux';
 import './dock/dock.css';
 import './styles/dock-tokens.css';
 
@@ -16,7 +19,10 @@ export interface PanelHost {
   show(): void;
   close(): void;
   settings(): void;
+  providers(): void;
 }
+
+const termuxTab = (host: PanelHost): DockAppTab => ({ id: TERMUX.id, label: TERMUX.label, icon: ICONS.terminal ?? '', mount: (node: HTMLElement) => mountTermux(node, () => host.providers()) });
 
 const KINDS: (PtyKind | Agy)[] = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama', 'agent'];
 const PROGRAMS: (DockProgram | Agy)[] = ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
@@ -155,7 +161,8 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
     placement: { mode: 'hosted', request: (open) => { if (open) host.show(); else host.close(); } },
     isDockChord: () => false,
     chordLabel: () => '',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'opencode', 'ollama'] }),
+    firstRun: () => !onAndroid(),
+    tabs: () => (onAndroid() ? { builtin: [], own: [termuxTab(host)] } : { builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'opencode', 'ollama'] }),
     classes: { iconButton: 'cv-icon-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'fx-select', note: 'cv-note' },
     t: (key, english) => LABELS[key] ?? english,
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -251,5 +258,11 @@ export class TerminalPanel implements Panel {
   install(kind: DockProgram | Agy): void {
     this.host.show();
     void this.dock.install(kind);
+  }
+
+  termux(): void {
+    this.host.show();
+    const tab = Array.from(this.el.querySelectorAll<HTMLElement>('.ft-dock-tab.is-app')).find((t) => t.textContent?.trim() === TERMUX.label);
+    tab?.click();
   }
 }
