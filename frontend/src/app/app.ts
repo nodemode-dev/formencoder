@@ -273,7 +273,7 @@ class App {
     ctx.client.events.on('ffmpegFetch', (ev) => setText(q(this.status, '.fe-st-ffmpeg'), `${String(ev.message)} ${Math.round(Number(ev.progress) * 100)}%`));
     ctx.store.events.on('run', (st) => {
       const f = st.ffmpeg ?? {};
-      setText(q(this.status, '.fe-st-ffmpeg'), f.found === false ? 'FFmpeg not found: set it in Preferences > Media and Hardware' : f.version ? `FFmpeg ${f.version}${f.licence ? ` (${f.licence})` : ''}${st.hardware?.length ? ` · ${st.hardware.length} hardware encoder${st.hardware.length === 1 ? '' : 's'}` : ''}` : '');
+      setText(q(this.status, '.fe-st-ffmpeg'), f.found === false ? (onAndroid() ? 'FFmpeg is not in this build of formencoder for Android, so encoding is not available' : 'FFmpeg not found: set it in Preferences > Media and Hardware') : f.version ? `FFmpeg ${f.version}${f.licence ? ` (${f.licence})` : ''}${st.hardware?.length ? ` · ${st.hardware.length} hardware encoder${st.hardware.length === 1 ? '' : 's'}` : ''}` : '');
       const c = st.counts;
       setText(q(this.status, '.fe-st-counts'), `${c.total} outputs · ${c.ready} ready · ${c.encoding} encoding · ${c.done} done${c.failed ? ` · ${c.failed} failed` : ''}`);
     });
