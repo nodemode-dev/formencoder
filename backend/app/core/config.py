@@ -26,6 +26,15 @@ HOST = os.environ.get("FORMENCODER_HOST", "127.0.0.1")
 PORT = int(os.environ.get("FORMENCODER_PORT", str(BACKEND_PORT)) or BACKEND_PORT)
 DESKTOP = os.environ.get("FORMENCODER_DESKTOP") == "1"
 FROZEN = bool(getattr(sys, "frozen", False))
+APP_ID = "formencoder"
+
+
+def on_android() -> bool:
+    return os.environ.get("FORMENCODER_PLATFORM") == "android"
+
+
+def not_on_android(what: str, instead: str = "") -> str:
+    return f"{what} is not available in formencoder for Android." + (f" {instead}" if instead else "")
 
 
 def data_dir() -> Path:
