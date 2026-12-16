@@ -28,7 +28,11 @@ formencoder is licensed under the Apache License 2.0 (`LICENSE`). It includes or
 | opentelemetry-api | a requirement of FastAPI, frozen into the engine sidecar | Apache-2.0 |
 | pywinpty (Windows only) | the terminal on Windows | MIT |
 | keyring 25.7.0, jaraco.classes, jaraco.context, jaraco.functools, more-itertools, jeepney (Linux) | keeps the key that seals the agent access choices in the system keychain, frozen into the engine sidecar | MIT |
-| SecretStorage (Linux), pywin32-ctypes (Windows), cryptography, cffi and pycparser (Linux, through SecretStorage) | keychain access for keyring | BSD-3-Clause (SecretStorage, pywin32-ctypes, pycparser), Apache-2.0 OR BSD-3-Clause (cryptography), MIT (cffi) |
+| SecretStorage (Linux), pywin32-ctypes (Windows) | keychain access for keyring | BSD-3-Clause |
+| cryptography 48.0.1, cffi and pycparser | AES-GCM for the provider keys file when no keychain answers (`backend/app/form_secrets.py`, the Form family's shared key store) and keychain access through SecretStorage on Linux, frozen into the engine sidecar | Apache-2.0 OR BSD-3-Clause (cryptography), MIT (cffi), BSD-3-Clause (pycparser) |
+| Chaquopy 17.2.0 and the CPython 3.13 runtime it embeds (with OpenSSL, SQLite, bzip2, xz and libffi) | runs the engine inside formencoder for Android | MIT (Chaquopy), PSF-2.0 (CPython), Apache-2.0 (OpenSSL), public domain (SQLite), bzip2-1.0.6, 0BSD (xz), MIT (libffi) |
+| AndroidX AppCompat, Activity and WebKit, the Kotlin standard library | the Android app's shell and its WebView | Apache-2.0 |
+| FFmpeg 7.1.5 for `aarch64-linux-android` from formai-binaries (with libopus and libvpx built in; MediaCodec through the system's `libmediandk`, not bundled) | encoding in formencoder for Android: `ffmpeg` and `ffprobe` ship as separate programs (`libffmpeg.so`, `libffprobe.so`) beside FFmpeg's shared libraries in the APK's native library folder, fetched when the APK is built and checked against `src-tauri/binaries/ffmpeg-licence.json`, never linked | LGPL-2.1-or-later; the APK's `THIRD-PARTY-NOTICES.txt` carries the licence texts and the written offer of source |
 | PyInstaller (build only) | freezing the engine sidecar | GPL-2.0 with the bootloader exception, which permits distributing the frozen program under its own licence |
 | pytest 9.1.1 (with iniconfig, packaging, pluggy, pygments) and httpx 0.28.1 | runs `backend/tests` in CI (`backend/requirements-test.txt`); never installed in the app | MIT (pytest, iniconfig, pluggy), Apache-2.0 OR BSD-2-Clause (packaging), BSD-2-Clause (pygments), BSD-3-Clause (httpx) |
 | Playwright 1.63.0 (Python) and its Chromium | runs the window smoke in `frontend/tests/window` in CI; never installed in the app | Apache-2.0 |
@@ -64,6 +68,8 @@ The release build runs `python setup/install_tools.py --stage --keep-going`. Wit
 ## FFmpeg source offer
 
 The FFmpeg in formencoder's desktop bundles is the unmodified 7.1.5 release (`https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz`, SHA-256 in `src-tauri/binaries/ffmpeg-licence.json`), configured with `--disable-gpl --disable-nonfree --disable-version3`. The record lists every library compiled into it with its source URL and checksum, and each target's configure line. Every GitHub release of formencoder attaches that exact FFmpeg source tarball beside the bundles. To replace it, put another `ffmpeg` and `ffprobe` in a folder and choose that folder in Preferences (`ffmpegDir`) or set `FORMENCODER_FFMPEG_DIR`; formencoder uses whichever FFmpeg it is given.
+
+The Android app's FFmpeg is built from the same tarball, with libopus and libvpx, by formai-binaries' `build/android.sh` for `aarch64-linux-android`. The formai-binaries release that carries it holds the source as assets for at least three years after the last distribution of the build; if it cannot be reached, write through https://github.com/nodemode-dev/formai-binaries/issues and the source will be sent for no more than the cost of distribution. FFmpeg's libraries are separate `.so` files in the app's native library folder and can be replaced with your own build. The APK's `THIRD-PARTY-NOTICES.txt` repeats this offer with `LGPL-2.1.txt`.
 
 ## OpenH264
 

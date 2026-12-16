@@ -35,6 +35,8 @@ def models_folder() -> Path:
 
 
 def fetch(name: str, report: Callable[[float, str], None] | None = None, folder: Path | None = None) -> dict:
+    if os.environ.get("FORMENCODER_PLATFORM") == "android":
+        raise ValueError("Speech to text is not available in formencoder for Android: whisper.cpp is a delivery tool that runs on a computer")
     if name not in MODELS:
         raise ValueError(f"no speech model {name!r}; choose from {', '.join(MODELS)}")
     size, digest = MODELS[name]

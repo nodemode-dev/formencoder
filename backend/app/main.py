@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import mimetypes
 import os
 from contextlib import asynccontextmanager
@@ -14,19 +15,24 @@ from .core.security import LocalOnly
 from .core.window_key import WindowKeyGuard
 from .engine import rpc as engine_rpc
 from .engine.host import host
-from .routers import agents, extensions, files, hooks, live, mcp, rpc, system, terminal
+from .routers import agents, assistant, extensions, files, hooks, live, mcp, rpc, system, terminal
+from .services import providers
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 
-ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router)
+ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router, assistant.router)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     loop = asyncio.get_running_loop()
     window_key.write_agent_key(config.data_dir())
+    try:
+        providers.start_keys()
+    except providers.ProviderError as exc:
+        logging.getLogger("formencoder").warning("saved provider keys cannot be used: %s", exc)
     await loop.run_in_executor(None, host.start, loop)
     await loop.run_in_executor(None, engine_rpc.query_ids)
     try:
@@ -52,7 +58,7 @@ async def lifespan(app: FastAPI):
         except OSError:
             pass
     fetching = None
-    if host.available and os.environ.get("FORMENCODER_FFMPEG_AUTO", "1") != "0" and await loop.run_in_executor(None, engine_rpc.ffmpeg_missing):
+    if host.available and not config.on_android() and os.environ.get("FORMENCODER_FFMPEG_AUTO", "1") != "0" and await loop.run_in_executor(None, engine_rpc.ffmpeg_missing):
         fetching = asyncio.create_task(engine_rpc.fetch_ffmpeg())
         fetching.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
     yield

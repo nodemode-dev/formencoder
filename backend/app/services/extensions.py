@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from .. import __version__
 from . import formext_host as fx
+from . import formportal_paths
 
 PRODUCT = "formencoder"
 APP = "FormEncoder"
@@ -26,7 +27,7 @@ _cache: dict = {"key": None, "list": []}
 
 
 def current(force: bool = False) -> list[fx.Extension]:
-    root = fx.portal_root()
+    root = formportal_paths.portal_root()
     key = (str(root), fx.stamp(PRODUCT, root))
     with _lock:
         if force or _cache["key"] != key:
@@ -36,7 +37,7 @@ def current(force: bool = False) -> list[fx.Extension]:
 
 
 def stamp() -> list[float]:
-    return list(fx.stamp(PRODUCT))
+    return list(fx.stamp(PRODUCT, formportal_paths.portal_root()))
 
 
 def listing(force: bool = False) -> dict:
@@ -46,7 +47,7 @@ def listing(force: bool = False) -> dict:
         "app": APP,
         "appVersion": __version__,
         "api": fx.API,
-        "root": str(fx.portal_root()),
+        "root": str(formportal_paths.portal_root()),
         "stamp": stamp(),
         "manage": MANAGE,
         "extensions": [e.public(BASE) for e in exts],

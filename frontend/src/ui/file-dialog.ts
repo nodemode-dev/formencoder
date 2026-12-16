@@ -34,7 +34,29 @@ async function nativePick(o: PickOptions): Promise<string[] | null> {
   return Array.isArray(p) ? p : [p];
 }
 
+function devicePick(o: PickOptions): Promise<string[] | null> {
+  return new Promise((done) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = !!o.multiple;
+    if (o.extensions?.length) input.accept = o.extensions.map((e) => `.${e}`).join(',');
+    input.addEventListener('change', () => {
+      const files = Array.from(input.files ?? []);
+      if (!files.length) {
+        done(null);
+        return;
+      }
+      const form = new FormData();
+      for (const f of files) form.append('files', f, f.name);
+      api<{ paths: string[] }>('/api/fs/upload', { method: 'POST', body: form }).then((r) => done(r.paths), () => done(null));
+    });
+    input.addEventListener('cancel', () => done(null));
+    input.click();
+  });
+}
+
 export async function pickFiles(o: PickOptions): Promise<string[] | null> {
+  if (o.mode === 'open' && document.documentElement.dataset.platform === 'android') return devicePick(o);
   if (isTauri()) {
     try {
       return await nativePick(o);

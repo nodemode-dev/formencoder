@@ -108,6 +108,8 @@ def install(archive: Path, files: list[dict], folder: Path) -> int:
 
 
 def fetch(report: Callable[[float, str], None]) -> dict:
+    if os.environ.get("FORMENCODER_PLATFORM") == "android":
+        raise ValueError("FFmpeg ships inside formencoder for Android, so nothing is downloaded; Android runs no program the app downloads")
     data = record()
     if not data:
         raise ValueError("the pinned FFmpeg record (ffmpeg-licence.json) is missing, so a download could not be checked")

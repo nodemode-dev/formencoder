@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..core import config
+from ..services import formportal_paths
 
 
 def _platform_data(app: str) -> Path:
@@ -107,7 +108,24 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+PORTAL_CHANNELS = ("stable", "beta", "nightly")
+PORTAL_DEPTH = 5
+
+
+def _engine_under(folder: Path, exe: str) -> Path | None:
+    if not folder.is_dir():
+        return None
+    for root, dirs, files in os.walk(folder):
+        if exe in files:
+            return Path(root) / exe
+        if len(Path(root).relative_to(folder).parts) >= PORTAL_DEPTH:
+            dirs.clear()
+    return None
+
+
 def engine_command(app: str) -> list[str] | None:
+    if config.on_android():
+        return None
     env = os.environ.get(f"{app.upper()}_ENGINE", "").strip()
     if env:
         return shlex.split(env, posix=os.name != "nt")
@@ -115,6 +133,10 @@ def engine_command(app: str) -> list[str] | None:
     found = shutil.which(exe)
     if found:
         return [found]
+    for folder in [formportal_paths.install_path(app, channel) for channel in PORTAL_CHANNELS] + [formportal_paths.apps_folder(app) / app]:
+        hit = _engine_under(folder, exe) if folder else None
+        if hit:
+            return [str(hit)]
     places: list[Path] = []
     if sys.platform == "darwin":
         places += [Path("/Applications") / f"{app}.app" / "Contents" / "MacOS" / exe, Path.home() / "Applications" / f"{app}.app" / "Contents" / "MacOS" / exe]
@@ -133,7 +155,7 @@ def engine_command(app: str) -> list[str] | None:
 def start_headless(app: str, wait: float = 90.0) -> dict:
     cmd = engine_command(app)
     if not cmd:
-        raise ValueError(f"{app} is not running and its engine was not found (looked for {app}-engine on the PATH and in the usual install folders; {app.upper()}_ENGINE names it)")
+        raise ValueError(f"{app} is not running and its engine was not found (looked for {app}-engine on the PATH, in FormPortal's apps folder and in the usual install folders; {app.upper()}_ENGINE names it)")
     log = config.sub("logs") / f"{app}-engine.log"
     port = 0 if APPS[app]["records"] else _free_port()
     env = {**os.environ, f"{app.upper()}_PORT": str(port)}
@@ -175,6 +197,8 @@ def _need(app: str) -> dict:
     if not where["running"]:
         if os.environ.get("FORMENCODER_FAMILY_HEADLESS", "1") != "0" and engine_command(app):
             return start_headless(app)
+        if config.on_android():
+            raise ValueError(f"{app} is not running on this device (looked at port {APPS[app]['port']}); formencoder for Android cannot start another app's engine, so open {app} and retry")
         raise ValueError(f"{app} is not running on this computer (looked at its engine record and port {APPS[app]['port']}) and its engine was not found to start it; open {app} and retry")
     return where
 

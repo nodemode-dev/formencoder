@@ -1,0 +1,21 @@
+.fe-win-ctl { display: none; align-items: stretch; align-self: stretch; }
+.fe-wintitle { display: none; color: var(--text-primary); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; }
+.fe-win-btn { display: inline-flex; align-items: center; justify-content: center; width: 46px; border: 0; background: transparent; color: var(--text-secondary); cursor: default; }
+.fe-win-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.fe-win-btn.is-close:hover { background: var(--danger-fill); color: var(--text-on-accent); }
+.fe-win-btn .fe-win-restore, .fe-win-btn.is-max .fe-win-max { display: none; }
+.fe-win-btn.is-max .fe-win-restore { display: inline-flex; }
+.tb-own .cv-titlebar { grid-template-columns: auto auto minmax(0, 1fr) auto auto; padding-right: 0; }
+.tb-own .fe-win-ctl { display: flex; }
+.tb-own .fe-wintitle { display: inline; }
+.fe-win-edges { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-chrome); }
+.tb-desktop .fe-win-edges, .tb-mac .fe-win-edges { display: none; }
+.fe-win-edge { position: absolute; pointer-events: auto; }
+.fe-win-edge.is-north { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.fe-win-edge.is-south { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.fe-win-edge.is-east { top: 8px; bottom: 8px; right: 0; width: 4px; cursor: ew-resize; }
+.fe-win-edge.is-west { top: 8px; bottom: 8px; left: 0; width: 4px; cursor: ew-resize; }
+.fe-win-edge.is-northeast { top: 0; right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.fe-win-edge.is-northwest { top: 0; left: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.fe-win-edge.is-southeast { bottom: 0; right: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.fe-win-edge.is-southwest { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }

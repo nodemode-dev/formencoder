@@ -13,6 +13,8 @@ __pycache__/
 !.env.example
 src-tauri/target/
 src-tauri/gen/
+src-tauri/permissions/
+release-dist/
 assets/icon_src/out/
 assets/icon_src/R_*
 build/tools-src/

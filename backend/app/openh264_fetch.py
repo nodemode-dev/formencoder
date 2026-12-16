@@ -45,6 +45,8 @@ def tools_folder() -> Path:
 
 
 def fetch(report: Callable[[float, str], None] | None = None, folder: Path | None = None) -> dict:
+    if os.environ.get("FORMENCODER_PLATFORM") == "android":
+        raise ValueError("OpenH264 is not available in formencoder for Android: Android loads no library the app downloads. H.264 uses the device's own encoder there, when it has one")
     triple = host_triple()
     if triple not in PINS:
         raise ValueError(f"Cisco publishes no OpenH264 {VERSION} binary for {triple}")

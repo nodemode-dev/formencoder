@@ -1,0 +1,25 @@
+:root[data-platform="android"] .fx-menubar-host { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+:root[data-platform="android"] .fx-menubar-host::-webkit-scrollbar { display: none; }
+:root[data-platform="android"] .cv-menubar { flex-wrap: nowrap; width: max-content; }
+:root[data-platform="android"] .cv-menu-btn { flex: none; }
+:root[data-platform="android"] .fe-termux { display: grid; gap: var(--space-2); padding: var(--space-3); overflow-y: auto; height: 100%; }
+:root[data-platform="android"] .fe-termux-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+:root[data-platform="android"] .fe-termux-agents { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; }
+:root[data-platform="android"] .fe-termux-steps { padding-left: 1.4em; color: var(--text-secondary); font-size: var(--fs-12); }
+:root[data-platform="android"] .fe-termux-said { min-height: 1lh; color: var(--text-primary); font-size: var(--fs-12); }
+
+:root[data-form="tablet"], :root[data-form="phone"] { --cv-titlebar-h: 48px; --ctl-md: 36px; --ctl: 40px; }
+:root[data-form="tablet"] .cv-menu-btn, :root[data-form="phone"] .cv-menu-btn { height: 40px; padding: 0 var(--space-3); font-size: var(--fs-13); }
+:root[data-form="tablet"] .cv-icon-btn, :root[data-form="phone"] .cv-icon-btn { min-width: 40px; min-height: 40px; }
+:root[data-form="tablet"] .cv-btn, :root[data-form="phone"] .cv-btn { min-height: 40px; }
+
+:root[data-form="phone"] .cv-app { grid-template-rows: auto minmax(0, 1fr) var(--cv-status-h); }
+:root[data-form="phone"] .cv-titlebar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 48px 44px; }
+:root[data-form="phone"] .fx-menubar-host { grid-column: 1 / -1; grid-row: 2; }
+:root[data-form="phone"] .fe-title-run { min-width: 0; overflow: hidden; }
+:root[data-form="phone"] .fe-ws { display: none; }
+:root[data-form="phone"] .fx-dock { display: flex; flex-direction: column; overflow-y: auto; }
+:root[data-form="phone"] .fx-dock > .fx-split { display: none; }
+:root[data-form="phone"] .fx-dock > .fx-area { flex: none; min-height: 72vh; }
+:root[data-form="phone"] .fx-dock > .fx-area[data-area="center"] { order: -1; }
+:root[data-form="phone"] .fx-dock > .fx-area:empty { display: none; }

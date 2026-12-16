@@ -143,7 +143,7 @@ pub fn rate_str(fps: f64) -> String {
     fmt_g(fps)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn available_memory() -> Option<u64> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
     let line = text.lines().find(|l| l.starts_with("MemAvailable:"))?;
@@ -168,7 +168,7 @@ pub fn available_memory() -> Option<u64> {
     if unsafe { GlobalMemoryStatusEx(&mut st) } != 0 { Some(st.ullAvailPhys) } else { None }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", windows)))]
 pub fn available_memory() -> Option<u64> {
     None
 }

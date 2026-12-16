@@ -1,6 +1,7 @@
 import { api, type ServerEvent } from '../engine/client';
 import type { Approval } from '../engine/types';
 import { AgentsPanel } from '../panels/agents';
+import { AssistantPanel, type WindowCommand } from '../panels/assistant';
 import { Extensions } from '../ext/extensions';
 import { EncodingPanel } from '../panels/encoding';
 import { ExtensionsPanel } from '../panels/extensions';
@@ -13,6 +14,7 @@ import { PresetsPanel } from '../panels/presets';
 import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { WatchPanel } from '../panels/watch';
+import { onAndroid, startAndroid } from '../ui/android';
 import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
@@ -21,6 +23,8 @@ import { el, escapeHtml, q, revealApp, setClass, setText } from '../ui/dom';
 import { brandMark, icon } from '../ui/icons';
 import { Keys } from '../ui/keys';
 import { MenuBar } from '../ui/menubar';
+import { NativeMenus, wantsNativeMenus } from '../ui/native-menu';
+import { bindTitlebar, windowControls } from '../ui/titlebar';
 import { Palette } from '../ui/palette';
 import { contextMenu } from '../ui/popup';
 import { Preferences } from '../ui/prefs';
@@ -33,7 +37,7 @@ import { VERSION } from '../version';
 import { ctx } from './ctx';
 
 const WS_MAP: Record<string, string> = { Default: 'Default', Encoding: 'Encoding', Ingest: 'Ingest', Agent: 'Agent', Minimal: 'Minimal' };
-const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const;
+const INSTALLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['grok', 'Grok Build'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['ollama', 'Ollama']] as const;
 
 class App {
   private readonly dock = new Dock();
@@ -58,7 +62,7 @@ class App {
       <header class="cv-titlebar fx-titlebar">
         <div class="cv-brand fx-brand" title="formencoder ${VERSION}">${brandMark()}<span class="cv-brand-name">formencoder</span></div>
         <div class="fx-menubar-host"></div>
-        <div class="fe-title-run"><span class="fe-run-dot"></span><span class="fe-run-text">Idle</span><span class="fe-run-bar"><span class="fe-bar-fill"></span></span></div>
+        <div class="fe-title-run"><span class="fe-wintitle">FormEncoder</span><span class="fe-run-dot"></span><span class="fe-run-text">Idle</span><span class="fe-run-bar"><span class="fe-bar-fill"></span></span></div>
         <div class="fx-title-tools">
           <select class="fx-select fe-ws" title="Workspace" data-automation-id="workspace.select"></select>
           <button class="cv-icon-btn" type="button" data-t="undo" title="Undo">${icon('undo', 16)}</button>
@@ -67,6 +71,7 @@ class App {
           <button class="fx-agent-cta" type="button" data-t="agent" title="Open the agent terminal">${icon('agent', 14)}<span>Agent</span></button>
           <button class="cv-icon-btn" type="button" data-t="settings" title="Preferences">${icon('settings', 16)}</button>
         </div>
+        ${windowControls()}
       </header>
       <main class="fx-main"></main>
       <footer class="cv-status fx-status"></footer>
@@ -94,7 +99,7 @@ class App {
           '-',
           { label: 'formencoder on GitHub', run: () => window.open('https://github.com/nodemode-dev/formencoder', '_blank') },
           { label: 'Report an Issue', run: () => window.open('https://github.com/nodemode-dev/formencoder/issues', '_blank') },
-          { label: 'Download formencoder’s FFmpeg (LGPL)', run: () => void ctx.client.call('ffmpeg.fetch').catch((e: Error) => toast(e.message, 'error')) },
+          ...(onAndroid() ? [] : [{ label: 'Download formencoder’s FFmpeg (LGPL)', run: () => void ctx.client.call('ffmpeg.fetch').catch((e: Error) => toast(e.message, 'error')) }]),
           '-',
           { label: 'About formencoder', run: () => void this.about() },
         ],
@@ -102,6 +107,8 @@ class App {
       },
     }, (id) => this.keys.shortcutFor(id));
     q(shell, '.fx-menubar-host').appendChild(menubar.el);
+    if (wantsNativeMenus()) new NativeMenus(menubar).start();
+    bindTitlebar(shell);
     this.status = q(shell, '.fx-status');
     q(shell, '.fx-main').appendChild(this.dock.el);
     this.registerPanels();
@@ -119,7 +126,8 @@ class App {
       { id: 'view.zoomIn', label: 'Zoom In', path: 'Window', keys: this.keys.taken('Cmd+=') ? '' : 'Cmd+=', kind: 'panel' as const, run: () => void zoomIn() },
       { id: 'view.zoomOut', label: 'Zoom Out', path: 'Window', keys: this.keys.taken('Cmd+-') ? '' : 'Cmd+-', kind: 'panel' as const, run: () => void zoomOut() },
       { id: 'view.actualSize', label: 'Actual Size', path: 'Window', keys: this.keys.taken('Cmd+0') ? '' : 'Cmd+0', kind: 'panel' as const, run: () => void zoomReset() },
-      ...INSTALLS.map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
+      ...(onAndroid() ? [] : INSTALLS).map(([kind, name]) => ({ id: `agents.install.${kind}`, label: `Install ${name}`, path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.install(kind) })),
+      ...(onAndroid() ? [{ id: 'agents.termux', label: 'Termux Agents', path: 'Agents', keys: '', kind: 'panel' as const, run: () => this.terminal.termux() }] : []),
     ];
     this.keys.handlers = {
       palette: () => void this.palette.open(),
@@ -128,6 +136,7 @@ class App {
     };
     this.bindEngine();
     this.bindNativeDrop();
+    startAndroid(ctx);
     ctx.ui.on('showPanel', (id) => this.dock.show(id));
     ctx.ui.on('focusPanel', (id) => this.dock.focus(id));
     ctx.ui.on('exportSettings', (id) => void this.exportSettings.open(id));
@@ -170,7 +179,7 @@ class App {
   }
 
   private registerPanels(): void {
-    this.terminal = new TerminalPanel(ctx, { show: () => this.dock.show('terminal'), close: () => this.dock.close('terminal'), settings: () => this.dock.show('agents') });
+    this.terminal = new TerminalPanel(ctx, { show: () => this.dock.show('terminal'), close: () => this.dock.close('terminal'), settings: () => this.dock.show('agents'), providers: () => void this.prefs.open('providers') });
     this.queue = new QueuePanel(ctx);
     this.dock.register('queue', 'Queue', () => this.queue);
     this.dock.register('encoding', 'Encoding', () => new EncodingPanel(ctx));
@@ -183,6 +192,17 @@ class App {
     this.dock.register('terminal', 'Terminal', () => this.terminal);
     this.dock.register('agents', 'Agents', () => new AgentsPanel(ctx));
     this.dock.register('extensions', 'Extensions', () => new ExtensionsPanel(ctx, this.extensions));
+    this.dock.register('assistant', 'Assistant', () => new AssistantPanel(ctx, () => this.windowCommands(), () => void this.prefs.open('providers')));
+  }
+
+  private windowCommands(): WindowCommand[] {
+    return [
+      ...this.dock.panelIds().filter((id) => id !== 'assistant').map((id) => ({ id: `panel.${id}`, title: `Show ${this.dock.titleOf(id)}`, run: () => this.dock.show(id) })),
+      ...Object.keys(WORKSPACES).map((name) => ({ id: `workspace.${name.toLowerCase()}`, title: `${name} Workspace`, run: () => this.dock.switchTo(name) })),
+      { id: 'view.zoomIn', title: 'Zoom In', run: () => void zoomIn() },
+      { id: 'view.zoomOut', title: 'Zoom Out', run: () => void zoomOut() },
+      { id: 'view.actualSize', title: 'Actual Size', run: () => void zoomReset() },
+    ];
   }
 
   private buildTitleTools(shell: HTMLElement): void {
@@ -200,14 +220,13 @@ class App {
         if (t === 'agent') {
           const r = b.getBoundingClientRect();
           contextMenu(r.left, r.bottom + 4, [
-            { label: 'Open Terminal', run: () => this.dock.show('terminal') },
-            { label: 'Start Claude Code', run: () => this.terminal.launch('claude') },
-            { label: 'Start Codex', run: () => this.terminal.launch('codex') },
-            { label: 'Start Cursor', run: () => this.terminal.launch('cursor') },
-            { label: 'Start Antigravity', run: () => this.terminal.launch('antigravity') },
-            { label: 'Start Grok', run: () => this.terminal.launch('grok') },
-            { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
+            ...(onAndroid() ? [{ label: 'Termux Agents', run: () => this.terminal.termux() }] : [
+              { label: 'Open Terminal', run: () => this.dock.show('terminal') },
+              ...INSTALLS.map(([kind, name]) => ({ label: `Start ${name}`, run: () => this.terminal.launch(kind) })),
+              { label: 'Install', children: () => INSTALLS.map(([kind, name]) => ({ label: `Install ${name}`, run: () => this.terminal.install(kind) })) },
+            ]),
             '-',
+            { label: 'Assistant', run: () => this.dock.show('assistant') },
             { label: 'Agent Workspace Layout', run: () => this.dock.switchTo('Agent') },
             { label: 'Agent Activity and Setup', run: () => this.dock.show('agents') },
           ]);
@@ -254,7 +273,7 @@ class App {
     ctx.client.events.on('ffmpegFetch', (ev) => setText(q(this.status, '.fe-st-ffmpeg'), `${String(ev.message)} ${Math.round(Number(ev.progress) * 100)}%`));
     ctx.store.events.on('run', (st) => {
       const f = st.ffmpeg ?? {};
-      setText(q(this.status, '.fe-st-ffmpeg'), f.found === false ? 'FFmpeg not found: set it in Preferences > Media and Hardware' : f.version ? `FFmpeg ${f.version}${f.licence ? ` (${f.licence})` : ''}${st.hardware?.length ? ` · ${st.hardware.length} hardware encoder${st.hardware.length === 1 ? '' : 's'}` : ''}` : '');
+      setText(q(this.status, '.fe-st-ffmpeg'), f.found === false ? (onAndroid() ? 'FFmpeg is not in this build of formencoder for Android, so encoding is not available' : 'FFmpeg not found: set it in Preferences > Media and Hardware') : f.version ? `FFmpeg ${f.version}${f.licence ? ` (${f.licence})` : ''}${st.hardware?.length ? ` · ${st.hardware.length} hardware encoder${st.hardware.length === 1 ? '' : 's'}` : ''}` : '');
       const c = st.counts;
       setText(q(this.status, '.fe-st-counts'), `${c.total} outputs · ${c.ready} ready · ${c.encoding} encoding · ${c.done} done${c.failed ? ` · ${c.failed} failed` : ''}`);
     });

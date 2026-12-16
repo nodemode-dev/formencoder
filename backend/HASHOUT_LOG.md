@@ -579,3 +579,47 @@ Refers to `src-tauri/src/ui_scale.rs` (new, the family's file), `src-tauri/src/m
 Refers to `setup/notices_python.py` (imports) · kind: fix · logged: 0.15.0 · 2026-12-11
 
 - Why: `python3 setup/notices.py --check` stopped at import with `AttributeError: module 'email' has no attribute 'message'`: the module imported `email` and named `email.message.Message` in a signature, which works only when something else has already imported the submodule (as the test run does). It now imports `email.message`; `email.message_from_bytes` still comes with it. The check passes: "third-party notices cover everything that ships".
+
+## The shell's own titlebar on Linux and Windows (0.17.0)
+
+Refers to `src-tauri/src/titlebar.rs` (new), `src-tauri/src/main.rs`, `src-tauri/build.rs` `APP_COMMANDS`, `src-tauri/capabilities/default.json` · kind: feat · logged: 0.17.0 · 2026-12-15
+
+- Contract C4 (discussion #43). The main window is built with `decorations(titlebar::decorated(handle))`: false on Linux and Windows, true on macOS (traffic lights, global menu bar) and on Linux when `titlebar.json` in the config folder says `{"desktop": true}`. The file is read before the window is built, so the window never changes after it shows; `titlebar_set` writes it and redecorates the open window. `window.__FORMENCODER_TITLEBAR` (`own`, `desktop`, `mac`) reaches the page by an initialization script.
+- The capability adds `titlebar_get`, `titlebar_set`, `core:menu:default` (the macOS menu bar the page builds) and the window actions the page's titlebar uses: minimise, toggle maximise, internal toggle maximise (double-click on the drag region), is maximised, close, start dragging, start resize dragging.
+- Checked: `cargo check --locked` in `src-tauri` with a placeholder sidecar and the built interface. Not run: the desktop app on any system.
+
+## FormPortal's folders read as FormPortal reads them (0.17.0)
+
+Refers to `app/services/formportal_paths.py` (new, the suite's copy), `app/services/extensions.py`, `app/engine/family.py` · kind: feat · logged: 0.17.0 · 2026-12-15
+
+- Contract C1. `formportal_paths.py` is FormPDF's file unchanged: `portal_root()`, `apps_folder(product)` (the app's own folder in `preferences.json`, then `apps_folder`, then `<root>/apps`), `install_path(product, channel)` from `installed.json`.
+- The extension service passes that root to `formext_host.py`, which stays the Form Extension Contract kit's vendored copy, unchanged.
+- `family.engine_command` looks for `formcut-engine`, `formvfx-engine` and the rest in FormPortal's recorded installs (stable, beta, nightly) and in its apps folder (five levels deep, so a macOS bundle's `Contents/MacOS` is found) after the PATH and before the old install folders.
+
+## Providers, keys and the Assistant (0.17.0)
+
+Refers to `app/services/providers.py`, `app/form_secrets.py` (the suite's key store, unchanged), `app/routers/assistant.py`, `app/main.py` · kind: feat · logged: 0.17.0 · 2026-12-15
+
+- Contract C2. The providers and the Assistant switch live in `settings.json` in the data folder (0600), not in the engine's `preferences.json`: agents reach `prefs.set` through MCP, and a provider's address decides where its key is sent, so these settings change only through the window-key routes (`/api/providers*`, each calling `window_key.require`).
+- Keys: `form_secrets.configure("formencoder", data_dir)` once at start (Android passes the Keystore-unwrapped key instead). The keychain first; with none, `secrets.sealed` (AES-GCM, 0600) with its key under `~/.config/formencoder`. A key that cannot be read is reported in Preferences, never treated as absent. No key goes to a log, an environment or any address but its provider's; a key goes over plain http only to this computer.
+- `cryptography` is now pinned (48.0.1, the last with an Intel Mac wheel, so one pin serves every platform) in `requirements.txt` and `requirements_macos.txt`. It already shipped on Linux through SecretStorage. `THIRD-PARTY-NOTICES.txt`'s Python sections were regenerated from the installed venv with `setup/notices.py`'s own functions; the other sections are unchanged, and `--check` passes.
+- The Assistant offers every engine command except destructive and open-world ones and the `prefs`, `shortcuts`, `settings` and `plugin` families, run through `engine_rpc.execute` with source `assistant` (so `window_only` still guards the window's preferences), and the window's own commands, which the window runs and reports back. Sixteen model steps at most per question.
+
+## OpenCode, Ollama and Grok Build in the dock (0.17.0)
+
+Refers to `app/services/agent_extra.py` (new), `app/services/agent_programs.py`, `app/routers/terminal.py`, `app/agent/workspace.py`, `tests/test_dock_engine.py`, `tests/test_dock_module.py` · kind: feat · logged: 0.17.0 · 2026-12-15
+
+- Contract C3. The shared finder (`agent_lookup.py` 1.2.0) is hash-locked, so `agent_extra.register` adds OpenCode and Ollama with the finder's own `register` and renames Grok's title to Grok Build at run time.
+- OpenCode tabs: OpenCode reads `opencode.json` from its working folder, so the tab's own folder gets one with the `formencoder_tab` entry under `mcp` (type `local`, the token in `environment`), written 0600 and taken out when the tab closes. A first prompt is typed into OpenCode and Ollama tabs once they are ready, never passed as an argument.
+- Ollama tabs run `ollama run` with the model chosen for the Ollama provider, else the first model `ollama list` names, else `ollama list`. The status says when an Ollama server answers at the provider's address even without the program.
+- The two dock tests that list the programs and the dock manifest test were updated to the new list and the Grok Build title, as this release changes them on purpose.
+
+## The engine on Android (0.17.0)
+
+Refers to `formencoder_android.py` (new), `app/core/config.py` (`on_android`, `not_on_android`, `FORMENCODER_NOTICES`), `app/ffmpeg_fetch.py`, `app/openh264_fetch.py`, `app/model_fetch.py`, `app/routers/terminal.py`, `app/engine/family.py`, `requirements_android.txt` (new) · kind: feat · logged: 0.17.0 · 2026-12-15
+
+- Contract C5, group A. `formencoder_android.start(home, native, key)` sets the environment, configures the key store with the Android key, serves on a free loopback port with uvicorn (h11, wsproto) on a thread, and returns the address, the window key and `/mcp` on three lines.
+- What Android cannot do says so in one wording (`config.not_on_android`): terminal tabs and the desktop agent programs (no PTY or child shells in the app; Termux instead), FFmpeg, OpenH264 and speech model downloads (Android runs nothing an app downloads; FFmpeg ships in the APK), starting another app's engine (it is still found on its port when that app is open).
+- `requirements_android.txt` pins `fe-core` to the release version, built by `setup/android_wheels.py`; it is one of the version sites.
+- BUILD_NOTES.md stays out of the tree, as CLAUDE.md says (planning documents ship in the planning sidecar); this release's build notes are these entries and `android/HASHOUT_LOG.md`.
+- Checked here: `formencoder_android.start` on this Linux host with an empty native folder served `/api/health` with the core loaded, `/api/terminal/status` answered unavailable, every agent program said it is not available on Android, the key store said the Keystore holds its key, and `stop()` ended the server.

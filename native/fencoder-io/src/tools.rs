@@ -71,6 +71,12 @@ pub fn get(id: &str) -> Option<&'static Tool> {
 pub fn require(program: &str, purpose: &str) -> Res<PathBuf> {
     find(program).ok_or_else(|| {
         let owner = TOOLS.iter().find(|t| t.programs.contains(&program));
+        if cfg!(target_os = "android") {
+            return match owner {
+                Some(t) => format!("{purpose} needs {program} from {} {}, which formencoder for Android does not carry; use formencoder on a computer for it", t.label, t.version),
+                None => format!("{purpose} needs {program}, which formencoder for Android does not carry; use formencoder on a computer for it"),
+            };
+        }
         match owner {
             Some(t) => format!("{purpose} needs {program} from {} {} ({}), which is not installed; run ./formencoder install-tools {} or put {program} on the PATH", t.label, t.version, t.licence, t.id),
             None => format!("{purpose} needs {program}, which is not installed"),
