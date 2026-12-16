@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.17.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- Android: the app now carries its FFmpeg, so encoding works on the device; before, the build found no Android FFmpeg to put in the app.
+- Licences: the FFmpeg notices name the release FormEncoder now uses, 7.1.5-3, and list the libraries it carries on Linux and the hardware headers built into it on Windows and Linux.
+
 ## v0.17.0 · 2026-12-15
 
 FormEncoder for Android, language model providers and an Assistant, OpenCode and Ollama beside the other agent programs, and FormEncoder's own titlebar on Linux and Windows.
