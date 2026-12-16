@@ -1,4 +1,4 @@
-fe-core==0.17.1
+fe-core==0.17.2
 fastapi==0.142.3
 starlette==1.10.0
 pydantic==2.14.4
