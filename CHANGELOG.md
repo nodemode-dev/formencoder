@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.17.2 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- The Android app builds again: the build fetches Android's Python runtime from a second source when the first is busy, and checks that both serve the same file.
+
 ## v0.17.1 · 2026-12-16
 
 A small fix release.

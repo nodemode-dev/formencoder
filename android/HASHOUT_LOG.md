@@ -2,6 +2,10 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## The Chaquopy runtime has a second source and a pinned hash · 0.17.2 (../setup/android_wheels.py TARGET_URLS, target, runtime)
+
+- In the first suite release run, 37 Android builds fetched the same Chaquopy runtime zip from Maven Central at once, and Maven Central answered 429 Too Many Requests, so FormEncoder's APK was not built. `target()` now tries Maven Central and then Google's mirror of it, which serves the identical file, and refuses either copy unless its SHA-256 matches the one pinned for Chaquopy's Python 3.13.16-0.
+
 ## The FFmpeg record names 7.1.5-3, with the Android build · 0.17.1 (../src-tauri/binaries/, ../THIRD-PARTY-NOTICES.txt)
 
 - formai-binaries published `ffmpeg-7.1.5-3`: the four desktop archives of 7.1.5-2 byte for byte under new names, plus `aarch64-linux-android`. As `.docs/BRANCHING.md` says, `src-tauri/binaries/ffmpeg-licence.json` and `THIRD-PARTY-NOTICES.txt` are replaced by the release's own files (`LGPL-2.1.txt` was already the same). The record now pins the nine Android files, so `setup/android_binaries.py` packs FFmpeg instead of stopping with exit 2.
