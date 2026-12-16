@@ -2,6 +2,12 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## The FFmpeg record names 7.1.5-3, with the Android build · 0.17.1 (../src-tauri/binaries/, ../THIRD-PARTY-NOTICES.txt)
+
+- formai-binaries published `ffmpeg-7.1.5-3`: the four desktop archives of 7.1.5-2 byte for byte under new names, plus `aarch64-linux-android`. As `.docs/BRANCHING.md` says, `src-tauri/binaries/ffmpeg-licence.json` and `THIRD-PARTY-NOTICES.txt` are replaced by the release's own files (`LGPL-2.1.txt` was already the same). The record now pins the nine Android files, so `setup/android_binaries.py` packs FFmpeg instead of stopping with exit 2.
+- The carried `THIRD-PARTY-NOTICES.txt` was still 7.1.5's; the release's adds libva, libdrm, nv-codec-headers and the AMF headers, which NOTICE.md already pointed to. Its copy in the top-level notices is updated by hand in the same three places `setup/notices.py` writes, since a full run needs every shipped package installed.
+- Desktop pins are unchanged: the 7.1.5-3 desktop files are 7.1.5-2's, so a desktop install of either holds the same FFmpeg.
+
 ## The Android app · 0.17.0 (app/, ../setup/build_android, ../setup/android_wheels.py, ../setup/android_binaries.py, ../setup/notices_android.py, ../backend/formencoder_android.py)
 
 - FormPDF's frame, as FormMark carries it: `MainActivity`, `Engine`, `Files` and `FormencoderApp` in `ai.nodemode.formencoder`, `applicationId` `dev.formai.formencoder` (formcompiler's `catalog.identifier`), minSdk 34, targetSdk and compileSdk 35, `arm64-v8a`, AGP 8.13.2, Kotlin 2.2.21, Chaquopy 17.2.0 with Python 3.13, Gradle 8.14.3.
