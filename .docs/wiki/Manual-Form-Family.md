@@ -1,6 +1,6 @@
-# Form Family
+# Manual: Form Family
 
-formencoder is the family's delivery end. It finds the other apps running on the same computer (their engines on 8040, 8250, 8060 and 8190, or their discovery records) and treats their work as sources.
+Part of the [[User-Manual]]. formencoder is the family's delivery end. It finds the other apps running on the same computer (their engines on 8040, 8250, 8060 and 8190, or their discovery records) and treats their work as sources.
 
 | App | Source | How it arrives |
 | --- | --- | --- |
@@ -16,3 +16,9 @@ An app does not have to be open. When formencoder needs one that is not running,
 Receive Exports on formcut's row (or `family {action: linkFormcut, preset}`) registers formencoder with formcut's signed webhooks: every export finished in formcut arrives in the queue and encodes with that preset while the editor keeps working. formencoder checks formcut's signature and the file's SHA-256 before it queues anything. Stop Receiving removes the webhook from formcut.
 
 Finished files go back the other way: Send to formcut or Send to formvfx (a finished output's menu in the Queue) imports them into the running app, and a publish destination of type family does it automatically after an encode. The Form Family presets are the formats each app imports best.
+
+FormEncoder finds FormCut, FormVFX, FormWAV and FormVis installed by FormPortal in the apps folder you chose in FormPortal. On Android it cannot start another app's engine: open that app on the device and FormEncoder finds it on its port.
+
+## Related
+
+[[Manual-Queue-and-Presets]] · [[Engine-Service]]

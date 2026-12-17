@@ -1,4 +1,6 @@
-# Encoding
+# Manual: Encoding
+
+Every export setting, effect, caption and delivery FormEncoder offers, and what happens after an encode. Part of the [[User-Manual]]; the queue itself is on [[Manual-Queue-and-Presets]].
 
 ## The queue
 
@@ -39,3 +41,11 @@ A plug-in is a folder with a `plugin.json` and any program, spoken to over JSON 
 ## Presets
 
 93 system encoding presets in Web Video, Social Media, Devices, Mezzanine, Broadcast, Cinema, DVD, Image Sequence, Image, Animated GIF, Audio Only, Archive, Proxy and Form Family, and 5 Ingest presets. System presets are read-only (Save a Copy); user presets are `.fepreset` files with groups and aliases. Media Encoder `.epr` presets import with their format, frame size, rate, bitrates and sample rate.
+
+## On Android
+
+x264, x265, OpenH264 and the delivery tools (packaged deliverables, MP3 through LAME, speech to text, Content Credentials) are not available; H.264 and HEVC use the device's hardware encoders where it has them. See [[Manual-Android-and-Touch]].
+
+## Related
+
+[[Manual-Queue-and-Presets]] · [[Manual-Form-Family]] · [[Encoding-Engine]]
