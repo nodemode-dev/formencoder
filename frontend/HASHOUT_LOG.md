@@ -81,6 +81,13 @@ Vanilla TypeScript and Vite (port 5270, `server.host: false`, proxying `/api` an
 - Family rule from `FAMILY_DEV_PLAN.md` v0.4.x Phase 2b (formai_dev sidecar): every frontend installs with zero `npm audit` findings. Vite 8.3.0 carries a `launch-editor` with two command-injection advisories in the dev server (ledger FB-004); 8.3.5 clears them. Dev dependency only, nothing in the shipped bundle changed.
 - Verified: `npm install` then `npm audit` reports 0 vulnerabilities, `npm run typecheck` passes, `vite build` succeeds, and `vite` serves 200 on localhost with no Network address printed.
 
+## Vite 8.3.8, so npm audit passes again (after 0.17.2, no version change)
+
+- GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, so CI's `npm audit --audit-level=low` failed on 8.3.5. Vite moves to 8.3.8, still an exact pin; 8.3.7 has the fix and 8.3.8 is the newest 8.3 release. Not 8.4.x, so the window stays on the minor it was built and checked with.
+- The dev server was never exposed (`server.host` is false) and Vite does not ship in the app, so no user was at risk; the move keeps the family rule above.
+- The lockfile is npm's output (`npm install --save-exact vite@8.3.8`); it also moves Vite's own dependencies (rolldown 1.2.15 to 1.2.19, postcss 8.5.31 to 8.5.35, @oxc-project/types, @rolldown/pluginutils, source-map-js) and adds rolldown's optional wasm32-wasi binding with its helpers.
+- Verified: `npm ci`, `npm audit --audit-level=low` (0 vulnerabilities), `npm run typecheck` and `npm run build` pass.
+
 ## Splash does not shift (0.4.9, FB-137)
 
 - `public/splash.html` centred the logo and the line under it together, so a paint that landed after the logo but before the line centred the logo alone and moved it when the line arrived (layout shift about 2.6e-4, in roughly 1 load in 6 to 10). The body now starts at a fixed top padding (`calc(50vh - 53px)`, the old centred position of the 72 px logo, 18 px gap and 16 px line) and the line has a fixed 16 px height, so the logo's position no longer depends on later siblings.
