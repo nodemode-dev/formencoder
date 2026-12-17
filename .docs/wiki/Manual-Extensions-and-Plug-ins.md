@@ -1,6 +1,6 @@
-# Extensions
+# Manual: Extensions and Plug-ins
 
-FormEncoder loads extensions made to the Form Extension Contract, API 1. An extension is a small web page with a manifest: it can add a panel, a dialog and commands, and it works on the queue through FormEncoder's own commands. FormPortal installs extensions from the catalogue or from a package file; form.ext makes them and runs them straight from a folder while you work on one.
+Part of the [[User-Manual]]. FormEncoder loads extensions made to the Form Extension Contract, API 1. An extension is a small web page with a manifest: it can add a panel, a dialog and commands, and it works on the queue through FormEncoder's own commands. FormPortal installs extensions from the catalogue or from a package file; form.ext makes them and runs them straight from a folder while you work on one.
 
 ## Where they show
 
@@ -24,3 +24,11 @@ Every extension runs in a sandboxed frame: it cannot reach FormEncoder's engine,
 form.ext writes a project, previews it and runs it in FormEncoder with Run in App (which writes `extensions/formencoder/dev.json` in FormPortal's folder). FormEncoder notices within 2 s while its window has focus, or at once with Reload Extensions. What an extension can read and do in FormEncoder is in `docs/EXTENSIONS.md`.
 
 FormEncoder's older process plug-ins (programs that run after an encode, as commands or as publish destinations) are separate and described in `docs/PLUGINS.md`; the Extensions panel counts them.
+
+## Process plug-ins
+
+A plug-in is a folder with a `plugin.json` and any program, spoken to over JSON on standard input and output. It can run after an output, as a command, or as a publish destination. Examples are in `examples/plugins/`.
+
+## Related
+
+[[Manual-Encoding]] · [[Agents-and-MCP]]

@@ -1,5 +1,23 @@
 # Desktop
 
+The desktop app is a Tauri 2 shell around the same interface, with the engine service frozen as the `formencoder-engine` sidecar and the pinned LGPL FFmpeg bundled. It adds the splash, file associations (media, `.fequeue`, `.fepreset`), FormEncoder's own title bar on Linux and Windows (the menus only in the system menu bar on macOS), the interface size as page zoom, and the AppImage's applications-menu entry.
+
+## Layout
+
+| Path | What lives there |
+| --- | --- |
+| `src-tauri/src/main.rs`, `engine_start.rs` | Single instance, the splash, starting the sidecar on a free loopback port, opening files |
+| `src-tauri/src/titlebar.rs`, `ui_scale.rs`, `reveal.rs` | The title bar, the interface size, showing a window only when it is ready |
+| `src-tauri/src/desktop_entry.rs`, `system_wayland.rs` | The AppImage's menu entry and the system's Wayland libraries |
+| `src-tauri/src/win_job.rs` | On Windows, the engine ends with the app |
+| `src-tauri/tauri.conf.json` | Version, bundles, file associations, the updater (public key empty) |
+| `src-tauri/binaries/ffmpeg-licence.json` | The pinned FFmpeg record every fetch and bundle is checked against |
+| `setup/bundle_ffmpeg.py`, `setup/freeze_backend`, `setup/desktop_build` | Staging FFmpeg, freezing the engine, the build |
+| `setup/sign_resources.py`, `setup/check_freeze_bat.py` | Signing bundled resources on macOS; checking the Windows freeze command |
+| `build_app`, `build_app.bat` | The whole desktop build in one step |
+
+## Building
+
 ```bash
 ./formencoder install-desktop   # PyInstaller and the Tauri toolchain check (Linux also needs the webkit2gtk-4.1 packages)
 ./formencoder desktop dev       # the app, with the engine frozen as its sidecar
@@ -17,3 +35,19 @@ From a fresh clone, `./build_app` (macOS and Linux) runs the whole chain in one 
 | Linux x64 | `.deb`, `.rpm`, `.AppImage` |
 
 The app starts the sidecar on a free loopback port, shows the splash until the engine answers, then opens the interface. Files opened with the app (media, `.fequeue`, `.fepreset`) are queued, opened or imported. The sidecar exits with the app.
+
+## The contract
+
+1. The shell never edits the queue; it starts the engine and hosts the window.
+2. The bundled FFmpeg must match `src-tauri/binaries/ffmpeg-licence.json`. Change it only by replacing that record, with its `LGPL-2.1.txt` and `THIRD-PARTY-NOTICES.txt`, in one commit (see `.docs/BRANCHING.md`).
+3. `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` change in every release bump ([[Releasing]]).
+
+## Gotchas
+
+- `cargo check` in `src-tauri/` needs `frontend/dist` and a sidecar file; CI makes placeholders.
+- Update checks stay off until `plugins.updater.pubkey` holds the key matching formcompiler's `TAURI_SIGNING_PRIVATE_KEY`.
+- The Windows installer ends a running engine before it replaces files (`backend/HASHOUT_LOG.md`, v0.15.0).
+
+## Related
+
+[[Architecture]] · [[Getting-Started]] · [[Releasing]]
