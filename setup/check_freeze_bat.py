@@ -21,6 +21,7 @@ POSIX_ROOT = "/standin/formencoder"
 ENTRY = "<root>/backend/formencoder_engine.py"
 BAT_VARS = {"ROOT": WIN_ROOT, "CONSOLE": "--noconsole"}
 WINDOWS_ONLY = {"collect_submodules": ["winpty"]}
+WINDOWS_LAYOUT = {"onefile": False, "contents_directory": "formencoder-engine-files"}
 
 
 def bat_command(text):
@@ -99,7 +100,7 @@ def main():
     if bat["filenames"] != [ENTRY]:
         findings.append(f"the .bat's script names are {bat['filenames']}, not [{ENTRY!r}]")
     for key in sorted(set(bat) | set(posix)):
-        want = posix.get(key)
+        want = WINDOWS_LAYOUT.get(key, posix.get(key))
         got = bat.get(key)
         if key in WINDOWS_ONLY and isinstance(got, list):
             got = [v for v in got if v not in WINDOWS_ONLY[key]]

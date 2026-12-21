@@ -623,3 +623,30 @@ Refers to `formencoder_android.py` (new), `app/core/config.py` (`on_android`, `n
 - `requirements_android.txt` pins `fe-core` to the release version, built by `setup/android_wheels.py`; it is one of the version sites.
 - BUILD_NOTES.md stays out of the tree, as CLAUDE.md says (planning documents ship in the planning sidecar); this release's build notes are these entries and `android/HASHOUT_LOG.md`.
 - Checked here: `formencoder_android.start` on this Linux host with an empty native folder served `/api/health` with the core loaded, `/api/terminal/status` answered unavailable, every agent program said it is not available on Android, the key store said the Keystore holds its key, and `stop()` ended the server.
+
+## Windows start and a one-folder engine (0.18.0)
+
+Refers to `engine_start.py` (new, the family's file), `formencoder_engine.py`, `setup/freeze_backend.bat`, `setup/check_freeze_bat.py` (`WINDOWS_LAYOUT`), `setup/clean.bat`, `src-tauri/tauri.windows.conf.json` (new) · kind: fix · logged: 0.18.0 · 2026-12-21
+
+- Python 3.12's `platform` asks Windows' WMI with no time limit, and on a PC whose WMI never answers the engine hung before it said its address. `engine_start.prepare()` is the first call of `main()`, before any app import, and makes that question fail at once. `watch_start` writes where the engine is to its log when a start takes longer than 30 seconds.
+- A one-file engine unpacks itself into the temporary folder at each start, where antivirus can hold it. On Windows the engine is now `--onedir --contents-directory formencoder-engine-files`, which Tauri ships as a resource beside the program. macOS and Linux keep the one-file engine. `check_freeze_bat.py` parses the same command and now knows the Windows layout.
+- The app's own `platform` calls stay: the Android build packs only `app/` and has no `engine_start`.
+
+## One MCP command, and lists that need no engine (0.18.0)
+
+Refers to `engine_mcp.py` (new, the family's file), `app/agent/stdio.py`, `app/agent/tools.py` (`kept_commands`), `app/resources/commands.json` (new, generated), `setup/agents.py`, `formencoder`, `formencoder.bat` · kind: fix · logged: 0.18.0 · 2026-12-21
+
+- `run mcp` is the family's command; `mcp` and `--mcp` are the same. The relay started an engine for the first message and waited for it, so an agent got no answer for more than 90 seconds with nothing open. Now `initialize` and the lists come from the `/mcp` route inside the relay's own process, and an engine starts only for a tool call. Its first call sends the kept `initialize` again, so the engine gives the session its id.
+- The full profile has one tool per engine command, and that table lives in `fe_core`. `agents sync` writes it to `app/resources/commands.json`, which answers when the engine is not running or `fe_core` is not installed; `agents sync --check` fails when it is out of date.
+
+## Which keys are kept, without opening the keychain (0.18.0)
+
+Refers to `app/key_index.py` (new), `app/services/providers.py` · kind: fix · logged: 0.18.0 · 2026-12-21
+
+- Showing the providers read every key from the system keychain, which asks on some desktops. `keys.json` in the data folder (0600) says which providers have a key and its last four characters, never the key. Keys saved before the file existed are entered once, by a marker inside the file (`.adopted`) and not by the file being there, because using one key makes the file before the others are listed.
+
+## The dock tour is remembered by the engine (0.18.0)
+
+Refers to `app/core/window_flags.py` (new), `app/routers/system.py` (`/api/window/flags`), `src-tauri/src/window_store.rs` (new), `src-tauri/src/main.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/default.json` · kind: fix · logged: 0.18.0 · 2026-12-21
+
+- The interface is served from a free port, so the web view's storage began empty at each start and the tour came back. The flag is in `window-flags.json` in the data folder, behind the window key. The shell also keeps the window's own settings in one file and puts them back before the page runs, so sizes and choices survive a restart and an update.
