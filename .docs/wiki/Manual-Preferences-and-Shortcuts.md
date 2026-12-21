@@ -1,6 +1,6 @@
 # Manual: Preferences and Shortcuts
 
-Edit > Preferences... (Cmd+,), or the gear in the title bar. Part of the [[User-Manual]].
+Edit > Preferences... (Cmd+,), or the gear in the title bar. Part of the [[User-Manual]]. Drag the window by its title to move it; the arrow keys move through the pages, and Cmd+, closes it again.
 
 ## Preferences pages
 
@@ -14,6 +14,7 @@ Edit > Preferences... (Cmd+,), or the gear in the title bar. Part of the [[User-
 | Memory and Cache | Memory to keep free, decoding on the CPU or the GPU, the cache folder and its size limit |
 | Delivery Tools | bmx, asdcplib, OpenJPEG, Kvazaar, LAME, whisper.cpp, c2patool and camera raw decoders; download Cisco's OpenH264 |
 | Providers | Language model providers and the Assistant ([[Manual-Agents-and-Assistant]]) |
+| Agents | **Show agent dock tour again**: the short tour shows once, the first time the Terminal panel opens |
 | Logs | The log folder |
 | Appearance | **Theme** (26 themes, FORM-DARK first, with the light Paper, Mist, Sage and Blossom, and AMOLED Black), **Accent colour**, **Accent strength**, and the **Interface size** (75, 90, 100, 110, 125 or 150%, or 50 to 200%) |
 

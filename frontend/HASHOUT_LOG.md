@@ -463,3 +463,12 @@ Refers to `src/ui/prefs.ts` `interfaceSize`; `src/styles/fe.css` `.fe-scale`; `s
 
 - The boot script also reads `window.__FORM_PLATFORM__` and sets `data-platform="android"` and `data-form` (`desktop`, `tablet`, `phone`) before the first paint; `ui/android.ts` follows later changes through the shell's `form-platform` event. `styles/android.css` holds every Android rule: the menu row scrolls sideways and never collapses, tablets and phones get 40px targets, phones get a two-row header and one column of panels with the queue first.
 - On Android the Terminal panel shows one own tab, Termux agents (`ui/termux.ts`), instead of shells and programs; Add Source uses the device's picker and uploads into the engine's imports folder; an output's menu gains Save a Copy to This Device and Share through the `FormencoderAndroid` bridge.
+
+## Menus, Preferences, the dock tour and the gear as the family has them (0.18.0)
+
+- `ui/popup.ts` has one key handler for every menu: arrows, Home, End, letters, Enter, Tab, Esc, and Right and Left for a submenu. The tick column is always kept, so labels line up. Focus goes back to where it was. `ui/menubar-keys.ts` takes a lone Alt or F10 to the menu bar and Alt with a letter to a menu, except where one of formencoder's own shortcuts has the key or a terminal has focus.
+- `ui/select-list.ts` draws the list of a native select, because the web view on Linux and Windows draws it in the system's colours. It reads the select's own options and answers through `input` and `change`, so no panel changed. Android keeps its own picker.
+- `ui/prefs-shell.ts` and `styles/settings.css`: Preferences is the family's two cards with the wire between them. The pages scroll as one, the rail follows, the window moves by its title and keeps its place (`formencoder.dialogSpots`). The fields and what they write are the same.
+- `dock-tour.ts`: the shared dock is hash-locked and only remembers its tour in its own layout, so the adapter asks this file first and it watches the tour's element. Seen is saved the moment the tour is finished, skipped, or the panel closes while it runs. Preferences, Agents shows it again.
+- `ui/icons.ts` has the family's gear. Not changed: the 26 themes and the splash were already right, and formencoder has no Home in this pass.
+- New interface strings are English.

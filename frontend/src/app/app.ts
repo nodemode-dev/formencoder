@@ -13,6 +13,7 @@ import { MediaPanel } from '../panels/media';
 import { PresetsPanel } from '../panels/presets';
 import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
+import { loadDockTour } from '../dock-tour';
 import { WatchPanel } from '../panels/watch';
 import { onAndroid, startAndroid } from '../ui/android';
 import { announceEntry } from '../ui/desktop-entry';
@@ -21,13 +22,14 @@ import { demoMenuEntries, openDemo } from '../ui/demos';
 import { Dock, WORKSPACES } from '../ui/dock';
 import { el, escapeHtml, q, revealApp, setClass, setText } from '../ui/dom';
 import { brandMark, icon } from '../ui/icons';
-import { Keys } from '../ui/keys';
+import { comboOf, Keys } from '../ui/keys';
 import { MenuBar } from '../ui/menubar';
 import { NativeMenus, wantsNativeMenus } from '../ui/native-menu';
 import { bindTitlebar, windowControls } from '../ui/titlebar';
 import { Palette } from '../ui/palette';
 import { contextMenu } from '../ui/popup';
 import { Preferences } from '../ui/prefs';
+import { listSelects } from '../ui/select-list';
 import { ShortcutEditor } from '../ui/shortcuts';
 import { applyTheme } from '../ui/themes';
 import { thirdPartyNotices } from '../ui/notices';
@@ -69,7 +71,7 @@ class App {
           <button class="cv-icon-btn" type="button" data-t="redo" title="Redo">${icon('redo', 16)}</button>
           <button class="cv-icon-btn" type="button" data-t="palette" title="Search commands and presets (Cmd+K)">${icon('search', 16)}</button>
           <button class="fx-agent-cta" type="button" data-t="agent" title="Open the agent terminal">${icon('agent', 14)}<span>Agent</span></button>
-          <button class="cv-icon-btn" type="button" data-t="settings" title="Preferences">${icon('settings', 16)}</button>
+          <button class="cv-icon-btn" type="button" data-t="settings" data-prefs-open title="Preferences" aria-label="Preferences" aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}</button>
         </div>
         ${windowControls()}
       </header>
@@ -105,7 +107,7 @@ class App {
         ],
         Edit: () => [{ label: 'Keyboard Shortcuts...', run: () => void this.shortcutEditor.open() }, { label: 'Preferences...', shortcut: 'Cmd+,', run: () => void this.prefs.open() }],
       },
-    }, (id) => this.keys.shortcutFor(id));
+    }, (id) => this.keys.shortcutFor(id), (e) => this.keys.taken(comboOf(e)));
     q(shell, '.fx-menubar-host').appendChild(menubar.el);
     if (wantsNativeMenus()) new NativeMenus(menubar).start();
     bindTitlebar(shell);
@@ -133,6 +135,15 @@ class App {
       palette: () => void this.palette.open(),
       maximize: () => this.dock.toggleMaximizeFocused(),
       focused: () => this.dock.focused,
+    };
+    if (!onAndroid()) listSelects();
+    void loadDockTour().then(() => {
+      if (this.dock.isVisible('terminal')) this.terminal.tour();
+    });
+    this.prefs.showDockTour = () => {
+      if (!this.dock.isVisible('terminal')) return false;
+      this.terminal.tour();
+      return true;
     };
     this.bindEngine();
     this.bindNativeDrop();

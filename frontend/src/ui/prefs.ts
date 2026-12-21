@@ -1,10 +1,12 @@
 import type { Ctx } from '../app/ctx';
+import { dockTourAgain } from '../dock-tour';
 import type { FieldSpec } from '../engine/types';
 import { formats } from './choosers';
 import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialogs';
 import { el, q, setChecked, setClass, setText } from './dom';
 import { fieldControl, type FieldControl } from './fields';
+import { PrefsShell } from './prefs-shell';
 import { providersPane } from './providers-prefs';
 import { titlebarState, useDesktopTitlebar } from './titlebar';
 import { readChoice, setAccent, setIntensity, setTheme, THEMES } from './themes';
@@ -45,12 +47,19 @@ const PAGES: Page[] = [
   { id: 'cache', label: 'Memory and Cache', fields: [['memoryReserveGB', 'number', { min: 0, max: 512, step: 0.5, unit: 'GB' }], ['hwDecode', 'select', { options: [['off', 'Decode on the CPU'], ['auto', 'Decode on the GPU when it can']] }], ['cacheFolder', 'path'], ['cacheLimitGB', 'number', { min: 0, max: 4096, step: 1, unit: 'GB' }]] },
   { id: 'tools', label: 'Delivery Tools', fields: [] },
   { id: 'providers', label: 'Providers', fields: [] },
+  { id: 'agents', label: 'Agents', fields: [] },
   { id: 'logs', label: 'Logs', fields: [['logFolder', 'path']] },
   { id: 'appearance', label: 'Appearance', fields: [] },
 ];
 
+const ICON_OF: Record<string, string> = {
+  general: 'sliders', output: 'folder', watch: 'watch', notify: 'info', media: 'cpu', cache: 'layers', tools: 'ingest', providers: 'link', agents: 'agent', logs: 'log', appearance: 'eye',
+};
+
 export class Preferences {
   private dialog: Dialog | null = null;
+  private shell: PrefsShell | null = null;
+  showDockTour: (() => boolean) | null = null;
   private controls = new Map<string, FieldControl>();
 
   constructor(private readonly ctx: Ctx) {
@@ -72,28 +81,21 @@ export class Preferences {
     const entryRow = q(this.dialog!.body, '.fe-prefs-entry');
     entryRow.hidden = !entry?.appimage;
     setChecked(q<HTMLInputElement>(entryRow, 'input'), entry?.enabled ?? false);
-    this.show(page);
     void this.hardware();
     void this.cacheInfo();
     void this.tools();
-    this.dialog!.open();
+    this.shell!.open(page);
   }
 
   private async build(describe: Record<string, string>): Promise<void> {
-    const d = new Dialog('Preferences', 820);
+    const d = new Dialog('Preferences', 840);
     this.dialog = d;
-    const body = el(`<div class="fx-prefs"><nav class="fx-prefs-nav"></nav><div class="fe-prefs-panes"></div></div>`);
-    d.body.appendChild(body);
-    const nav = q(body, '.fx-prefs-nav');
-    const panes = q(body, '.fe-prefs-panes');
+    d.scrim.dataset.automationId = 'preferences';
+    const shell = new PrefsShell(d);
+    this.shell = shell;
     const presets = (await this.ctx.presets().catch(() => [])).filter((p) => p.kind === 'encode');
     for (const pg of PAGES) {
-      const tab = el<HTMLButtonElement>(`<button class="fx-prefs-tab" type="button"></button>`);
-      tab.textContent = pg.label;
-      tab.dataset.page = pg.id;
-      tab.addEventListener('click', () => this.show(pg.id));
-      nav.appendChild(tab);
-      const pane = el(`<div class="fx-prefs-pane" data-page="${pg.id}" hidden></div>`);
+      const pane = el(`<div class="fx-prefs-pane" data-page="${pg.id}"></div>`);
       for (const [key, type, extra] of pg.fields) {
         const spec: FieldSpec = { key, label: describe[key] ?? key, type, ...(extra ?? {}) };
         if (key === 'defaultPreset') spec.options = presets.map((p) => [p.id, `${p.category} · ${p.name}`]);
@@ -118,7 +120,8 @@ export class Preferences {
       if (pg.id === 'general') pane.appendChild(el('<p class="fx-prefs-note fe-prefs-data"></p>'));
       if (pg.id === 'general') pane.appendChild(this.menuEntry());
       if (pg.id === 'general') pane.appendChild(this.titlebarRow());
-      panes.appendChild(pane);
+      if (pg.id === 'agents') pane.append(...this.tourRow());
+      shell.add(pg.id, pg.label, ICON_OF[pg.id], pane);
     }
     const reset = d.button('Reset All', 'ghost', async () => {
       await this.ctx.run('prefs.reset');
@@ -127,6 +130,18 @@ export class Preferences {
     });
     reset.classList.add('cv-btn-apart');
     d.button('Done', 'primary', () => d.close());
+  }
+
+  private tourRow(): HTMLElement[] {
+    const again = el<HTMLButtonElement>('<button class="cv-btn fe-prefs-tour" type="button" data-automation-id="preferences.dockTour">Show agent dock tour again</button>');
+    const note = el('<p class="fx-prefs-note">The short tour shows once, the first time the Terminal panel opens.</p>');
+    again.addEventListener('click', () => void dockTourAgain().then(() => {
+      this.dialog?.close();
+      if (this.showDockTour?.()) return;
+      setText(note, 'The tour starts the next time you open the Terminal panel.');
+      toast('The tour starts the next time you open the Terminal panel');
+    }));
+    return [again, note];
   }
 
   private menuEntry(): HTMLElement {
@@ -332,12 +347,6 @@ export class Preferences {
     });
     document.addEventListener(UI_SCALE_EVENT, (e) => show((e as CustomEvent<{ scale: number }>).detail.scale));
     return row;
-  }
-
-  private show(page: string): void {
-    if (!this.dialog) return;
-    for (const t of Array.from(this.dialog.body.querySelectorAll<HTMLElement>('.fx-prefs-tab'))) setClass(t, 'is-active', t.dataset.page === page);
-    for (const p of Array.from(this.dialog.body.querySelectorAll<HTMLElement>('.fx-prefs-pane'))) p.hidden = p.dataset.page !== page;
   }
 
   private async save(key: string, value: unknown): Promise<void> {
