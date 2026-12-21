@@ -216,9 +216,13 @@ def _command_tool(r: dict) -> dict:
             "_meta": {"formencoder/command": r["id"], "formencoder/category": r.get("category")}}
 
 
+def kept_commands() -> list[dict]:
+    return json.loads((config.resources_dir() / "commands.json").read_text(encoding="utf-8"))
+
+
 async def command_tools() -> list[dict]:
     if not _COMMAND_TOOLS:
-        rows = json.loads(await host.call(lambda e: e.command_list(None, True)))
+        rows = json.loads(await host.call(lambda e: e.command_list(None, True))) if host.available else kept_commands()
         for r in rows:
             name = r.get("mcpName")
             if name and name not in NAMES and name not in _COMMANDS:

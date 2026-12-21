@@ -1,6 +1,6 @@
 # Agents and MCP
 
-formencoder's engine exposes every command to agents through MCP, the same commands the menus and buttons run. Changes appear in the window live, and the undoable ones are one step in History. The server speaks two transports: stdio through `./formencoder mcp` (which starts the engine when it is not running) and Streamable HTTP at `http://127.0.0.1:8270/mcp` on the engine.
+formencoder's engine exposes every command to agents through MCP, the same commands the menus and buttons run. Changes appear in the window live, and the undoable ones are one step in History. The server speaks two transports: stdio through `./formencoder run mcp` (`mcp` and `--mcp` mean the same, and the installed app takes `run mcp` too; it answers `initialize` and the lists at once, starts the engine for the first tool call when it is not running, and with `--check` prints the version and the number of tools) and Streamable HTTP at `http://127.0.0.1:8270/mcp` on the engine.
 
 ## Layout
 
@@ -21,7 +21,7 @@ formencoder's engine exposes every command to agents through MCP, the same comma
 ## Three ways in
 
 - **In formencoder**: the Terminal panel (or the Agent workspace) opens tabs in formencoder's agent workspace. Its Claude Code, Codex, Cursor, Antigravity, Grok Build and OpenCode buttons each start that agent in a tab of its own, and an Ollama tab runs the model chosen for Ollama; a missing program gets an Install button that runs its maker's installer in a tab. An agent tab already has formencoder's MCP server (named `formencoder_tab` there) and the `formencoder-harness` skill, and works without permission prompts while its tab is open. A plain shell tab carries no agent access: a program typed there asks like any outside agent.
-- **From the repository**: `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` run `./formencoder mcp`, which starts the engine when it is not running. The first change asks once in the formencoder window: Allow, Allow Always or Don't Allow.
+- **From the repository**: `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` run `./formencoder mcp`, the same as `run mcp`. The first change asks once in the formencoder window: Allow, Allow Always or Don't Allow.
 - **From anywhere**: `./formencoder agents install` (or the Agents panel) adds the MCP server and the skill to your Claude Code, Codex and Cursor setup, and the MCP server to Antigravity's (`~/.gemini/config/mcp_config.json`).
 
 `FORMENCODER_AGENTS=deny` refuses every change from every agent, whatever was allowed before, Terminal agents included; reads still work. Any other value, `allow` included, means the stored choice decides (ask by default). Only the person, in the formencoder window, can allow an outside agent, so an unattended outside agent with no window open is refused its changes; start it from the Terminal panel instead.

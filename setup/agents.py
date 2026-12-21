@@ -28,6 +28,7 @@ SKILL = ROOT / ".claude" / "skills" / "formencoder-harness"
 MIRROR = ROOT / ".agents" / "skills" / "formencoder-harness"
 SKILLS = ROOT / ".claude" / "skills"
 MANIFEST = ROOT / "agents" / "manifest.json"
+KEPT = BACKEND / "app" / "resources" / "commands.json"
 DOCK = {"present": True, "positions": ["left", "right", "bottom", "floating"], "tabs": ["shell", "claude", "codex", "cursor", "antigravity", "grok", "opencode", "ollama"]}
 DOCK_FOLDER = ROOT / "frontend" / "src" / "dock"
 DOCK_IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*['"]([^'"]+)['"]""")
@@ -229,6 +230,19 @@ def generate() -> dict[str, str]:
     return {k: v.replace(" — ", " · ").replace("—", "·") for k, v in docs.items()}
 
 
+def kept_commands_text(eng: Engine) -> str:
+    return "[\n" + ",\n".join(json.dumps(row, separators=(",", ":"), sort_keys=True) for row in eng.commands()) + "\n]\n"
+
+
+def launch() -> dict:
+    bundled = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["externalBin"]
+    engine = next((Path(b).name for b in bundled if Path(b).name.endswith("-engine")), None)
+    entry = (BACKEND / "formencoder_engine.py").read_text(encoding="utf-8")
+    if not engine or "engine_start.prepare(" not in entry:
+        sys.exit("agents: the bundled engine no longer answers `run mcp`")
+    return {"launch": {"binary": engine, "args": ["run", "mcp"]}}
+
+
 def manifest_text(eng: Engine) -> str:
     from app.agent.tools import NAMES, READ_ONLY, TOOLS, _command_tool
     from app.services.formext_host import API
@@ -248,7 +262,7 @@ def manifest_text(eng: Engine) -> str:
     doc = {"format": "form-agent-manifest", "version": 1, "app": "formencoder",
            "mcp": {"tools": [t["name"] for t in listed],
                    "read_only": [t["name"] for t in listed if t["annotations"].get("readOnlyHint")],
-                   "approval_gated": gated, "transports": ["stdio", "http"]},
+                   "approval_gated": gated, "transports": ["stdio", "http"], **launch()},
            "skills": skills, "dock": DOCK, "extensions": {"host_api": API}}
     return json.dumps(doc, indent=2) + "\n"
 
@@ -353,6 +367,11 @@ def sync(check: bool) -> int:
         if not check:
             MANIFEST.parent.mkdir(parents=True, exist_ok=True)
             MANIFEST.write_text(wanted, encoding="utf-8")
+    kept = kept_commands_text(Engine())
+    if not KEPT.exists() or KEPT.read_text(encoding="utf-8") != kept:
+        drift.append(str(KEPT.relative_to(ROOT)))
+        if not check:
+            KEPT.write_text(kept, encoding="utf-8")
     for name, text in generate().items():
         ref = SKILL / "references" / name
         if not ref.exists() or ref.read_text(encoding="utf-8") != text:

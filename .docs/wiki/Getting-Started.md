@@ -29,7 +29,7 @@ Windows: `formencoder.bat install`, then `formencoder.bat`. One process serving 
 | `./formencoder install-desktop`, `./formencoder freeze`, `./formencoder desktop dev`, `./formencoder desktop build` | the desktop app ([[Desktop]]) |
 | `./formencoder encode FILE... [--preset ID] [--folder DIR]` | queue files, encode them, wait and print the results |
 | `./formencoder queue`, `exec`, `batch`, `commands`, `describe`, `presets`, `probe`, `frame`, `wait`, `extensions`, `extension` | drive the running app from a terminal ([[Agents-and-MCP]]) |
-| `./formencoder mcp`, `./formencoder agents install`, `sync`, `status` | agents |
+| `./formencoder run mcp`, `./formencoder agents install`, `sync`, `status` | agents |
 | `./formencoder counts [--write or --check]` | the README's code sizes |
 | `./formencoder doctor`, `./formencoder clean [--all]` | checks, cleanup |
 | `./build_app` (Windows `build_app.bat`) | the desktop app from a fresh checkout in one step |

@@ -12,7 +12,7 @@ description: Changing how agents drive formencoder. Use for the MCP tools and gu
 | `backend/app/agent/tools.py` | `INSTRUCTIONS`, `WORKFLOW`, `GUIDES`, `TOOLS` (29 curated tools, the core profile; the full profile adds one per command, 125 today) and their handlers; one tool per registry command built by `command_tools()` and served by profile (`full`, `core`, `core,[category]...`, chosen with `--profile` or `x-formencoder-mcp-profile`); `RESOURCES`, `RESOURCE_TEMPLATES` and `read_resource`; `RECIPES` and `prompt()` |
 | `backend/app/agent/workspace.py` `CLIENT_PROFILES` | which profile each client gets (Claude Code and Codex full, Cursor core) in every config formencoder writes |
 | `backend/app/routers/mcp.py` | Streamable HTTP MCP at `/mcp` |
-| `backend/app/agent/stdio.py`, `setup/mcp_stdio.py` | the stdio relay `./formencoder mcp`, which finds or starts the engine |
+| `backend/app/agent/stdio.py`, `setup/mcp_stdio.py` | the stdio relay `./formencoder run mcp` (`mcp` is the same), which answers the lists in its own process (`backend/engine_mcp.py`, with `backend/app/resources/commands.json` when `fe_core` is not installed) and finds or starts the engine for a tool call |
 | `backend/app/agent/client.py` | engine discovery, autostart, headers, `rpc` |
 | `backend/app/agent/consent.py` | the `FORMENCODER_AGENTS` policy, session and remembered clients, the dialog round trip |
 | `backend/app/agent/approvals.py` | which actions need the person's approval (`reasons`), the guard that waits or answers `pendingApproval`, `decide`, full faith (`approvals.json`), the agent activity record; decisions and full faith only over the live socket (`agents.decide`, `agents.fullFaith` in `engine/rpc.py`) |
