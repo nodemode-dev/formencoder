@@ -8,6 +8,7 @@ mod reveal;
 mod system_wayland;
 mod titlebar;
 mod ui_scale;
+mod window_store;
 #[cfg(windows)]
 mod win_job;
 
@@ -146,7 +147,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     let builder = builder.manage(desktop_entry::DesktopEntry::default());
     let app = builder
-        .invoke_handler(tauri::generate_handler![reveal::app_ready, desktop_entry_status, desktop_entry_set, ui_scale::ui_scale_get, ui_scale::ui_scale_set, titlebar::titlebar_get, titlebar::titlebar_set])
+        .invoke_handler(tauri::generate_handler![reveal::app_ready, desktop_entry_status, desktop_entry_set, ui_scale::ui_scale_get, ui_scale::ui_scale_set, titlebar::titlebar_get, titlebar::titlebar_set, window_store::window_store_set])
         .on_page_load(|webview, _| ui_scale::apply(webview))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -267,6 +268,7 @@ fn main() {
                             .initialization_script(format!("window.__FORMENCODER_TITLEBAR = {:?};", titlebar::mode(&handle)))
                             .center();
                         let origin = format!("http://127.0.0.1:{found}");
+                        let built = built.initialization_script(window_store::script(&handle, &origin));
                         let built = match &key {
                             Some(value) => built.initialization_script(format!(
                                 "if (window.location.origin === {origin:?}) {{ window.__FORMENCODER_WINDOW_KEY = {value:?}; }}"

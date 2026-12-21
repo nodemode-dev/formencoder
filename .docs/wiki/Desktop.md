@@ -34,6 +34,8 @@ From a fresh clone, `./build_app` (macOS and Linux) runs the whole chain in one 
 | Windows x64 | `.msi`, setup `.exe` |
 | Linux x64 | `.deb`, `.rpm`, `.AppImage` |
 
+On Windows the engine is one folder (`formencoder-engine.exe` with `formencoder-engine-files` beside it, `src-tauri/tauri.windows.conf.json`), so a start does not unpack it, and it settles its cache folders and the slow Windows lookups before it imports anything (`backend/engine_start.py`). On macOS and Linux it stays one file.
+
 The app starts the sidecar on a free loopback port, shows the splash until the engine answers, then opens the interface. Files opened with the app (media, `.fequeue`, `.fepreset`) are queued, opened or imported. The sidecar exits with the app.
 
 ## The contract
