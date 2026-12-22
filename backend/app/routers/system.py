@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from .. import __version__, native
-from ..core import config, window_key
+from ..core import config, window_flags, window_key
 from ..engine.host import host
 
 router = APIRouter(tags=["system"])
@@ -35,6 +35,16 @@ def notices() -> PlainTextResponse:
     if len(text) > NOTICES_CAP:
         raise HTTPException(500, "The third-party notices file is larger than expected")
     return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/window/flags")
+def flags() -> dict:
+    return window_flags.read()
+
+
+@router.post("/api/window/flags")
+def keep_flags(values: dict) -> dict:
+    return window_flags.write(values)
 
 
 @router.post("/api/window/key")

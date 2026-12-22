@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import { el, setClass } from './dom';
+import { menubarKeys } from './menubar-keys';
 import { closeAllMenus, PopupMenu, type PopupEntry } from './popup';
 
 interface MenuRow {
@@ -38,8 +39,14 @@ export class MenuBar {
   private rows: Record<string, MenuRow[]> = {};
   private open: string | null = null;
 
-  constructor(private readonly ctx: Ctx, private readonly extras: MenuExtras, private readonly shortcut: (id: string) => string) {
+  constructor(private readonly ctx: Ctx, private readonly extras: MenuExtras, private readonly shortcut: (id: string) => string, taken: (e: KeyboardEvent) => boolean) {
     this.el = el('<nav class="cv-menubar" role="menubar" data-automation-id="menubar"></nav>');
+    menubarKeys({
+      buttons: () => Array.from(this.menus.values(), (m) => m.btn),
+      isOpen: () => this.open !== null,
+      openAt: (i) => this.show(ORDER[i], true),
+      taken,
+    });
     for (const t of ORDER) {
       const btn = el<HTMLButtonElement>('<button class="cv-menu-btn" type="button" aria-haspopup="menu"></button>');
       btn.textContent = t;
@@ -51,6 +58,7 @@ export class MenuBar {
           setClass(btn, 'is-open', false);
         }
       };
+      menu.onSide = (step) => this.show(ORDER[(ORDER.indexOf(t) + step + ORDER.length) % ORDER.length], true);
       btn.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -112,7 +120,7 @@ export class MenuBar {
     return [...before, ...(before.length && body.length ? ['-' as const] : []), ...body, ...(after.length && body.length ? ['-' as const] : []), ...after];
   }
 
-  show(title: string): void {
+  show(title: string, keyboard = false): void {
     const m = this.menus.get(title);
     if (!m) return;
     closeAllMenus();
@@ -122,6 +130,7 @@ export class MenuBar {
     m.menu.setItems(items.length ? items : [{ label: 'The engine is not answering', enabled: false }]);
     const r = m.btn.getBoundingClientRect();
     m.menu.openUnder(r.left, r.bottom + 4);
+    if (keyboard) m.menu.focusFirst();
   }
 
   close(): void {

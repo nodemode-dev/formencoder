@@ -35,7 +35,8 @@ usage: ./formencoder [command] [options]
   extensions            the extensions loaded in the window, with their commands
   extension ID COMMAND [--args JSON]  run a command an extension contributes, in the open window
 
-  mcp                   formencoder over MCP's stdio transport (starts the engine when needed)
+  run mcp [--check]     formencoder over MCP's stdio transport (starts the engine when a tool needs it); --check prints
+                        the version and the number of tools, then stops; mcp alone does the same
   agents install|sync|status  set Claude Code, Codex, Cursor and Antigravity up (install), refresh the skill references (sync)
   counts [--write|--check]  lines of code by area (the README's Code size table)
   clean [--all]         remove build output (--all also venv and node_modules)
@@ -44,6 +45,7 @@ EOF
 }
 cmd="${1:-boot}"
 [ $# -gt 0 ] && shift
+if [ "$cmd ${1:-}" = "run mcp" ]; then cmd=mcp; shift; fi
 case "$cmd" in
   boot|dev) exec setup/boot_all "$@" ;;
   install) exec setup/install_all "$@" ;;
@@ -71,7 +73,7 @@ case "$cmd" in
   mcp)
     py=python3
     [ -x backend/venv/bin/python ] && py=backend/venv/bin/python
-    exec "$py" setup/mcp_stdio.py "$@" ;;
+    exec "$py" backend/formencoder_engine.py run mcp "$@" ;;
   agents)
     py=python3
     [ -x backend/venv/bin/python ] && py=backend/venv/bin/python

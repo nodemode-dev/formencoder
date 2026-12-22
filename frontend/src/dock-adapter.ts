@@ -2,7 +2,9 @@ import type { Ctx } from './app/ctx';
 import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockErrorKind, DockProgram, DockProgramStatus, DockTerminal, PtyKind, StoredChoiceState } from './dock/adapter';
 import { Dock } from './dock/dock';
 import { api, LOCAL_HEADERS, RpcFailure, windowTicket, wsUrl, type ServerEvent } from './engine/client';
+import { dockTourDue } from './dock-tour';
 import { onAndroid } from './ui/android';
+import { anyDialogOpen } from './ui/dialogs';
 import type { Panel } from './ui/dock';
 import { ICONS } from './ui/icons';
 import { mountTermux, TERMUX } from './ui/termux';
@@ -148,6 +150,7 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
       lead: "Ask Claude Code to add files to the queue, pick presets and start encodes. It works through formencoder's own tools.",
     },
     strings: {
+      tourClose: 'Skip',
       empty: 'No terminal is open. Start a shell with the plus button, or Claude Code with the agent button.',
       agentTab: 'A terminal an outside agent opened, read only',
       tourPanelBody: 'This panel holds your terminals and Claude Code, an assistant that can work on your {noun} for you. Close it from its tab and open it again from the Window menu.',
@@ -244,6 +247,12 @@ export class TerminalPanel implements Panel {
   shown(): void {
     this.dock.shown();
     this.dock.focus();
+    this.tour();
+  }
+
+  tour(): void {
+    if (onAndroid() || anyDialogOpen() || !dockTourDue()) return;
+    void this.dock.guide();
   }
 
   hidden(): void {

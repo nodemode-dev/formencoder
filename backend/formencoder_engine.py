@@ -14,6 +14,8 @@ import signal
 import socket
 from pathlib import Path
 
+import engine_start
+
 
 def _bundle() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -75,6 +77,7 @@ def serve(headless: bool) -> int:
         print(f"formencoder cannot use its data folder: {err}", file=sys.stderr)
         return 5
     startup.keep_errors(logs)
+    starting = engine_start.watch_start("formencoder")
     log = logging.getLogger("formencoder")
     shell = startup.shell_pid()
     if not headless:
@@ -116,6 +119,7 @@ def serve(headless: bool) -> int:
         server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
         runtime.start_logging(data)
         log.info("serving on http://127.0.0.1:%s", port)
+        starting.set()
         server.run(sockets=[sock])
     finally:
         runtime.release(data)
@@ -123,6 +127,7 @@ def serve(headless: bool) -> int:
 
 
 def main() -> int:
+    engine_start.prepare(["--mcp"])
     args = sys.argv[1:]
     if args and args[0] == "--cli":
         from app.agent.cli import main as cli_main
