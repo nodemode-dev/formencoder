@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.18.0 · 2026-12-21
+
+### Fixed
+
+- Windows: FormEncoder starts without unpacking its engine first. Two ways a start could hang are closed: the engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for FormEncoder.
+- Agents: Claude Code, Codex and the others get an answer from FormEncoder's MCP server at once, also when FormEncoder is not open. The engine starts when a tool is first used.
+- The agent dock's tour shows once, the first time you open the Terminal panel. Skip or finish it and it stays away, after a restart and after an update. Preferences, Agents, Show agent dock tour again brings it back.
+- The desktop app keeps the window's sizes and choices when it closes, so they are there at the next start and after an update.
+- Opening Preferences, Providers no longer asks the system keychain for every key.
+
+### Changed
+
+- Agents: `./formencoder run mcp` starts the MCP server, the same words as in every Form app. `mcp` still works, and `./formencoder run mcp --check` prints the version and how many tools it has.
+- Preferences: two panels joined by a wire, as in the other Form apps, with every page in one list you can scroll. Drag the window by its title; it stays where you put it. The settings are the same.
+- Menus: on Windows and Linux the menus work from the keyboard. Alt or F10 goes to the menu bar, Alt with a letter opens a menu, the arrows move and open submenus, and a letter jumps to an item. Value lists look like the rest of the window instead of the system's.
+- The settings button has the same gear as the other Form apps.
+
 ## v0.17.2 · 2026-12-16
 
 A small fix release.
