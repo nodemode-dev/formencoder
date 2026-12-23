@@ -472,3 +472,13 @@ Refers to `src/ui/prefs.ts` `interfaceSize`; `src/styles/fe.css` `.fe-scale`; `s
 - `dock-tour.ts`: the shared dock is hash-locked and only remembers its tour in its own layout, so the adapter asks this file first and it watches the tour's element. Seen is saved the moment the tour is finished, skipped, or the panel closes while it runs. Preferences, Agents shows it again.
 - `ui/icons.ts` has the family's gear. Not changed: the 26 themes and the splash were already right, and formencoder has no Home in this pass.
 - New interface strings are English.
+
+## Right-click never opens the browser's menu (0.18.1)
+
+Refers to `src/ui/browser-menu.ts` (new, the family's file), `src/main.ts`, `public/splash.html`, `src-tauri/src/browser_menu.rs` (new, the family's file), `src-tauri/src/main.rs` · kind: fix · logged: 0.18.1 · 2026-12-23
+
+- Why: the window is a web page, so a right-click where formencoder has no menu of its own opened the browser's (Back, Refresh, Save as, Print). `hideBrowserMenu()` is one listener on `document` in the bubble phase, so the Queue, Media Browser and Preset Browser menus run first and are unchanged. The splash has no module script, so it carries one line of its own.
+- The browser's menu stays only where text is typed. `closest("input")` alone would also keep it on sliders, checkboxes and colour swatches, so the module names the input types that are not typed in.
+- The terminal keeps it: xterm moves its text box under the pointer on a right-click, so the menu there is Cut, Copy, Paste.
+- Android is skipped: a long press there selects text, and no browser menu exists.
+- An extension's panel is a sandboxed frame with an opaque origin (`ext/host-bridge.ts`), which the page cannot reach. The desktop shell adds the same rule to every frame of the main window through `initialization_script_for_all_frames`. It writes nothing into the extension's files, the sandbox stays as it is, and a right-click menu of the extension's own still opens. In a browser from source there is no shell, so an extension's panel keeps the browser's menu there.

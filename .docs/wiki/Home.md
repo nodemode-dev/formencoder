@@ -4,7 +4,7 @@ The media encoder of the form family, beside formcut (video), formvfx (motion gr
 
 Every action in formencoder is a command with an id, so people and agents use the same tools: Claude Code, Codex, Cursor, Antigravity, Grok Build and OpenCode drive formencoder from its embedded terminal through MCP, with a skill that teaches them the workflow, and the Assistant panel works through any language model provider. The encoding engine is formencoder's own Rust workspace in `native/`, loaded by a Python FastAPI engine service; FFmpeg runs as a separate program and is never linked.
 
-**Current version:** v0.18.0 · **Stack:** Rust with PyO3 (encoding engine), Python 3.12 and FastAPI (engine service), vanilla TypeScript and Vite (interface), Rust and Tauri 2 (desktop shell), Kotlin and Chaquopy (Android shell), the pinned LGPL FFmpeg 7.1.5-3 · **Platforms:** macOS, Windows, Linux, web (browser from source), Android 14 or later (arm64)
+**Current version:** v0.18.1 · **Stack:** Rust with PyO3 (encoding engine), Python 3.12 and FastAPI (engine service), vanilla TypeScript and Vite (interface), Rust and Tauri 2 (desktop shell), Kotlin and Chaquopy (Android shell), the pinned LGPL FFmpeg 7.1.5-3 · **Platforms:** macOS, Windows, Linux, web (browser from source), Android 14 or later (arm64)
 
 ## Status at a glance
 
