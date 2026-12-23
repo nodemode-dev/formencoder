@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.18.1 · 2026-12-23
+
+A small fix release.
+
+### Fixed
+
+- Right-clicking the window, or an extension's panel in the desktop app, no longer opens the browser's menu (Back, Refresh, Save as, Print). Text fields and the terminal keep Cut, Copy and Paste, and FormEncoder's own right-click menus work as before.
+
 ## v0.18.0 · 2026-12-21
 
 ### Fixed
