@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser_menu;
 #[cfg(target_os = "linux")]
 mod desktop_entry;
 mod engine_start;
@@ -266,6 +267,7 @@ fn main() {
                             .min_inner_size(MIN_LOGICAL.0, MIN_LOGICAL.1)
                             .decorations(titlebar::decorated(&handle))
                             .initialization_script(format!("window.__FORMENCODER_TITLEBAR = {:?};", titlebar::mode(&handle)))
+                            .initialization_script_for_all_frames(browser_menu::FRAMES)
                             .center();
                         let origin = format!("http://127.0.0.1:{found}");
                         let built = built.initialization_script(window_store::script(&handle, &origin));
