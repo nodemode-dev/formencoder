@@ -24,7 +24,7 @@ pub struct Source {
 
 #[derive(Clone, Default)]
 pub struct Measured {
-    pub loudness: Option<Value>,
+    pub loudness: Vec<Option<Value>>,
     pub tuner_frames: Vec<i64>,
 }
 
@@ -690,18 +690,31 @@ pub fn input_args(src_path: &str, info: &Value, interp: &Value, a: f64, dur: f64
     args
 }
 
-pub fn measure_loudness(inputs: &[String], afilter: &str) -> Option<Value> {
+pub fn measure_loudness(inputs: &[String], filters: &[String]) -> Vec<Option<Value>> {
+    let mut found: Vec<Option<Value>> = vec![None; filters.len()];
     let mut args = sv(&["-hide_banner", "-nostats"]);
     args.extend_from_slice(inputs);
-    args.extend(sv(&["-filter_complex", afilter, "-map", "[aout]", "-f", "null", "-"]));
-    let out = child_output(ffmpeg::ff().args(&args).stdin(Stdio::null())).ok()?;
-    let text = String::from_utf8_lossy(&out.stderr);
-    let i = text.rfind('{')?;
-    let j = text.rfind('}')?;
-    if j < i {
-        return None;
+    args.extend(sv(&["-filter_complex", &filters.iter().enumerate().map(|(i, f)| format!("{f}[aout{i}]")).collect::<Vec<_>>().join(";")]));
+    for i in 0..filters.len() {
+        args.extend(sv(&["-map", &format!("[aout{i}]")]));
     }
-    serde_json::from_str(&text[i..=j]).ok()
+    args.extend(sv(&["-f", "null", "-"]));
+    let Ok(out) = child_output(ffmpeg::ff().args(&args).stdin(Stdio::null())) else { return found };
+    let text = String::from_utf8_lossy(&out.stderr);
+    for c in Regex::new(r"\[loudnorm@t(\d+) @ [^\]]*\]\s*(\{[^{}]*\})").unwrap().captures_iter(&text) {
+        let m = serde_json::from_str::<Value>(&c[2]).ok().filter(|m| m["input_i"].as_str().and_then(|x| x.parse::<f64>().ok()).is_some_and(|x| (-99.0..=0.0).contains(&x)));
+        if let Some(slot) = c[1].parse::<usize>().ok().and_then(|i| found.get_mut(i)) {
+            *slot = m;
+        }
+    }
+    found
+}
+
+fn loudnorm(target: f64, tp: f64, lra: f64, measured: Option<&Value>) -> String {
+    match measured {
+        Some(m) => format!("loudnorm=I={target}:TP={tp}:LRA={lra}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true", m["input_i"].as_str().unwrap_or("-23"), m["input_tp"].as_str().unwrap_or("-1"), m["input_lra"].as_str().unwrap_or("7"), m["input_thresh"].as_str().unwrap_or("-33"), m["target_offset"].as_str().unwrap_or("0")),
+        None => format!("loudnorm=I={target}:TP={tp}:LRA={lra}"),
+    }
 }
 
 pub fn measure_file(path: &str) -> Value {
@@ -1317,16 +1330,13 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         let loud = &eff["loudness"];
         if loud["enabled"].as_bool().unwrap_or(false) {
             let (target, tp, lra) = loudness_targets(s);
-            if let Some(m) = &opt.measured.loudness {
-                chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true", m["input_i"].as_str().unwrap_or("-23"), m["input_tp"].as_str().unwrap_or("-1"), m["input_lra"].as_str().unwrap_or("7"), m["input_thresh"].as_str().unwrap_or("-33"), m["target_offset"].as_str().unwrap_or("0")));
-            } else {
-                chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}"));
-            }
+            let first = opt.measured.loudness.first().and_then(Option::as_ref);
+            chain.push(loudnorm(target, tp, lra, first));
             let lim = &loud["limiter"];
             if lim["enabled"].as_bool().unwrap_or(false) {
                 chain.push(format!("alimiter=limit={:.4}:attack={:.2}:release={:.1}:level=disabled", 10f64.powf(tp / 20.0), lim["lookahead"].as_f64().unwrap_or(5.0), lim["release"].as_f64().unwrap_or(50.0)));
             }
-            plan.loudness = Some(json!({"standard": loud["standard"], "target": target, "truePeak": tp, "measured": opt.measured.loudness, "report": loud["report"].as_bool().unwrap_or(true), "reportFolder": loud["reportFolder"]}));
+            plan.loudness = Some(json!({"standard": loud["standard"], "target": target, "truePeak": tp, "measured": first, "report": loud["report"].as_bool().unwrap_or(true), "reportFolder": loud["reportFolder"]}));
             if rate.is_none() {
                 rate = Some(48000);
             }
@@ -1391,8 +1401,17 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
                 audio_maps = sv(&["-map", "[aoutd]"]);
             }
         } else if ach == "tracks" && src_audio > 1 && plain {
+            let (target, tp, lra) = loudness_targets(s);
             for i in 0..src_audio {
                 audio_maps.extend(sv(&["-map", &format!("0:a:{i}")]));
+                if !chain.is_empty() {
+                    let measured = opt.measured.loudness.get(i).and_then(Option::as_ref);
+                    let own: Vec<String> = chain.iter().map(|x| if x.starts_with("loudnorm=") { loudnorm(target, tp, lra, measured) } else { x.clone() }).collect();
+                    audio_maps.extend(sv(&[&format!("-filter:a:{i}"), &own.join(",")]));
+                }
+            }
+            if plan.loudness.is_some() {
+                plan.notes.push(format!("Loudness: each of the {src_audio} audio tracks is brought to the target on its own; the loudness report covers the first track"));
             }
         } else if ach == "discrete" && src_audio > 1 && plain {
             let ins: String = (0..src_audio).map(|i| format!("[0:a:{i}]")).collect();
@@ -1692,7 +1711,7 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
     Ok(plan)
 }
 
-pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, String)> {
+pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, Vec<String>)> {
     if !src.stitch.is_empty() {
         return None;
     }
@@ -1703,10 +1722,11 @@ pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, 
     let g = geometry(info, s, &src.interpret);
     let fps = out_fps(s, &g, info);
     let mut inputs = input_args(&src.path, info, &src.interpret, a, dur, fps);
-    let mut alabel = "[0:a:0]".to_string();
+    let tracks = if s["audio"]["channels"] == "tracks" { info["audio"].as_array().map(|x| x.len()).unwrap_or(0).max(1) } else { 1 };
+    let mut labels: Vec<String> = (0..tracks).map(|i| format!("[0:a:{i}]")).collect();
     if let Some(ap) = &src.audio_path {
         inputs.extend(sv(&["-ss", &format!("{a:.6}"), "-t", &format!("{dur:.6}"), "-i", ap]));
-        alabel = "[1:a:0]".into();
+        labels = vec!["[1:a:0]".into()];
     }
     let mut chain = Vec::new();
     if (factor - 1.0).abs() > 1e-6 {
@@ -1716,8 +1736,8 @@ pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, 
         chain.push(format!("aformat=channel_layouts={l}"));
     }
     let (target, tp, lra) = loudness_targets(s);
-    chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}:print_format=json"));
-    Some((inputs, format!("{alabel}{}[aout]", chain.join(","))))
+    let filters = labels.iter().enumerate().map(|(i, l)| format!("{l}{}", chain.iter().cloned().chain([format!("loudnorm@t{i}=I={target}:TP={tp}:LRA={lra}:print_format=json")]).collect::<Vec<_>>().join(","))).collect();
+    Some((inputs, filters))
 }
 
 pub fn sidecar_path(output: &str, ext: &str) -> String {

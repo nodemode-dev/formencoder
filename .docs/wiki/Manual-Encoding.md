@@ -20,7 +20,7 @@ AS-10, AS-11 OP1a, AS-11 D10 (IMX 50) and P2 card folders are encoded by FFmpeg 
 
 ## Effects
 
-LUT (eight formencoder looks bundled, any `.cube`), HDR to SDR conform with a knee, image overlay, name overlay, text overlay, timecode overlay from the media or generated, Fit Tuning within plus or minus 10 percent, video limiter, and loudness normalisation to EBU R128, ATSC A/85, OP-59, ARIB TR-B32, streaming, podcast or a custom target, two pass, with a true-peak limiter and an XML report. Text is drawn by formencoder itself, so every overlay works with the LGPL FFmpeg.
+LUT (eight formencoder looks bundled, any `.cube`), HDR to SDR conform with a knee, image overlay, name overlay, text overlay, timecode overlay from the media or generated, Fit Tuning within plus or minus 10 percent, video limiter, and loudness normalisation to EBU R128, ATSC A/85, OP-59, ARIB TR-B32, streaming, podcast or a custom target, two pass, with a true-peak limiter and an XML report; when each source track stays its own track, every track is measured and brought to the target. Text is drawn by formencoder itself, so every overlay works with the LGPL FFmpeg.
 
 ## Captions and metadata
 

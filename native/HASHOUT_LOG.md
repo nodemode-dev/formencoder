@@ -279,3 +279,12 @@ Refers to `fencoder-plan/src/pipeline.rs` `build` · kind: fix · logged: v0.19.
 - The picture and the tags are unchanged: a real conversion to PQ, HLG or P3 would be a feature (the bundled FFmpeg has no `zscale`).
 - Checked with the built engine on PQ, Rec. 709 and untagged clips to ProRes: a note in each of the four mismatched cases, none in the five that match or are converted.
 
+## Every source track gets the audio filters (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `build`, `loudness_measure_inputs`, `measure_loudness`, `loudnorm` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- With `audio.channels` at `tracks` the source tracks were mapped straight through and the filter chain built above was dropped: no Fit Tuning (sound longer than picture), no loudness, no limiter, no sample rate, while the loudness report was written as if it had run. Each track now has its own `-filter:a:N`. A simple filter and not a branch of the graph, because a stream mapped from the input keeps its language, title and disposition. With an empty chain the plain `-map 0:a:N` stays.
+- Loudness is measured for every track, in one FFmpeg run (`loudnorm@tN` names the instance, since the results are printed in no fixed order), and `Measured.loudness` is a list. The values of the first track cannot serve the others: `loudnorm` applies them as one linear gain with no limiter, and a quiet first track (-40 LUFS) drove a loud second one to -1.2 LUFS and into clipping in a trial. The tracks are thus normalised apart from each other, so the balance between stems is not kept; the notes say so. The report and Verify still look at the first track.
+- A track that measures outside `loudnorm`'s range (a silent one prints `-inf`) counts as not measured and goes through the one-pass filter. Before, any silent first track with two-pass loudness made the encode fail with "Numerical result out of range".
+- Checked with the built engine: three tracks (quiet, loud, silent) with Fit Tuning -5 percent, 44.1 kHz and EBU R128 give -23.2 LUFS on both sounding tracks, picture and sound of 28.5 s, the languages kept, and Verify passes; before, -39.7 and -10.2 LUFS and 30 s of sound. Stereo loudness and a two-pass video encode with tracks still work.
+
