@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 
 use crate::paths;
-use crate::util::Res;
+use crate::util::{Res, child_output};
 
 pub struct Tool {
     pub id: &'static str,
@@ -102,7 +102,7 @@ pub fn listing() -> Value {
 
 pub fn run(program: &Path, args: &[String], cwd: Option<&Path>) -> Res<String> {
     let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(args).stdin(Stdio::null());
     if let Some(d) = cwd {
         cmd.current_dir(d);
     }
@@ -111,7 +111,7 @@ pub fn run(program: &Path, args: &[String], cwd: Option<&Path>) -> Res<String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let out = cmd.output().map_err(|e| format!("{} could not start: {e}", program.display()))?;
+    let out = child_output(&mut cmd).map_err(|e| format!("{} could not start: {e}", program.display()))?;
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     if !out.status.success() {
         let name = program.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

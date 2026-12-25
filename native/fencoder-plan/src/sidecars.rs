@@ -5,7 +5,7 @@ use std::process::Stdio;
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::util::{Res, now};
+use crate::util::{Res, child_output, now};
 use crate::{ffmpeg, pipeline};
 
 fn xml(t: &str) -> String {
@@ -72,7 +72,7 @@ pub fn analyze(path: &str, report: &dyn Fn(f64, &str), cancelled: &dyn Fn() -> b
     let mut out = json!({"format": "formencoder.analysis/1", "source": path, "created": now(), "duration": info["duration"], "probe": ffmpeg::light(&info)});
     report(0.05, "probing");
     if !info["video"].is_null() {
-        let o = ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:v:0", "-vf", "scale=320:-2,select='gt(scene,0.32)',metadata=print:file=-,blackdetect=d=0.2:pix_th=0.10", "-an", "-f", "null", "-"]).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+        let o = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:v:0", "-vf", "scale=320:-2,select='gt(scene,0.32)',metadata=print:file=-,blackdetect=d=0.2:pix_th=0.10", "-an", "-f", "null", "-"]).stdin(Stdio::null())).map_err(|e| e.to_string())?;
         let so = String::from_utf8_lossy(&o.stdout);
         let se = String::from_utf8_lossy(&o.stderr);
         let scenes: Vec<f64> = Regex::new(r"pts_time:([\d.]+)").unwrap().captures_iter(&so).filter_map(|c| c[1].parse().ok()).collect();
@@ -85,13 +85,16 @@ pub fn analyze(path: &str, report: &dyn Fn(f64, &str), cancelled: &dyn Fn() -> b
         return Err("stopped".into());
     }
     if !info["audio"].as_array().map(|a| a.is_empty()).unwrap_or(true) {
-        let o = ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "silencedetect=n=-45dB:d=0.6", "-f", "null", "-"]).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+        let o = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "silencedetect=n=-45dB:d=0.6", "-f", "null", "-"]).stdin(Stdio::null())).map_err(|e| e.to_string())?;
         let se = String::from_utf8_lossy(&o.stderr);
         let starts: Vec<f64> = Regex::new(r"silence_start: (-?[\d.]+)").unwrap().captures_iter(&se).filter_map(|c| c[1].parse().ok()).collect();
         let ends: Vec<f64> = Regex::new(r"silence_end: ([\d.]+)").unwrap().captures_iter(&se).filter_map(|c| c[1].parse().ok()).collect();
         out["silence"] = json!(starts.iter().zip(ends.iter()).map(|(a, b)| json!({"start": a.max(0.0), "end": b})).collect::<Vec<_>>());
         out["loudness"] = pipeline::measure_file(path);
         report(0.95, "audio");
+    }
+    if cancelled() {
+        return Err("stopped".into());
     }
     let target = analysis_path(path);
     fs::write(&target, serde_json::to_string_pretty(&out).unwrap_or_default()).map_err(|e| e.to_string())?;

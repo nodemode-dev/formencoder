@@ -167,8 +167,22 @@ pub fn start(item: Value, output: Value, out_path: String, prefs: Value) -> Job 
     Job { oid, item_id, shared, handle }
 }
 
+fn track(shared: &Mutex<Shared>, pid: Option<u32>) {
+    let mut s = shared.lock().unwrap();
+    s.pid = pid;
+    if let Some(p) = pid {
+        if s.stop {
+            kill(p);
+        } else if s.paused {
+            suspend(p, true);
+        }
+    }
+}
+
 fn run(ctx: Ctx, item: Value, output: Value, out_path: String) {
     let started = now();
+    let shared = ctx.shared.clone();
+    crate::util::watch_children(move |pid| track(&shared, pid));
     let kind = output["kind"].as_str().unwrap_or("encode").to_string();
     let refused = if kind == "copy" || matches!(item["kind"].as_str(), Some("stitch" | "family")) { Ok(()) } else { paths::local_input(item["path"].as_str().unwrap_or(""), "the source") };
     let outcome: Res = match kind.as_str() {
@@ -460,7 +474,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         let start_tc = probe["timecode"].as_str().map(String::from).or_else(|| s["startTimecode"].as_str().map(String::from)).unwrap_or_else(|| "00:00:00:00".into());
         let frames = probe["duration"].as_f64().map(|d| (d * plan.fps).round() as i64).filter(|f| *f > 0).unwrap_or(plan.frames);
         let report = |f: f64, m: &str| ctx.report(base + (1.0 - base) * f, m);
-        let job = wrap::Job { s: &s, essence: &target, out: &out_path, frames, fps: plan.fps, width: plan.width, height: plan.height, start_tc: &start_tc, report: &report };
+        let job = wrap::Job { s: &s, essence: &target, out: &out_path, frames, fps: plan.fps, width: plan.width, height: plan.height, start_tc: &start_tc, report: &report, stopped: &|| ctx.stopped() };
         files = wrap::finish(k, &job)?;
     } else if sequence {
         files = paths::frames(&out_path).map(|f| f.on_disk().map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -513,6 +527,9 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
             None => files[0].clone(),
         };
         let after = if s["exportAudio"].as_bool().unwrap_or(true) { pipeline::measure_file(&measured_from) } else { json!({}) };
+        if ctx.stopped() {
+            return Err("stopped".into());
+        }
         let mut lo = l.clone();
         lo["output"] = after.clone();
         result["loudness"] = lo;

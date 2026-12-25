@@ -9,7 +9,7 @@ use crate::captions::{self, Cue};
 use crate::formats::{self, acodec, vcodec};
 use crate::settings::{self, loudness_standards};
 use crate::text::{self, Rgba, Timecode};
-use crate::util::{Res, rate_str};
+use crate::util::{Res, child_output, rate_str};
 use crate::{colour, encoders, ffmpeg, metadata, paths};
 
 #[derive(Clone, Default)]
@@ -694,7 +694,7 @@ pub fn measure_loudness(inputs: &[String], afilter: &str) -> Option<Value> {
     let mut args = sv(&["-hide_banner", "-nostats"]);
     args.extend_from_slice(inputs);
     args.extend(sv(&["-filter_complex", afilter, "-map", "[aout]", "-f", "null", "-"]));
-    let out = ffmpeg::ff().args(&args).stdin(Stdio::null()).output().ok()?;
+    let out = child_output(ffmpeg::ff().args(&args).stdin(Stdio::null())).ok()?;
     let text = String::from_utf8_lossy(&out.stderr);
     let i = text.rfind('{')?;
     let j = text.rfind('}')?;
@@ -705,7 +705,7 @@ pub fn measure_loudness(inputs: &[String], afilter: &str) -> Option<Value> {
 }
 
 pub fn measure_file(path: &str) -> Value {
-    let Ok(out) = ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"]).stdin(Stdio::null()).output() else { return json!({}) };
+    let Ok(out) = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"]).stdin(Stdio::null())) else { return json!({}) };
     let text = String::from_utf8_lossy(&out.stderr);
     let summary = text.rfind("Summary:").map(|i| &text[i..]).unwrap_or("");
     let mut m = serde_json::Map::new();
@@ -723,7 +723,7 @@ pub fn tuner_frames(path: &str, start: f64, dur: f64, fps: f64, change: i64, ski
     // Each frame becomes a 64 bit perceptual hash of a 9x8 greyscale copy: every pixel is compared with its right neighbour. The score of a
     // pair of adjacent frames is the Hamming distance between their hashes.
     let vf = format!("fps={},scale=9:8:flags=area,format=gray", rate_str(fps));
-    let Ok(out) = ffmpeg::ff().args(["-hide_banner", "-nostats", "-ss", &format!("{start:.6}"), "-i", path, "-t", &format!("{dur:.6}"), "-map", "0:v:0", "-vf", &vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"]).stdin(Stdio::null()).stderr(Stdio::null()).output() else { return Vec::new() };
+    let Ok(out) = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-ss", &format!("{start:.6}"), "-i", path, "-t", &format!("{dur:.6}"), "-map", "0:v:0", "-vf", &vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"]).stdin(Stdio::null())) else { return Vec::new() };
     let hashes: Vec<u64> = out
         .stdout
         .chunks_exact(72)

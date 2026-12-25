@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -123,6 +124,10 @@ impl Engine {
     pub fn shutdown(&mut self) {
         for j in self.jobs.values() {
             j.stop();
+        }
+        let end = Instant::now() + Duration::from_secs(3);
+        while self.jobs.values().any(|j| !j.finished()) && Instant::now() < end {
+            thread::sleep(Duration::from_millis(20));
         }
         if prefs::load()["removeCompletedOnExit"].as_bool().unwrap_or(false) {
             let rt = self.runtime.clone();

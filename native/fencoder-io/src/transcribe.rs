@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-use crate::util::Res;
+use crate::util::{Res, child_output};
 use crate::{ffmpeg, paths, tools};
 
 pub const MODELS: &[(&str, &str)] = &[
@@ -83,8 +83,8 @@ pub fn run(item: &Value, output: &Value, work: &Path, report: &dyn Fn(f64, &str)
     let wav = work.join("speech.wav");
     report(0.02, "extracting the speech");
     let mut cmd = ffmpeg::command(&ffmpeg::ffmpeg());
-    cmd.args(["-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", &source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]).arg(&wav).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
-    let out = cmd.output().map_err(|e| format!("ffmpeg could not start: {e}"))?;
+    cmd.args(["-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", &source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]).arg(&wav).stdin(Stdio::null());
+    let out = child_output(&mut cmd).map_err(|e| format!("ffmpeg could not start: {e}"))?;
     if !out.status.success() || !wav.is_file() {
         return Err(format!("ffmpeg could not read the audio of {source}: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim()));
     }
@@ -110,6 +110,7 @@ pub fn run(item: &Value, output: &Value, work: &Path, report: &dyn Fn(f64, &str)
         c.creation_flags(0x0800_0000);
     }
     let mut child = c.spawn().map_err(|e| format!("whisper-cli could not start: {e}"))?;
+    crate::util::child(Some(child.id()));
     let mut language = String::new();
     let mut tail: Vec<String> = Vec::new();
     if let Some(err) = child.stderr.take() {
@@ -133,6 +134,7 @@ pub fn run(item: &Value, output: &Value, work: &Path, report: &dyn Fn(f64, &str)
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    crate::util::child(None);
     if stopped() {
         return Err("stopped".into());
     }

@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -6,6 +8,32 @@ use serde_json::{Map, Value};
 pub type Res<T = Value> = Result<T, String>;
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
+
+type Watcher = Box<dyn Fn(Option<u32>)>;
+
+thread_local! {
+    static WATCHER: RefCell<Option<Watcher>> = const { RefCell::new(None) };
+}
+
+pub fn watch_children(f: impl Fn(Option<u32>) + 'static) {
+    WATCHER.with(|w| *w.borrow_mut() = Some(Box::new(f)));
+}
+
+pub fn child(pid: Option<u32>) {
+    WATCHER.with(|w| {
+        if let Some(f) = w.borrow().as_ref() {
+            f(pid);
+        }
+    });
+}
+
+pub fn child_output(cmd: &mut Command) -> std::io::Result<Output> {
+    let running = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    child(Some(running.id()));
+    let out = running.wait_with_output();
+    child(None);
+    out
+}
 
 pub fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)

@@ -231,3 +231,13 @@ Refers to `fencoder-run/src/runner.rs` `claim`, `encode`; `fencoder-plan/src/sid
 - The output's notes name the caption file when it was numbered, and `sidecars` and `loudnessReport` hold the names really written.
 - The captions of an AS-10, AS-11, P2 or DCP output were planned beside the essence in the job folder and deleted with it; the runner now puts them beside the package.
 
+## Stop reaches every program a job runs (0.19.2)
+
+Refers to `fencoder-core/src/util.rs` `watch_children`, `child`, `child_output`; `fencoder-run/src/runner.rs` `track`, `run`; `fencoder-io/src/wrap.rs` `dcp`, `sha1_b64`; `fencoder-engine/src/engine.rs` `shutdown` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- Only the encoding passes stored their pid, so Stop did nothing during the loudness and Fit Tuning measurements, bmx, asdcp-wrap, LAME, c2patool, speech to text, camera raw decoding, analysis and plug-ins until that program ended by itself, and quitting on macOS or Linux left it running. This closes the point left open under "Stop just before FFmpeg starts (0.8.2)".
+- A job owns one thread, so the hook is a thread local instead of a parameter through four crates: `run` calls `util::watch_children` once, and whatever starts a program on that thread uses `util::child_output`, or `util::child(Some(pid))` and `child(None)` around its own wait. On any other thread (Verify, previews, the media report) there is no hook and nothing changes. A new helper that waits for a program should do the same.
+- `track` stores the pid under the lock that holds `stop` and `paused`, so a program that starts after Stop is ended at once and one that starts while the queue is paused is held.
+- A stopped DCP removes the track files it had written and its folder when that is empty; hashing checks for Stop between blocks. A job stopped during the last loudness measurement ends as stopped before any publish step, with its file in place.
+- `shutdown` waits up to 3 seconds for the stopped jobs to end, so their programs are gone and their part files removed before the process exits (`host.stop` gives the engine thread 8 seconds).
+

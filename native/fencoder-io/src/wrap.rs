@@ -186,6 +186,7 @@ pub struct Job<'a> {
     pub height: u32,
     pub start_tc: &'a str,
     pub report: &'a dyn Fn(f64, &str),
+    pub stopped: &'a dyn Fn() -> bool,
 }
 
 pub fn finish(kind: &str, job: &Job) -> Res<Vec<String>> {
@@ -433,7 +434,7 @@ pub fn verify(kind: &str, s: &Value, path: &str, files: &[String]) -> Vec<Value>
                 for block in text.split("<Asset>").skip(1) {
                     let tag = |t: &str| block.split(&format!("<{t}>")).nth(1).and_then(|x| x.split(&format!("</{t}>")).next()).unwrap_or("").to_string();
                     let (name, hash) = (tag("AnnotationText"), tag("Hash"));
-                    match sha1_b64(&root.join(&name)) {
+                    match sha1_b64(&root.join(&name), &|| false) {
                         Ok((h, _)) if h == hash => checked += 1,
                         _ => hashes_ok = false,
                     }
@@ -457,12 +458,15 @@ pub fn verify(kind: &str, s: &Value, path: &str, files: &[String]) -> Vec<Value>
     out
 }
 
-fn sha1_b64(path: &Path) -> Res<(String, u64)> {
+fn sha1_b64(path: &Path, stopped: &dyn Fn() -> bool) -> Res<(String, u64)> {
     let mut f = fs::File::open(path).map_err(|e| e.to_string())?;
     let mut h = Sha1::new();
     let mut buf = vec![0u8; 1 << 20];
     let mut size = 0u64;
     loop {
+        if stopped() {
+            return Err("stopped".into());
+        }
         let n = f.read(&mut buf).map_err(|e| e.to_string())?;
         if n == 0 {
             break;
@@ -475,6 +479,13 @@ fn sha1_b64(path: &Path) -> Res<(String, u64)> {
 
 fn rate_pair(fps: f64) -> String {
     format!("{} 1", fps.round() as i64)
+}
+
+fn discard(root: &Path, names: &[&str]) {
+    for n in names {
+        let _ = fs::remove_file(root.join(n));
+    }
+    let _ = fs::remove_dir(root);
 }
 
 fn dcp(job: &Job) -> Res<Vec<String>> {
@@ -500,7 +511,7 @@ fn dcp(job: &Job) -> Res<Vec<String>> {
     let pic_name = format!("j2c_{pic_id}.mxf");
     let mut a = label_flag.clone();
     a.extend(["-a".into(), pic_id.clone(), "-p".into(), format!("{fps}"), j2c.to_string_lossy().into_owned(), root.join(&pic_name).to_string_lossy().into_owned()]);
-    tools::run(&wrap, &a, Some(&dir))?;
+    tools::run(&wrap, &a, Some(&dir)).inspect_err(|_| discard(&root, &[&pic_name]))?;
     let wav = dir.join("audio.wav");
     let mut sound: Option<(String, String)> = None;
     if wav.is_file() {
@@ -513,7 +524,7 @@ fn dcp(job: &Job) -> Res<Vec<String>> {
             a.extend(["-m".into(), "51(L,R,C,LFE,Ls,Rs)".into(), "-w".into()]);
         }
         a.extend([wav.to_string_lossy().into_owned(), root.join(&name).to_string_lossy().into_owned()]);
-        tools::run(&wrap, &a, Some(&dir))?;
+        tools::run(&wrap, &a, Some(&dir)).inspect_err(|_| discard(&root, &[&pic_name, &name]))?;
         sound = Some((id, name));
     }
     let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%:z").to_string();
@@ -548,7 +559,7 @@ fn dcp(job: &Job) -> Res<Vec<String>> {
     let mut pkl = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<PackingList xmlns=\"{pkl_ns}\">\n  <Id>urn:uuid:{pkl_id}</Id>\n  <AnnotationText>{t}</AnnotationText>\n  <IssueDate>{now}</IssueDate>\n  <Issuer>{}</Issuer>\n  <Creator>{creator}</Creator>\n  <AssetList>\n", xml_escape(issuer));
     let mut sizes: Vec<(String, String, u64)> = Vec::new();
     for (id, name, ty) in &assets {
-        let (hash, size) = sha1_b64(&root.join(name))?;
+        let (hash, size) = sha1_b64(&root.join(name), job.stopped).inspect_err(|_| discard(&root, &assets.iter().map(|a| a.1.as_str()).collect::<Vec<_>>()))?;
         pkl.push_str(&format!("    <Asset>\n      <Id>urn:uuid:{id}</Id>\n      <AnnotationText>{name}</AnnotationText>\n      <Hash>{hash}</Hash>\n      <Size>{size}</Size>\n      <Type>{ty}</Type>\n    </Asset>\n"));
         sizes.push((id.clone(), name.clone(), size));
     }

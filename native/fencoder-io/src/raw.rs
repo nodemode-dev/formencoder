@@ -92,6 +92,7 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| format!("the raw decoder {program} could not start: {e}"))?;
+    crate::util::child(Some(child.id()));
     let mut tail: Vec<String> = Vec::new();
     if let Some(err) = child.stderr.take() {
         for line in BufReader::new(err).lines().map_while(Result::ok) {
@@ -106,6 +107,7 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    crate::util::child(None);
     if stopped() {
         return Err("stopped".into());
     }
