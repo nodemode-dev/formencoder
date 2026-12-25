@@ -318,7 +318,7 @@ impl Engine {
     }
 
     pub fn new_item(&self, path: &str, info: &Value, kind: Option<&str>) -> Value {
-        let name = if path.contains("%0") { settings::source_stem(path) } else { Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string()) };
+        let name = if paths::frames(path).is_some() { settings::source_stem(path) } else { Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string()) };
         let k = kind.map(String::from).unwrap_or_else(|| if info["kind"] == "sequence" { "sequence".into() } else { "file".into() });
         json!({"id": new_id("i"), "kind": k, "path": path, "name": name, "info": ffmpeg::light(info), "interpret": {}, "range": {}, "outputs": [], "added": now()})
     }
@@ -335,7 +335,7 @@ impl Engine {
             if formats::get(s["format"].as_str().unwrap_or("")).map(|f| f.get("folder").is_some()).unwrap_or(false) {
                 return pb.to_string_lossy().into_owned();
             }
-            if formats::is_image(s["format"].as_str().unwrap_or("")) && s["video"]["sequence"].as_bool().unwrap_or(false) && !p.contains("%0") {
+            if settings::writes_sequence(s) && paths::frames(p).is_none() {
                 let stem = pb.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
                 return pb.with_file_name(format!("{stem}_%06d.{want}")).to_string_lossy().into_owned();
             }
@@ -352,7 +352,7 @@ impl Engine {
             folder = if kind == "family" || src.is_empty() || !p["outputBesideSource"].as_bool().unwrap_or(true) {
                 paths::sub("Output").to_string_lossy().into_owned()
             } else {
-                Path::new(&src.replace("%0", "x")).parent().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default()
+                Path::new(src).parent().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default()
             };
         }
         let index = item["outputs"].as_array().and_then(|o| o.iter().position(|x| x["id"] == output["id"])).map(|i| i + 1).unwrap_or(1);
@@ -366,7 +366,7 @@ impl Engine {
         let kind = item["kind"].as_str().unwrap_or("file");
         if kind == "file" || kind == "sequence" || kind == "ingest" {
             let p = item["path"].as_str().unwrap_or("");
-            let ok = if p.contains("%0") { Path::new(p).parent().map(|x| x.is_dir()).unwrap_or(false) } else { Path::new(p).exists() };
+            let ok = if paths::frames(p).is_some() { Path::new(p).parent().map(|x| x.is_dir()).unwrap_or(false) } else { Path::new(p).exists() };
             if !ok {
                 out.push(p.to_string());
             }
@@ -629,13 +629,16 @@ impl Engine {
             let mut out_path = self.output_path(&item, &output);
             let busy: HashSet<String> = self.jobs.keys().filter_map(|k| self.runtime.get(k).and_then(|r| r["path"].as_str()).map(String::from)).collect();
             let encodes = !matches!(output["kind"].as_str(), Some("copy" | "analysis" | "transcribe"));
-            if encodes && !out_path.contains("%0") && (busy.contains(&out_path) || (p["incrementNames"].as_bool().unwrap_or(true) && Path::new(&out_path).exists())) {
-                let pb = Path::new(&out_path);
-                let stem = pb.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
-                let ext = pb.extension().map(|x| format!(".{}", x.to_string_lossy())).unwrap_or_default();
-                let next = (1..10000).map(|i| pb.with_file_name(format!("{stem}_{i}{ext}")).to_string_lossy().into_owned()).find(|c| !busy.contains(c) && !Path::new(c).exists());
-                if let Some(c) = next {
-                    out_path = c;
+            if encodes {
+                let replace = !p["incrementNames"].as_bool().unwrap_or(true);
+                let mut sources = runner::inputs(&item, &output["settings"]);
+                sources.extend(self.items().iter().flat_map(|it| runner::inputs(it, &Value::Null)));
+                if let Ok(free) = runner::free_path(&out_path, settings::writes_sequence(&output["settings"]), replace, &sources, &busy) {
+                    if replace && free != out_path && !busy.contains(&out_path) {
+                        let name = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        self.toast(&format!("{} is a source in the queue and is not replaced; this output is named {}", name(&out_path), name(&free)), "info");
+                    }
+                    out_path = free;
                 }
             }
             self.runtime.insert(oid.clone(), json!({"status": "encoding", "progress": 0.0, "started": now(), "path": out_path}));

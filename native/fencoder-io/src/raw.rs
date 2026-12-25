@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 
 use crate::util::Res;
-use crate::{prefs, tools};
+use crate::{paths, prefs, tools};
 
 pub const VENDOR: &[(&str, &str, &[&str])] = &[
     ("REDline", "RED R3D", &["REDline", "redline"]),
@@ -113,9 +113,8 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         return Err(format!("the raw decoder failed ({}): {}", status.code().unwrap_or(-1), tail.last().cloned().unwrap_or_default()));
     }
     let out = fill(hook["output"].as_str().unwrap_or("{folder}/{name}_%06d.exr"), path, &folder, &name);
-    let ok = if out.contains("%0") {
-        let head = Path::new(&out).file_name().map(|n| n.to_string_lossy().split("%0").next().unwrap_or("").to_string()).unwrap_or_default();
-        fs::read_dir(Path::new(&out).parent().unwrap_or(&folder)).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&head))).unwrap_or(false)
+    let ok = if let Some(frames) = paths::frames(&out) {
+        fs::read_dir(&frames.folder).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&frames.head))).unwrap_or(false)
     } else {
         Path::new(&out).is_file()
     };

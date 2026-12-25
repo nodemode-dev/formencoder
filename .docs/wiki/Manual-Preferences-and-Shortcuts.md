@@ -7,7 +7,7 @@ Edit > Preferences... (Cmd+,), or the gear in the title bar. Part of the [[User-
 | Page | What it sets |
 | --- | --- |
 | General | Encode outputs in parallel and how many at once (1 to 16), start the queue after an idle time (minutes), the default preset for new sources, how long a still lasts, skip missing sources, stop on decode errors, remove completed items on exit; on Linux, **Use the desktop's titlebar** (the menus move to a row of their own under it) |
-| Output | An output folder, or write outputs beside their source; number names that are already taken |
+| Output | An output folder, or write outputs beside their source; number names that are already taken, image sequences included (with this off a file of that name is replaced, but never a source in the queue) |
 | Watch Folders | Auto-encode, how often to look, how long a file must settle, image sequences and how long to wait for them |
 | Notifications | A chime; notify after each item, when the queue finishes, or never; preview while encoding |
 | Media and Hardware | The FFmpeg folder; Hardware encoding when available, Hardware encoding, or Software encoding; threads |

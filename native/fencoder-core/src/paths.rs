@@ -1,6 +1,47 @@
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+pub struct Frames {
+    pub folder: PathBuf,
+    pub head: String,
+    pub digits: usize,
+    pub tail: String,
+}
+
+pub fn frames(p: &str) -> Option<Frames> {
+    let path = Path::new(p);
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    let (at, end, digits) = name.match_indices("%0").find_map(|(i, _)| {
+        let end = i + 2 + name[i + 2..].bytes().take_while(u8::is_ascii_digit).count();
+        let digits: usize = name[i + 2..end].parse().ok()?;
+        (digits > 0 && name[end..].starts_with('d')).then_some((i, end + 1, digits))
+    })?;
+    Some(Frames { folder: path.parent().map(Path::to_path_buf).unwrap_or_default(), head: name[..at].to_string(), digits, tail: name[end..].to_string() })
+}
+
+impl Frames {
+    pub fn on_disk(&self) -> impl Iterator<Item = PathBuf> {
+        let (head, tail) = (self.head.to_lowercase(), self.tail.to_lowercase());
+        let folder = if self.folder.as_os_str().is_empty() { Path::new(".") } else { &self.folder };
+        fs::read_dir(folder).into_iter().flatten().flatten().filter_map(move |e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            let number = name.strip_prefix(head.as_str())?.strip_suffix(tail.as_str())?;
+            let fits = number.len() == self.digits || (number.len() > self.digits && !number.starts_with('0'));
+            if !fits || !number.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let path = self.folder.join(format!("{}{number}{}", self.head, self.tail));
+            (path.file_name() == Some(e.file_name().as_os_str()) || path.exists()).then_some(path)
+        })
+    }
+
+    pub fn numbered(&self, i: usize) -> PathBuf {
+        let stem = self.head.trim_end_matches(['_', '.', '-', ' ']);
+        let gap = if stem.len() < self.head.len() { &self.head[stem.len()..] } else { "_" };
+        self.folder.join(format!("{stem}_{i}{gap}%0{}d{}", self.digits, self.tail))
+    }
+}
 
 pub fn home() -> PathBuf {
     env::var_os("HOME").or_else(|| env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))

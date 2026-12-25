@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -262,10 +262,10 @@ fn source_for(ctx: &Ctx, item: &Value) -> Res<(Source, Option<String>)> {
             let work = paths::sub("cache").join("raw").join(&ctx.oid);
             let got = crate::raw::decode(&path, &hook, &work, &|f, m| ctx.report(f * 0.3, m), &|| ctx.stopped())?;
             let fr = item["interpret"]["frameRate"].as_f64().or(got.frame_rate).unwrap_or(24.0);
-            let mut info = if got.path.contains("%0") { ffmpeg::probe(&got.path, Some(fr)) } else { ffmpeg::probe(&got.path, None) };
-            if got.path.contains("%0") {
-                let head = Path::new(&got.path).file_name().map(|n| n.to_string_lossy().split("%0").next().unwrap_or("").to_string()).unwrap_or_default();
-                let count = fs::read_dir(Path::new(&got.path).parent().unwrap_or(&work)).map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&head)).count()).unwrap_or(0);
+            let frames = paths::frames(&got.path);
+            let mut info = ffmpeg::probe(&got.path, frames.is_some().then_some(fr));
+            if let Some(f) = &frames {
+                let count = fs::read_dir(&f.folder).map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&f.head)).count()).unwrap_or(0);
                 info["kind"] = json!("sequence");
                 info["sequence"] = json!({"pattern": got.path, "first": 0, "count": count});
                 info["duration"] = json!(count as f64 / fr);
@@ -274,7 +274,7 @@ fn source_for(ctx: &Ctx, item: &Value) -> Res<(Source, Option<String>)> {
                 }
             }
             let mut interp = item["interpret"].clone();
-            if got.path.contains("%0") {
+            if frames.is_some() {
                 interp["frameRate"] = json!(fr);
             }
             return Ok((Source { path: got.path, info, interpret: interp, range: item["range"].clone(), audio_path: None, stitch: vec![] }, Some(work.to_string_lossy().into_owned())));
@@ -288,6 +288,51 @@ fn source_for(ctx: &Ctx, item: &Value) -> Res<(Source, Option<String>)> {
     Ok((Source { path, info, interpret: item["interpret"].clone(), range: item["range"].clone(), audio_path: None, stitch: vec![] }, None))
 }
 
+pub fn inputs(item: &Value, settings: &Value) -> Vec<String> {
+    let mut out: Vec<String> = item["stitch"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(String::from)).collect();
+    let path = item["path"].as_str().unwrap_or("");
+    out.push(path.to_string());
+    let overlay = &settings["effects"]["imageOverlay"];
+    if overlay["enabled"].as_bool().unwrap_or(false) {
+        out.push(paths::expand(overlay["path"].as_str().unwrap_or("")));
+    }
+    if settings["captions"]["mode"].as_str().unwrap_or("none") != "none" {
+        match settings["captions"]["source"].as_str().filter(|c| !c.is_empty() && *c != "auto") {
+            Some(c) => out.push(paths::expand(c)),
+            None => out.extend(crate::captions::sidecar_for(path).map(|p| p.to_string_lossy().into_owned())),
+        }
+    }
+    out.retain(|p| !p.is_empty());
+    out
+}
+
+fn lands_on(out: &str, sequence: bool, inputs: &[String]) -> bool {
+    let files = |p: &str, frames: bool| match paths::frames(p).filter(|_| frames) {
+        Some(f) => f.on_disk().collect(),
+        None => vec![PathBuf::from(p)],
+    };
+    let ours: HashSet<(u64, u64)> = files(out, sequence).iter().filter_map(|p| file_id(p)).collect();
+    !ours.is_empty() && inputs.iter().any(|i| i == out || files(i, !Path::new(i).is_file()).iter().filter_map(|p| file_id(p)).any(|id| ours.contains(&id)))
+}
+
+pub fn free_path(planned: &str, sequence: bool, replace: bool, inputs: &[String], busy: &HashSet<String>) -> Res<String> {
+    let there = |p: &str| match paths::frames(p).filter(|_| sequence) {
+        Some(f) => f.on_disk().next().is_some(),
+        None => fs::symlink_metadata(p).is_ok(),
+    };
+    if !busy.contains(planned) && (!there(planned) || (replace && !lands_on(planned, sequence, inputs))) {
+        return Ok(planned.to_string());
+    }
+    let p = Path::new(planned);
+    let frames = paths::frames(planned).filter(|_| sequence);
+    let stem = p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = p.extension().map(|x| format!(".{}", x.to_string_lossy())).unwrap_or_default();
+    (1..10000)
+        .map(|i| frames.as_ref().map(|f| f.numbered(i)).unwrap_or_else(|| p.with_file_name(format!("{stem}_{i}{ext}"))).to_string_lossy().into_owned())
+        .find(|c| !busy.contains(c) && !there(c))
+        .ok_or_else(|| format!("{planned} is taken, and so is every numbered name beside it; choose another name or folder"))
+}
+
 fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let planned_path = paths::local_output(planned_path, "the output path")?;
     let mut s = settings::normalize(&output["settings"])?;
@@ -296,10 +341,12 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     if let Some(mb) = s["maxFileSize"].as_f64().filter(|x| *x > 0.0) {
         pipeline::cap_bitrate(&mut s, &src.info, mb, &src.range);
     }
-    let mut out_path = planned_path.to_string();
-    if !out_path.contains("%0") && ctx.prefs["incrementNames"].as_bool().unwrap_or(true) {
-        out_path = pipeline::unique_path(&out_path);
-    }
+    let sequence = settings::writes_sequence(&s);
+    let replace = !ctx.prefs["incrementNames"].as_bool().unwrap_or(true);
+    let mut used = inputs(item, &s);
+    used.push(src.path.clone());
+    used.extend(src.audio_path.clone());
+    let out_path = free_path(&planned_path, sequence, replace, &used, &HashSet::new())?;
     if let Some(p) = Path::new(&out_path).parent() {
         fs::create_dir_all(p).map_err(|e| format!("cannot create the output folder {}: {e}", p.display()))?;
     }
@@ -338,7 +385,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let mut plan = pipeline::build(&src, &s, &target, &work, &opt)?;
     ctx.push(json!({"status": "encoding", "path": out_path, "encoder": plan.encoder, "audioEncoder": plan.audio_encoder, "command": plan.command_line(), "notes": plan.notes,
                     "duration": plan.duration, "frames": plan.frames, "width": plan.width, "height": plan.height, "fps": plan.fps, "summary": settings::summary(&s, &src.info)}));
-    let part_path = if out_path.contains("%0") || package.is_some() {
+    let part_path = if sequence || package.is_some() {
         None
     } else {
         let p = Path::new(&out_path);
@@ -400,14 +447,9 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         let report = |f: f64, m: &str| ctx.report(base + (1.0 - base) * f, m);
         let job = wrap::Job { s: &s, essence: &target, out: &out_path, frames, fps: plan.fps, width: plan.width, height: plan.height, start_tc: &start_tc, report: &report };
         files = wrap::finish(k, &job)?;
-    } else if out_path.contains("%0") {
-        let p = Path::new(&out_path);
-        let stem = p.file_name().map(|n| n.to_string_lossy().split("%0").next().unwrap_or("").to_string()).unwrap_or_default();
-        if let Ok(rd) = fs::read_dir(p.parent().unwrap_or(Path::new("."))) {
-            let mut v: Vec<String> = rd.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&stem)).map(|e| e.path().to_string_lossy().into_owned()).collect();
-            v.sort();
-            files = v;
-        }
+    } else if sequence {
+        files = paths::frames(&out_path).map(|f| f.on_disk().map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default();
+        files.sort();
     } else if Path::new(&out_path).is_file() {
         files.push(out_path.clone());
     }
@@ -418,7 +460,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let mut plan_notes = plan.notes.clone();
     if crate::credentials::wanted(&s) {
         let target = files[0].clone();
-        if package.is_none() && !out_path.contains("%0") && crate::credentials::supported(&target) {
+        if package.is_none() && !sequence && crate::credentials::supported(&target) {
             ctx.report(0.99, "signing Content Credentials");
             plan_notes.extend(crate::credentials::sign(&target, if item["kind"] == "file" { item["path"].as_str().unwrap_or("") } else { "" }, &s, &work)?);
         } else {
@@ -857,30 +899,28 @@ fn resolved(p: &Path) -> Option<PathBuf> {
     None
 }
 
-#[cfg(unix)]
 fn same_file(a: &Path, b: &Path) -> bool {
+    file_id(a).zip(file_id(b)).is_some_and(|(x, y)| x == y)
+}
+
+#[cfg(unix)]
+fn file_id(p: &Path) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    match (fs::metadata(a), fs::metadata(b)) {
-        (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
-        _ => false,
-    }
+    fs::metadata(p).ok().map(|m| (m.dev(), m.ino()))
 }
 
 #[cfg(windows)]
-fn same_file(a: &Path, b: &Path) -> bool {
-    fn id(p: &Path) -> Option<(u32, u32, u32)> {
-        use std::os::windows::io::AsRawHandle;
-        use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
-        let f = File::open(p).ok()?;
-        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-        (unsafe { GetFileInformationByHandle(f.as_raw_handle() as _, &mut info) } != 0).then_some((info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow))
-    }
-    b.exists() && id(a).zip(id(b)).is_some_and(|(x, y)| x == y)
+fn file_id(p: &Path) -> Option<(u64, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+    let f = File::open(p).ok()?;
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    (unsafe { GetFileInformationByHandle(f.as_raw_handle() as _, &mut info) } != 0).then_some((u64::from(info.dwVolumeSerialNumber), (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow)))
 }
 
 #[cfg(not(any(unix, windows)))]
-fn same_file(_: &Path, _: &Path) -> bool {
-    false
+fn file_id(_: &Path) -> Option<(u64, u64)> {
+    None
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {

@@ -56,7 +56,8 @@ pub(super) fn command_line(e: &mut Engine, p: &Value) -> Res {
     let mut s0 = settings::normalize(&e.items()[i]["outputs"][j]["settings"])?;
     s0["effects"]["timeTuner"]["enabled"] = json!(false);
     let src = source_of(e, i);
-    let out = e.output_path(&e.items()[i].clone(), &e.items()[i]["outputs"][j].clone());
+    let planned = e.output_path(&e.items()[i].clone(), &e.items()[i]["outputs"][j].clone());
+    let out = crate::runner::free_path(&planned, settings::writes_sequence(&s0), true, &crate::runner::inputs(&e.items()[i], &s0), &Default::default())?;
     let measured = pipeline::Measured::default();
     let work = paths::sub("cache").join("plans").join(e.items()[i]["outputs"][j]["id"].as_str().unwrap_or("x"));
     let opt = pipeline::BuildOptions { preview_at: None, preview_width: None, still_duration: prefs::load()["stillDuration"].as_f64().unwrap_or(5.0), threads: 0, measured: &measured };
@@ -88,7 +89,7 @@ pub(super) fn verify(e: &mut Engine, p: &Value) -> Res {
     }
     let path = path.ok_or("pass path, or an output that has been encoded")?;
     let mut probe_path = path.clone();
-    if path.contains("%0") {
+    if paths::frames(&path).is_some() {
         probe_path = rt["files"].get(0).and_then(|x| x.as_str()).map(String::from).ok_or("no frames of that sequence were written")?;
     }
     let package = sopt.as_ref().and_then(crate::wrap::kind);

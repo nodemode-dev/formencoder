@@ -1797,7 +1797,7 @@ pub fn cap_bitrate(s: &mut Value, info: &Value, max_mb: f64, item_range: &Value)
 
 pub fn unique_path(path: &str) -> String {
     let p = Path::new(path);
-    if path.contains("%0") || !p.exists() {
+    if !p.exists() {
         return path.to_string();
     }
     let stem = p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();

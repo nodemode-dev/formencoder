@@ -205,3 +205,13 @@ Refers to `fencoder-core/src/paths.rs` `has_scheme`, `local_input`, `local_outpu
 - `fencoder-core/src/util.rs`: `available_memory` reads `/proc/meminfo` on Android as on Linux, so the memory reserve works there.
 - Checked: `cargo check --locked --target aarch64-linux-android -p fencoder-commands` and `cargo check --locked` for the host, both clean; `maturin develop` and the backend suite (553 tests) pass on the host.
 
+## An output never lands on a source, and only a frame number makes a sequence (0.19.2)
+
+Refers to `fencoder-core/src/paths.rs` `frames`, `Frames`; `fencoder-run/src/runner.rs` `inputs`, `lands_on`, `free_path`, `file_id`; `fencoder-engine/src/engine.rs` `dispatch`, `planned_output`; `fencoder-plan/src/settings.rs` `writes_sequence` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A PNG sequence exported to PNG beside itself resolves to its own pattern (`source_stem` cuts `_%06d` off and `output_name` puts it back), and every guard skipped a path holding `%0`, so FFmpeg wrote over the frames it was reading. `free_path` now picks the name for `dispatch` (with the names running jobs hold) and again in `runner::encode`. A name is taken when a running job holds it or something is on disk there; for a sequence that means any frame of its pattern. The number goes before the frame number (`shot_1_%06d.png`), so `_1` can never join the digits.
+- With `incrementNames` off an existing file is still replaced, except when it is a source: the job's own inputs (`inputs`: path, stitched parts, overlay image, caption file) or the path of any item in the queue. Then the output takes the next free name and a toast says so. Sources are compared by file id, so another spelling, a symbolic link or a hard link of a source counts as that source. Ids are read only when something is already at the planned name.
+- Whether an output is a sequence comes from its settings (`writes_sequence`), and whether an input is one from a real `%0Nd` in the file name (`paths::frames`), not from the characters `%0` anywhere in the path. A file named `promo %02 final.mov`, or any file in a folder with `%0` in its name, was read as a frame pattern and could not be added, and an output there had no part file and replaced what it found.
+- A finished sequence lists the frames of its own pattern only; the old prefix match counted `clip_1_000000.png` as a frame of `clip_%06d.png`.
+- Known limit: FFmpeg reads the whole path of an image sequence as a pattern, so a sequence read from or written to a folder with `%` in its name still fails with FFmpeg's own message.
+

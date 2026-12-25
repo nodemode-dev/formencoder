@@ -5,6 +5,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::formats::{self, acodec, strs, vcodec};
+use crate::paths;
 use crate::util::{Res, deep_merge, file_safe, fmt_g, local_stamp, set_path};
 
 pub fn effects_default() -> Value {
@@ -313,15 +314,18 @@ pub fn extension(s: &Value) -> String {
     f.and_then(|x| x["ext"].as_str()).unwrap_or("mp4").to_string()
 }
 
+pub fn writes_sequence(s: &Value) -> bool {
+    formats::is_image(s["format"].as_str().unwrap_or("")) && s["video"]["sequence"].as_bool().unwrap_or(false)
+}
+
 fn token_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\{(\w+)\}").unwrap())
 }
 
 pub fn source_stem(source: &str) -> String {
-    if source.contains("%0") {
-        let name = Path::new(source).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let head = name.split("%0").next().unwrap_or("").trim_end_matches(['_', '.', '-', ' ']).to_string();
+    if let Some(frames) = paths::frames(source) {
+        let head = frames.head.trim_end_matches(['_', '.', '-', ' ']).to_string();
         return if head.is_empty() { "Sequence".into() } else { head };
     }
     Path::new(source).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Untitled".into())
@@ -354,7 +358,7 @@ pub fn output_name(s: &Value, source: &str, info: &Value, index: usize, stem_ove
         return format!("{name}_{folder}");
     }
     let ext = extension(s);
-    if formats::is_image(s["format"].as_str().unwrap_or("")) && s["video"]["sequence"].as_bool().unwrap_or(false) {
+    if writes_sequence(s) {
         format!("{name}_%06d.{ext}")
     } else {
         format!("{name}.{ext}")
