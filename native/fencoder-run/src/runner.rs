@@ -26,6 +26,7 @@ pub struct Shared {
     pub throttled: bool,
     pub family: Option<Result<Value, String>>,
     pub requests: Vec<Value>,
+    pub fault: Option<String>,
 }
 
 pub struct Job {
@@ -179,6 +180,18 @@ fn track(shared: &Mutex<Shared>, pid: Option<u32>) {
     }
 }
 
+fn stop_at_fault(shared: &Mutex<Shared>, line: &str) {
+    let mut s = shared.lock().unwrap();
+    if s.stop {
+        return;
+    }
+    s.stop = true;
+    s.fault = Some(line.to_string());
+    if let Some(p) = s.pid {
+        kill(p);
+    }
+}
+
 fn run(ctx: Ctx, item: Value, output: Value, out_path: String) {
     let started = now();
     let shared = ctx.shared.clone();
@@ -209,9 +222,11 @@ fn run(ctx: Ctx, item: Value, output: Value, out_path: String) {
             v
         }
         Err(e) => {
-            if ctx.stopped() {
+            let fault = ctx.shared.lock().unwrap().fault.take();
+            if ctx.stopped() && fault.is_none() {
                 json!({"status": "stopped", "error": "stopped by the user"})
             } else {
+                let e = fault.map(|line| format!("stopped at a decode error in the source: {line}")).unwrap_or(e);
                 let tail: Vec<String> = ctx.tail.lock().unwrap().iter().rev().take(12).rev().cloned().collect();
                 json!({"status": "failed", "error": e, "ffmpeg": tail.join("\n")})
             }
@@ -642,12 +657,17 @@ fn run_pass_external(ctx: &Ctx, command: &[String], plan: &Plan, ext: &pipeline:
     }
     let stderr = child.stderr.take();
     let tail = ctx.tail.clone();
+    let stop_on_decode = ctx.prefs["stopOnDecodeErrors"].as_bool().unwrap_or(false);
+    let shared = ctx.shared.clone();
     let err_thread = thread::spawn(move || {
         if let Some(se) = stderr {
             for line in BufReader::new(se).lines().map_while(Result::ok) {
                 let line = line.trim_end().to_string();
                 if line.is_empty() {
                     continue;
+                }
+                if stop_on_decode && DECODE_ERRORS.iter().any(|k| line.contains(k)) {
+                    stop_at_fault(&shared, &line);
                 }
                 let mut t = tail.lock().unwrap();
                 t.push_back(line);
@@ -760,11 +780,7 @@ fn run_pass(ctx: &Ctx, command: &[String], plan: &Plan, base: f64, span: f64, la
                     continue;
                 }
                 if stop_on_decode && DECODE_ERRORS.iter().any(|k| line.contains(k)) {
-                    let mut s = shared.lock().unwrap();
-                    s.stop = true;
-                    if let Some(p) = s.pid {
-                        kill(p);
-                    }
+                    stop_at_fault(&shared, &line);
                 }
                 let mut t = tail.lock().unwrap();
                 t.push_back(line);

@@ -241,3 +241,10 @@ Refers to `fencoder-core/src/util.rs` `watch_children`, `child`, `child_output`;
 - A stopped DCP removes the track files it had written and its folder when that is empty; hashing checks for Stop between blocks. A job stopped during the last loudness measurement ends as stopped before any publish step, with its file in place.
 - `shutdown` waits up to 3 seconds for the stopped jobs to end, so their programs are gone and their part files removed before the process exits (`host.stop` gives the engine thread 8 seconds).
 
+## A stop at a decode error is a failure with its reason (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `stop_at_fault`, `run`, `run_pass`, `run_pass_external` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- With `stopOnDecodeErrors` on, the watcher set the same `stop` flag as the Stop button, so a damaged source ended as "stopped by the user" with FFmpeg's lines dropped. It now leaves its line in `Shared::fault`, and `run` reports the output as failed with that line and the tail. A Stop pressed first keeps its own words.
+- `run_pass_external` (OpenH264, Kvazaar) never looked at the preference; it uses the same check now.
+
