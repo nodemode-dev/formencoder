@@ -1780,22 +1780,38 @@ pub fn estimate(s: &Value, info: &Value, item_range: &Value) -> Value {
     json!({"bytes": bytes as i64, "videoKbps": kv.round(), "audioKbps": ka.round(), "seconds": (dur * 1000.0).round() / 1000.0, "width": w, "height": h, "fps": fps})
 }
 
-pub fn cap_bitrate(s: &mut Value, info: &Value, max_mb: f64, item_range: &Value) {
+pub fn cap_bitrate(s: &mut Value, info: &Value, item_range: &Value) -> Option<String> {
+    let max_mb = s["maxFileSize"].as_f64().filter(|x| *x > 0.0)?;
+    let ignored = |why: String| Some(format!("Max File Size was not applied: {why}"));
+    if info["video"].is_null() || !s["exportVideo"].as_bool().unwrap_or(false) {
+        return ignored("it lowers the video bitrate, and this output has no video".into());
+    }
+    let codec = vcodec(s["video"]["codec"].as_str().unwrap_or(""));
+    let adjustable = formats::strs(&codec["rate"]).iter().any(|r| r.starts_with("vbr"));
+    if !adjustable {
+        return ignored(format!("{} has no bitrate setting that can be lowered", codec["label"].as_str().unwrap_or("this codec")));
+    }
+    if !["vbr1", "vbr2", "cbr"].contains(&s["video"]["rateControl"].as_str().unwrap_or("")) {
+        return ignored("constant quality has no bitrate to lower; choose VBR or CBR to limit the file size".into());
+    }
     let est = estimate(s, info, item_range);
     let secs = n(&est["seconds"]);
     if secs <= 0.0 {
-        return;
+        return ignored("the length of the source is not known".into());
     }
     let budget = max_mb * 8.0 * 1000.0 / secs - n(&est["audioKbps"]);
-    let rc = s["video"]["rateControl"].as_str().unwrap_or("").to_string();
-    if ["vbr1", "vbr2", "cbr"].contains(&rc.as_str()) && budget > 0.0 {
-        let cap = budget / 1000.0 * 0.97;
-        if n(&s["video"]["targetBitrate"]) > cap {
-            s["video"]["targetBitrate"] = json!((cap * 1000.0).round() / 1000.0);
-            let peak = n(&s["video"]["maxBitrate"]).min(cap * 1.2);
-            s["video"]["maxBitrate"] = json!((peak.max(cap) * 1000.0).round() / 1000.0);
-        }
+    if budget <= 0.0 {
+        return ignored(format!("the audio alone is larger than {max_mb} MB"));
     }
+    let cap = budget / 1000.0 * 0.97;
+    let target = n(&s["video"]["targetBitrate"]);
+    if target <= cap {
+        return None;
+    }
+    s["video"]["targetBitrate"] = json!((cap * 1000.0).round() / 1000.0);
+    let peak = n(&s["video"]["maxBitrate"]).min(cap * 1.2);
+    s["video"]["maxBitrate"] = json!((peak.max(cap) * 1000.0).round() / 1000.0);
+    Some(format!("Max File Size: the target bitrate was lowered from {target} to {} Mb/s", s["video"]["targetBitrate"]))
 }
 
 pub fn unique_path(path: &str) -> String {

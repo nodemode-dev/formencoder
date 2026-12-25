@@ -67,7 +67,8 @@ FFmpeg is a separate program, never linked. The engine builds argument lists and
 
 - `runner::start` spawns a worker per output. Stop kills the child; pause suspends it (SIGSTOP and SIGCONT on unix, thread suspension through the toolhelp snapshot on Windows).
 - Progress is read from `-progress pipe:1`; speed, fps, ETA and out time go into the runtime. The stderr tail is kept for the log.
-- After the encode: max file size is checked, sidecars and XMP written, the loudness report measured, then `publishRequest` if the output publishes.
+- Before the encode `cap_bitrate` lowers the target bitrate to fit Max File Size; the size of the finished file is not checked.
+- After the encode: sidecars and XMP written, the loudness report measured, then `publishRequest` if the output publishes.
 - Copy outputs (Ingest) verify by size, MD5 or a full byte compare.
 
 ## Packaged deliverables (`wrap.rs`, `tools.rs`)
@@ -260,4 +261,13 @@ Refers to `fencoder-run/src/runner.rs` `Shared::held`, `Ctx::worked`, `Job::paus
 
 - `Ctx.paused_for` was subtracted from the elapsed time but never written, so a pause counted as encoding: the time left jumped after a resume and the Encoding log held the pause. The pause now lives in `Shared` (`paused_at`, `paused_for`), which `Job::pause` writes, and `worked` is the one clock for the progress, the final elapsed time and the frame rate of the OpenH264 and Kvazaar path. FFmpeg's own `fps` and `speed` still come from its own clock, which runs on through a pause.
 - Checked with the built engine: a ProRes encode paused for 8 s ends with an elapsed time 8.7 s under the wall clock, and the time left goes on from 196 s to 192 s. Before it was 0.4 s under, and the time left went from 399 s to 482 s.
+
+## Max File Size says what it did (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `cap_bitrate`; `fencoder-run/src/runner.rs` `encode`; `fencoder-commands/src/commands/encode_cmds.rs` `estimate`, `command_line`; `commands/queue_cmds.rs` `apply_settings` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The field is offered for every format but only lowers a VBR or CBR target. Constant quality, codecs with a fixed or no bitrate (XDCAM's only rate control is `cbr` at a fixed 35 or 50 Mb/s, hence the test for a `vbr` mode in the codec's list), an audio-only output, an unknown length and a limit below the audio alone were passed over without a word. `cap_bitrate` now reads the field itself and returns a note for each of these, and one that names the old and new target when it acts.
+- The estimate, `settings.apply` and Show FFmpeg Command cap a copy of the settings first, so they show what the encode will use; the settings handed back keep the person's own bitrate.
+- Not changed: the arithmetic, and the peak at up to 1.2 times the target, so a VBR file can still end a little over the limit.
+- Checked with the built engine: 2 MB on a 30 s WebM at 10 Mb/s gives a 1.8 MB file, an estimate of 1.98 MB (38.7 MB before) and the note; constant quality, ProRes and WAV each give their own note; no note without a limit or when the output already fits.
 

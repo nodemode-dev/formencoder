@@ -396,9 +396,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let mut s = settings::normalize(&output["settings"])?;
     let (src, tmp) = source_for(ctx, item)?;
     let base = if item["kind"] == "family" || (item["kind"] == "file" && crate::raw::decoder_for(item["path"].as_str().unwrap_or("")).is_some()) { 0.3 } else { 0.0 };
-    if let Some(mb) = s["maxFileSize"].as_f64().filter(|x| *x > 0.0) {
-        pipeline::cap_bitrate(&mut s, &src.info, mb, &src.range);
-    }
+    let capped = pipeline::cap_bitrate(&mut s, &src.info, &src.range);
     let sequence = settings::writes_sequence(&s);
     let replace = !ctx.prefs["incrementNames"].as_bool().unwrap_or(true);
     let mut used = inputs(item, &s);
@@ -441,6 +439,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         None => out_path.clone(),
     };
     let mut plan = pipeline::build(&src, &s, &target, &work, &opt)?;
+    plan.notes.extend(capped);
     ctx.push(json!({"status": "encoding", "path": out_path, "encoder": plan.encoder, "audioEncoder": plan.audio_encoder, "command": plan.command_line(), "notes": plan.notes,
                     "duration": plan.duration, "frames": plan.frames, "width": plan.width, "height": plan.height, "fps": plan.fps, "summary": settings::summary(&s, &src.info)}));
     let part_path = if sequence || package.is_some() {
