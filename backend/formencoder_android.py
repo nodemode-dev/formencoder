@@ -11,10 +11,29 @@ MCP_PATH = "/mcp"
 _HELD: dict = {}
 
 
-def _free_port() -> int:
+def _free_port(port: int = 0) -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
+        if port:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
         return probe.getsockname()[1]
+
+
+def _steady_port(data: Path) -> int:
+    """The port of the last start when it is free, else a new one, kept for the next start: a WebView keeps settings by address."""
+    kept = data / "window-port.txt"
+    try:
+        port = int(kept.read_text(encoding="utf-8"))
+        if 1024 <= port <= 65535:
+            return _free_port(port)
+    except (OSError, ValueError):
+        pass
+    port = _free_port()
+    try:
+        kept.write_text(str(port), encoding="utf-8")
+    except OSError:
+        pass
+    return port
 
 
 def _staged(name: str) -> Path | None:
@@ -24,12 +43,11 @@ def _staged(name: str) -> Path | None:
         return None
 
 
-def _environment(home: str, native: str, port: int) -> Path:
+def _environment(home: str, native: str) -> Path:
     data = Path(home) / "FormEncoder"
     data.mkdir(parents=True, exist_ok=True)
     os.environ["HOME"] = home
     os.environ["FORMENCODER_DATA_DIR"] = str(data)
-    os.environ["FORMENCODER_PORT"] = str(port)
     os.environ["FORMENCODER_PLATFORM"] = "android"
     os.environ["FORMENCODER_DESKTOP"] = "1"
     os.environ["FORMENCODER_WINDOW_KEY_STDOUT"] = "1"
@@ -50,8 +68,9 @@ def _environment(home: str, native: str, port: int) -> Path:
 def start(home: str, native: str, secrets_key) -> str:
     if _HELD.get("address"):
         return _HELD["address"]
-    port = _free_port()
-    data = _environment(home, native, port)
+    data = _environment(home, native)
+    port = _steady_port(data)
+    os.environ["FORMENCODER_PORT"] = str(port)
     from app.services import providers
 
     providers.use_android_key(bytes(secrets_key))
@@ -90,6 +109,16 @@ def start(home: str, native: str, secrets_key) -> str:
     log.info("android engine serving on 127.0.0.1:%s with data in %s", port, data)
     _HELD.update(server=server, thread=thread, address=f"http://127.0.0.1:{port}\n{window_key.KEY}\n{MCP_PATH}")
     return _HELD["address"]
+
+
+def window_script() -> str:
+    """A fresh document start script for the WebView the shell is about to open: it puts the kept settings back and sends changes."""
+    if not _HELD.get("address"):
+        return ""
+    from app.core import config
+    from app.services import window_store
+
+    return window_store.script(config.data_dir(), _HELD["address"].split("\n", 1)[0])
 
 
 def alive() -> bool:

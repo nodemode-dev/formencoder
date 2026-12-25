@@ -15,14 +15,14 @@ from .core.security import LocalOnly
 from .core.window_key import WindowKeyGuard
 from .engine import rpc as engine_rpc
 from .engine.host import host
-from .routers import agents, assistant, extensions, files, hooks, live, mcp, rpc, system, terminal
+from .routers import agents, assistant, extensions, files, hooks, live, mcp, rpc, system, terminal, window_store
 from .services import providers
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 
-ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router, assistant.router)
+ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router, assistant.router, window_store.router)
 
 
 @asynccontextmanager
