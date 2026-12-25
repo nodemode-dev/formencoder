@@ -254,3 +254,10 @@ Refers to `fencoder-commands/src/commands.rs` `all` · kind: docs · logged: v0.
 
 - The registry has 94 commands, and `app.capabilities` and the self check print 94. README, the Architecture wiki page, the verification sub-skill and the harness skill still said 96, so a correct build looked broken against the verification table. The number is written by hand in those five files (`./formencoder agents sync` writes it only in `references/commands.md`): change them with the registry.
 
+## A pause stops the clock (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `Shared::held`, `Ctx::worked`, `Job::pause` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- `Ctx.paused_for` was subtracted from the elapsed time but never written, so a pause counted as encoding: the time left jumped after a resume and the Encoding log held the pause. The pause now lives in `Shared` (`paused_at`, `paused_for`), which `Job::pause` writes, and `worked` is the one clock for the progress, the final elapsed time and the frame rate of the OpenH264 and Kvazaar path. FFmpeg's own `fps` and `speed` still come from its own clock, which runs on through a pause.
+- Checked with the built engine: a ProRes encode paused for 8 s ends with an elapsed time 8.7 s under the wall clock, and the time left goes on from 196 s to 192 s. Before it was 0.4 s under, and the time left went from 399 s to 482 s.
+

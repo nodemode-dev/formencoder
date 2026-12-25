@@ -23,10 +23,18 @@ pub struct Shared {
     pub pid: Option<u32>,
     pub stop: bool,
     pub paused: bool,
+    pub paused_at: Option<Instant>,
+    pub paused_for: Duration,
     pub throttled: bool,
     pub family: Option<Result<Value, String>>,
     pub requests: Vec<Value>,
     pub fault: Option<String>,
+}
+
+impl Shared {
+    fn held(&self) -> Duration {
+        self.paused_for + self.paused_at.map(|t| t.elapsed()).unwrap_or_default()
+    }
 }
 
 pub struct Job {
@@ -66,6 +74,8 @@ impl Job {
                 return;
             }
             s.paused = on;
+            s.paused_for = s.held();
+            s.paused_at = on.then(Instant::now);
             s.updates.push(json!({"status": if on { "paused" } else { "encoding" }}));
             if !on && s.throttled { None } else { s.pid }
         };
@@ -137,7 +147,6 @@ struct Ctx {
     oid: String,
     shared: Arc<Mutex<Shared>>,
     started: Instant,
-    paused_for: Duration,
     tail: Arc<Mutex<VecDeque<String>>>,
     prefs: Value,
 }
@@ -151,8 +160,13 @@ impl Ctx {
         self.shared.lock().unwrap().updates.push(v);
     }
 
+    fn worked(&self) -> f64 {
+        let held = self.shared.lock().unwrap().held();
+        self.started.elapsed().saturating_sub(held).as_secs_f64()
+    }
+
     fn report(&self, frac: f64, message: &str) {
-        let elapsed = self.started.elapsed().saturating_sub(self.paused_for).as_secs_f64();
+        let elapsed = self.worked();
         let f = frac.clamp(0.0, 1.0);
         let eta = if f > 0.01 { Some(elapsed / f - elapsed) } else { None };
         self.push(json!({"progress": (f * 10000.0).round() / 10000.0, "message": message, "elapsed": (elapsed * 100.0).round() / 100.0, "eta": eta.map(|e| (e * 10.0).round() / 10.0)}));
@@ -163,7 +177,7 @@ pub fn start(item: Value, output: Value, out_path: String, prefs: Value) -> Job 
     let shared = Arc::new(Mutex::new(Shared::default()));
     let oid = output["id"].as_str().unwrap_or("").to_string();
     let item_id = item["id"].as_str().unwrap_or("").to_string();
-    let ctx = Ctx { oid: oid.clone(), shared: shared.clone(), started: Instant::now(), paused_for: Duration::ZERO, tail: Arc::new(Mutex::new(VecDeque::new())), prefs };
+    let ctx = Ctx { oid: oid.clone(), shared: shared.clone(), started: Instant::now(), tail: Arc::new(Mutex::new(VecDeque::new())), prefs };
     let handle = thread::Builder::new().name(format!("formencoder-job-{oid}")).spawn(move || run(ctx, item, output, out_path)).ok();
     Job { oid, item_id, shared, handle }
 }
@@ -234,7 +248,7 @@ fn run(ctx: Ctx, item: Value, output: Value, out_path: String) {
     };
     rt["started"] = json!(started);
     rt["finished"] = json!(now());
-    rt["elapsed"] = json!((ctx.started.elapsed().as_secs_f64() * 100.0).round() / 100.0);
+    rt["elapsed"] = json!((ctx.worked() * 100.0).round() / 100.0);
     let mut s = ctx.shared.lock().unwrap();
     s.pid = None;
     s.result = Some(rt);
@@ -681,7 +695,7 @@ fn run_pass_external(ctx: &Ctx, command: &[String], plan: &Plan, ext: &pipeline:
     let mut frame = vec![0u8; frame_bytes];
     let mut done: i64 = 0;
     let mut last = Instant::now() - Duration::from_secs(1);
-    let started = Instant::now();
+    let started = ctx.worked();
     let mut failure: Option<String> = None;
     if let Some(mut out) = child.stdout.take() {
         loop {
@@ -703,7 +717,7 @@ fn run_pass_external(ctx: &Ctx, command: &[String], plan: &Plan, ext: &pipeline:
                 last = Instant::now();
                 let frac = if plan.frames > 0 { done as f64 / plan.frames as f64 } else { 0.0 };
                 ctx.report(base + span * frac.min(1.0), &format!("encoding with {}", ext.encoder));
-                let secs = started.elapsed().as_secs_f64().max(0.001);
+                let secs = (ctx.worked() - started).max(0.001);
                 ctx.push(json!({"fps": (done as f64 / secs * 10.0).round() / 10.0, "frame": done, "outTime": (done as f64 / ext.fps.max(1.0) * 1000.0).round() / 1000.0}));
             }
         }
