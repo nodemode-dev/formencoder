@@ -1094,11 +1094,20 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         }
         let tspace = s["video"]["colorSpace"].as_str().unwrap_or("rec709");
         let sspace = colour::source_space(&info["video"]);
+        let hdr_source = sspace == "rec2100pq" || sspace == "rec2100hlg";
+        let mut pspace = if sdr_on && hdr_source { "rec709" } else { sspace };
         if let (Some(t), Some(sn)) = (colour::colorspace_name(tspace), colour::colorspace_name(sspace)) {
             if t != sn && !sdr_on && ffmpeg::has_filter("colorspace") {
                 graph.push(format!("{label}format=yuv444p10le,colorspace=all={t}:iall={sn}[vcs]"));
                 label = "[vcs]".into();
+                pspace = tspace;
             }
+        }
+        let marked = if tspace == "source" { sspace } else { tspace };
+        if marked != pspace {
+            let name = |k: &str| formats::COLOR_SPACES.iter().find(|(id, _)| *id == k).map(|(_, l)| *l).unwrap_or(k).to_string();
+            let hint = if lut_on { ", unless the LUT does it" } else if hdr_source && !sdr_on && marked == "rec709" { "; turn on Effects, SDR Conform to convert HDR to Rec. 709" } else { "" };
+            plan.notes.push(format!("Colour: the output is marked {}, but the picture is {} and is not converted{hint}", name(marked), name(pspace)));
         }
         let lim = &eff["videoLimiter"];
         if lim["enabled"].as_bool().unwrap_or(false) {

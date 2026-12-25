@@ -271,3 +271,11 @@ Refers to `fencoder-plan/src/pipeline.rs` `cap_bitrate`; `fencoder-run/src/runne
 - Not changed: the arithmetic, and the peak at up to 1.2 times the target, so a VBR file can still end a little over the limit.
 - Checked with the built engine: 2 MB on a 30 s WebM at 10 Mb/s gives a 1.8 MB file, an estimate of 1.98 MB (38.7 MB before) and the note; constant quality, ProRes and WAV each give their own note; no note without a limit or when the output already fits.
 
+## Colour tags that do not match the picture are said (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `build` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The `colorspace` filter converts between Rec. 709, Rec. 601 and Rec. 2020 only (`colour::colorspace_name`), while `tag_args` always writes the tags of the chosen space. An SDR source set to PQ, HLG or P3, an HDR source left at Rec. 709 without SDR Conform, and SDR Conform with Colour Space at Same as source or Rec. 2020 were therefore marked as something they are not, without a word. `build` now follows the space the picture is really in and adds a note when the mark differs; for HDR to Rec. 709 the note names SDR Conform, and with a LUT on it leaves room for a LUT that converts.
+- The picture and the tags are unchanged: a real conversion to PQ, HLG or P3 would be a feature (the bundled FFmpeg has no `zscale`).
+- Checked with the built engine on PQ, Rec. 709 and untagged clips to ProRes: a note in each of the four mismatched cases, none in the five that match or are converted.
+
