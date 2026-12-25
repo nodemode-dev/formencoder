@@ -149,6 +149,7 @@ struct Ctx {
     started: Instant,
     tail: Arc<Mutex<VecDeque<String>>>,
     prefs: Value,
+    sources: Vec<String>,
 }
 
 impl Ctx {
@@ -173,11 +174,11 @@ impl Ctx {
     }
 }
 
-pub fn start(item: Value, output: Value, out_path: String, prefs: Value) -> Job {
+pub fn start(item: Value, output: Value, out_path: String, prefs: Value, sources: Vec<String>) -> Job {
     let shared = Arc::new(Mutex::new(Shared::default()));
     let oid = output["id"].as_str().unwrap_or("").to_string();
     let item_id = item["id"].as_str().unwrap_or("").to_string();
-    let ctx = Ctx { oid: oid.clone(), shared: shared.clone(), started: Instant::now(), tail: Arc::new(Mutex::new(VecDeque::new())), prefs };
+    let ctx = Ctx { oid: oid.clone(), shared: shared.clone(), started: Instant::now(), tail: Arc::new(Mutex::new(VecDeque::new())), prefs, sources };
     let handle = thread::Builder::new().name(format!("formencoder-job-{oid}")).spawn(move || run(ctx, item, output, out_path)).ok();
     Job { oid, item_id, shared, handle }
 }
@@ -361,7 +362,7 @@ fn lands_on(out: &str, sequence: bool, inputs: &[String]) -> bool {
         None => vec![PathBuf::from(p)],
     };
     let ours: HashSet<(u64, u64)> = files(out, sequence).iter().filter_map(|p| file_id(p)).collect();
-    !ours.is_empty() && inputs.iter().any(|i| i == out || files(i, !Path::new(i).is_file()).iter().filter_map(|p| file_id(p)).any(|id| ours.contains(&id)))
+    inputs.iter().any(|i| i == out) || (!ours.is_empty() && inputs.iter().any(|i| files(i, !Path::new(i).is_file()).iter().filter_map(|p| file_id(p)).any(|id| ours.contains(&id))))
 }
 
 pub fn free_path(planned: &str, sequence: bool, replace: bool, inputs: &[String], busy: &HashSet<String>) -> Res<String> {
@@ -428,6 +429,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let mut used = inputs(item, &s);
     used.push(src.path.clone());
     used.extend(src.audio_path.clone());
+    used.extend(ctx.sources.iter().cloned());
     let out_path = free_path(&planned_path, sequence, replace, &used, &HashSet::new())?;
     if let Some(p) = Path::new(&out_path).parent() {
         fs::create_dir_all(p).map_err(|e| format!("cannot create the output folder {}: {e}", p.display()))?;

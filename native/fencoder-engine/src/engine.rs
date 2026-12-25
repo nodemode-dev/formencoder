@@ -634,9 +634,10 @@ impl Engine {
             let mut out_path = self.output_path(&item, &output);
             let busy: HashSet<String> = self.jobs.keys().filter_map(|k| self.runtime.get(k).and_then(|r| r["path"].as_str()).map(String::from)).collect();
             let encodes = !matches!(output["kind"].as_str(), Some("copy" | "analysis" | "transcribe"));
+            let mut sources: Vec<String> = Vec::new();
             if encodes {
                 let replace = !p["incrementNames"].as_bool().unwrap_or(true);
-                let mut sources = runner::inputs(&item, &output["settings"]);
+                sources.extend(runner::inputs(&item, &output["settings"]));
                 sources.extend(self.items().iter().flat_map(|it| runner::inputs(it, &Value::Null)));
                 if let Ok(free) = runner::free_path(&out_path, settings::writes_sequence(&output["settings"]), replace, &sources, &busy) {
                     if replace && free != out_path && !busy.contains(&out_path) {
@@ -647,7 +648,7 @@ impl Engine {
                 }
             }
             self.runtime.insert(oid.clone(), json!({"status": "encoding", "progress": 0.0, "started": now(), "path": out_path}));
-            let job = runner::start(item, output, out_path, p.clone());
+            let job = runner::start(item, output, out_path, p.clone(), sources);
             self.jobs.insert(oid.clone(), job);
             self.emit(json!({"type": "progress", "output": oid, "status": "encoding", "progress": 0.0}));
             started = true;

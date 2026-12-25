@@ -1842,19 +1842,3 @@ pub fn cap_bitrate(s: &mut Value, info: &Value, item_range: &Value) -> Option<St
     s["video"]["maxBitrate"] = json!((peak.max(cap) * 1000.0).round() / 1000.0);
     Some(format!("Max File Size: the target bitrate was lowered from {target} to {} Mb/s", s["video"]["targetBitrate"]))
 }
-
-pub fn unique_path(path: &str) -> String {
-    let p = Path::new(path);
-    if !p.exists() {
-        return path.to_string();
-    }
-    let stem = p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = p.extension().map(|x| format!(".{}", x.to_string_lossy())).unwrap_or_default();
-    for i in 1..10000 {
-        let cand = p.with_file_name(format!("{stem}_{i}{ext}"));
-        if !cand.exists() {
-            return cand.to_string_lossy().into_owned();
-        }
-    }
-    path.to_string()
-}
