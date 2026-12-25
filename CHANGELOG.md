@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.19.2 · 2026-12-25
+
+A reliability release: outputs keep off your source files, Stop works at every step, and an output tells you when a setting could not be applied.
+
+### Fixed
+
+- An image sequence exported to its own file type beside itself no longer writes over its source frames. The new frames get their own name, such as `shot_1_000000.png`.
+- With "Add a number" turned off, an output no longer replaces a file that is a source in the queue. It takes a numbered name and a message says so.
+- "Add a number" also works for image sequences. Before, existing frames of the same name were replaced without a word.
+- Caption sidecars, XMP files and loudness reports take a numbered name when theirs is taken, and never replace the caption file they were made from. The sound file beside a raw video stream does the same.
+- Captions written as a separate file for AS-10, AS-11, P2 and DCP outputs arrive beside the package. Before, they were lost.
+- A stopped image sequence export leaves no half set of frames and keeps an earlier sequence whole, and the next run counts only its own frames. Frames appear in the folder when the export is done.
+- The out point of a range ends an image sequence. Before, the whole sequence was encoded while the progress stood at 100 percent.
+- When each source track stays its own track, loudness, Fit Tuning and the sample rate reach every track. Before, they were skipped without a word and the sound could run longer than the picture. A silent track no longer makes a loudness encode fail.
+- Stop, Pause and quitting act at once while an output is measured, packaged, analysed or transcribed. Before, Stop waited until that step was over.
+- An output ended by "Stop on decode errors" is reported as failed, with the decoder's own message, and the setting also works with OpenH264 and Kvazaar.
+- A watch folder refuses an output folder, chain or publish step that would bring its own outputs back into it.
+- Max File Size says which bitrate it used or why it could not be applied, and the estimated size counts with it.
+- An output says when its colour space label does not match the picture, for example HDR exported as Rec. 709 without SDR Conform.
+- The time left and the elapsed time no longer count a pause.
+- Files and folders with `%0` in their name can be added and encoded.
+- Agents and extensions: when a batch fails, the message names the steps that could not be undone.
+- The documents name the right number of commands, 94.
+
 ## v0.18.1 · 2026-12-23
 
 A small fix release.
