@@ -226,7 +226,13 @@ fn run(ctx: Ctx, item: Value, output: Value, out_path: String) {
             let _ = fs::remove_dir_all(&work);
             r
         }
-        _ => encode(&ctx, &item, &output, &out_path),
+        _ => {
+            let r = encode(&ctx, &item, &output, &out_path);
+            if r.is_err() {
+                let _ = fs::remove_dir_all(paths::sub("cache").join("jobs").join(&ctx.oid));
+            }
+            r
+        }
     };
     let mut rt = match outcome {
         Ok(v) => {
@@ -391,6 +397,26 @@ fn claim(planned: &str, replace: bool, inputs: &[String]) -> Res<String> {
     }
 }
 
+fn part_name(path: &str, oid: &str) -> String {
+    let p = Path::new(path);
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    p.with_file_name(format!(".{name}.{oid}.fe-part{ext}")).to_string_lossy().into_owned()
+}
+
+fn place_frames(folder: &Path) -> Res<Vec<String>> {
+    let mut names: Vec<_> = fs::read_dir(folder).map_err(|e| format!("cannot read the finished frames in {}: {e}", folder.display()))?.flatten().map(|e| e.file_name()).collect();
+    names.sort();
+    let mut placed = Vec::new();
+    for name in names {
+        let target = folder.with_file_name(&name);
+        fs::rename(folder.join(&name), &target).map_err(|e| format!("cannot move the finished frame into place at {}: {e}; the frames that are left are in {}", target.display(), folder.display()))?;
+        placed.push(target.to_string_lossy().into_owned());
+    }
+    let _ = fs::remove_dir(folder);
+    Ok(placed)
+}
+
 fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let planned_path = paths::local_output(planned_path, "the output path")?;
     let mut s = settings::normalize(&output["settings"])?;
@@ -442,20 +468,21 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     plan.notes.extend(capped);
     ctx.push(json!({"status": "encoding", "path": out_path, "encoder": plan.encoder, "audioEncoder": plan.audio_encoder, "command": plan.command_line(), "notes": plan.notes,
                     "duration": plan.duration, "frames": plan.frames, "width": plan.width, "height": plan.height, "fps": plan.fps, "summary": settings::summary(&s, &src.info)}));
-    let part_path = if sequence || package.is_some() {
+    let frames_folder = (package.is_none() && sequence).then(|| Path::new(&out_path).with_file_name(format!(".{}.fe-part", ctx.oid)));
+    let part_path = if package.is_some() {
         None
+    } else if let Some(folder) = &frames_folder {
+        let _ = fs::remove_dir_all(folder);
+        fs::create_dir(folder).map_err(|e| format!("cannot create the folder for the frames {}: {e}", folder.display()))?;
+        Some(folder.join(Path::new(&out_path).file_name().unwrap_or_default()).to_string_lossy().into_owned())
     } else {
-        let p = Path::new(&out_path);
-        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-        Some(p.with_file_name(format!(".{name}.{}.fe-part{ext}", ctx.oid)).to_string_lossy().into_owned())
+        Some(part_name(&out_path, &ctx.oid))
     };
-    if let Some(part) = &part_path {
-        for pass in plan.passes.iter_mut().chain(plan.post.iter_mut()) {
-            for a in pass.iter_mut() {
-                if *a == out_path {
-                    *a = part.clone();
-                }
+    let extra_parts: Vec<(String, String)> = if package.is_some() { vec![] } else { plan.extra_outputs.iter().map(|f| (f.clone(), part_name(f, &ctx.oid))).collect() };
+    for pass in plan.passes.iter_mut().chain(plan.post.iter_mut()) {
+        for a in pass.iter_mut() {
+            if let Some(part) = part_path.as_ref().filter(|_| *a == out_path).or(extra_parts.iter().find(|(f, _)| f == a).map(|(_, p)| p)) {
+                *a = part.clone();
             }
         }
     }
@@ -482,9 +509,26 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         ctx.report(0.94, "finishing the JPEG 2000 frames");
         j.finish(encoded.is_ok())
     });
-    if let Some(part) = &part_path {
+    let mut files: Vec<String> = Vec::new();
+    if let Some(folder) = &frames_folder {
+        if encoded.is_ok() {
+            files = place_frames(folder)?;
+        } else {
+            let _ = fs::remove_dir_all(folder);
+        }
+    } else if let Some(part) = &part_path {
         if encoded.is_ok() && Path::new(part).is_file() {
             fs::rename(part, &out_path).map_err(|e| format!("cannot move the finished file into place at {out_path}: {e}"))?;
+        } else {
+            let _ = fs::remove_file(part);
+        }
+    }
+    let mut extra_files: Vec<String> = Vec::new();
+    for (name, part) in &extra_parts {
+        if encoded.is_ok() && Path::new(part).is_file() {
+            let name = free_path(name, false, replace, &used, &HashSet::new())?;
+            fs::rename(part, &name).map_err(|e| format!("cannot move the finished file into place at {name}: {e}"))?;
+            extra_files.push(name);
         } else {
             let _ = fs::remove_file(part);
         }
@@ -496,7 +540,6 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     if crate::vr::wanted(&s) && ["mp4", "mov"].contains(&s["multiplexer"]["container"].as_str().unwrap_or("")) && Path::new(&out_path).is_file() {
         crate::vr::inject(&out_path, &crate::vr::xml(&s, plan.width, plan.height)).map_err(|e| format!("could not write the VR metadata: {e}"))?;
     }
-    let mut files: Vec<String> = Vec::new();
     if let Some(k) = package {
         let probe = if k == "dcp" { json!({}) } else { ffmpeg::probe(&target, None) };
         let start_tc = probe["timecode"].as_str().map(String::from).or_else(|| s["startTimecode"].as_str().map(String::from)).unwrap_or_else(|| "00:00:00:00".into());
@@ -504,13 +547,10 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         let report = |f: f64, m: &str| ctx.report(base + (1.0 - base) * f, m);
         let job = wrap::Job { s: &s, essence: &target, out: &out_path, frames, fps: plan.fps, width: plan.width, height: plan.height, start_tc: &start_tc, report: &report, stopped: &|| ctx.stopped() };
         files = wrap::finish(k, &job)?;
-    } else if sequence {
-        files = paths::frames(&out_path).map(|f| f.on_disk().map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default();
-        files.sort();
-    } else if Path::new(&out_path).is_file() {
+    } else if frames_folder.is_none() && Path::new(&out_path).is_file() {
         files.push(out_path.clone());
     }
-    files.extend(plan.extra_outputs.iter().filter(|f| Path::new(f).is_file()).cloned());
+    files.extend(extra_files);
     if files.is_empty() {
         return Err("ffmpeg finished but wrote no file".into());
     }

@@ -288,3 +288,13 @@ Refers to `fencoder-plan/src/pipeline.rs` `build`, `loudness_measure_inputs`, `m
 - A track that measures outside `loudnorm`'s range (a silent one prints `-inf`) counts as not measured and goes through the one-pass filter. Before, any silent first track with two-pass loudness made the encode fail with "Numerical result out of range".
 - Checked with the built engine: three tracks (quiet, loud, silent) with Fit Tuning -5 percent, 44.1 kHz and EBU R128 give -23.2 LUFS on both sounding tracks, picture and sound of 28.5 s, the languages kept, and Verify passes; before, -39.7 and -10.2 LUFS and 30 s of sound. Stereo loudness and a two-pass video encode with tracks still work.
 
+## Image sequences and separate sound files are finished before they appear (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `encode`, `part_name`, `place_frames`, `run` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A sequence was written frame by frame under its final name, and the result listed every file in the folder with the same start of the name. A stopped export left its frames, and the next, shorter run counted and published them as its own. FFmpeg now writes the frames into `.<oid>.fe-part`, a folder beside them, and `place_frames` renames them into place after a successful encode; the list is what that folder held. A stop or a failure removes the folder, so an earlier sequence under the same names stays whole, as single files already did. While it encodes, a sequence that replaces an older one needs the room for both. Frames of an earlier, longer run stay in the folder: they are the person's.
+- A rename that fails half-way keeps the rest in the part folder, and the error names it.
+- `plan.extra_outputs` (the sound beside a raw H.264, HEVC or MPEG-2 stream) had no part file and was written straight over a file of that name: `clip.wav` recorded beside `clip.mov` was lost to a raw export with PCM sound. It now has a part file and takes the next free number when Add a number is on.
+- A failed or stopped job clears its folder in the cache (`jobs/<oid>`), which held the unfinished essence and sound of a DCP until the same output ran again.
+- Checked with the built engine: 25 frames, then a stopped 1000 frame run into the same names leaves the 25 untouched and no part folder; a third run of 10 frames reports 10 files and their bytes. A stopped raw H.264 export leaves nothing. The four formats with separate streams encode and verify, and a `clip.wav` that was there is unchanged.
+
