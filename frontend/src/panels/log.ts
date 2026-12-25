@@ -1,4 +1,5 @@
 import type { Ctx } from '../app/ctx';
+import { shownPath } from '../ui/android';
 import { confirmAction } from '../ui/dialogs';
 import type { Panel } from '../ui/dock';
 import { el, q, setClass, setText } from '../ui/dom';
@@ -56,7 +57,7 @@ export class LogPanel implements Panel {
   private async load(): Promise<void> {
     const r = await this.ctx.run<{ path: string; lines: string[] }>('log.read', { kind: this.kind, limit: 1500 }, true);
     if (!r) return;
-    setText(q(this.el, '.fe-log-path'), r.path);
+    setText(q(this.el, '.fe-log-path'), shownPath(r.path));
     const pre = q(this.el, '.fe-log-text');
     const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
     setText(pre, r.lines.length ? r.lines.join('\n') : `The ${this.kind} log is empty.`);

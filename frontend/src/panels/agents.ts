@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import { api } from '../engine/client';
+import { shownPath } from '../ui/android';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setChecked, setClass, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -99,7 +100,7 @@ export class AgentsPanel implements Panel {
     try {
       const s = await api<AgentStatus>('/api/agents/status');
       setText(q(this.el, '.fx-agents-mcp'), [s.workspace.mcp.command, ...s.workspace.mcp.args].join(' '));
-      setText(q(this.el, '.fx-agents-ws'), s.workspace.path);
+      setText(q(this.el, '.fx-agents-ws'), shownPath(s.workspace.path));
       for (const b of Array.from(this.el.querySelectorAll<HTMLElement>('[data-install]'))) setClass(b, 'is-missing', !s.clients[b.dataset.install as string]);
       const allowed = [...s.consent.always.map((c) => `${c} (always)`), ...s.consent.session.filter((c) => !s.consent.always.includes(c)).map((c) => `${c} (this session)`)];
       setText(q(this.el, '.fx-agents-allowed'), allowed.length ? allowed.join(', ') : `Policy: ${s.consent.policy}. Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity tabs started in the Terminal panel are trusted; every other agent asks.`);

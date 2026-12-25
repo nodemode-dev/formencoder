@@ -8,6 +8,11 @@
 :root[data-platform="android"] .fe-termux-steps { padding-left: 1.4em; color: var(--text-secondary); font-size: var(--fs-12); }
 :root[data-platform="android"] .fe-termux-said { min-height: 1lh; color: var(--text-primary); font-size: var(--fs-12); }
 
+.fe-q-save { justify-self: start; min-height: 28px; padding: 0 var(--space-3); border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--accent-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer; }
+.fe-q-save[hidden] { display: none; }
+:root[data-platform="android"] .fe-q-out[data-status="done"] .fe-bar-track { display: none; }
+:root[data-form="tablet"] .fe-q-save, :root[data-form="phone"] .fe-q-save { min-height: 36px; }
+
 :root[data-form="tablet"], :root[data-form="phone"] { --cv-titlebar-h: 48px; --ctl-md: 36px; --ctl: 40px; }
 :root[data-form="tablet"] .cv-menu-btn, :root[data-form="phone"] .cv-menu-btn { height: 40px; padding: 0 var(--space-3); font-size: var(--fs-13); }
 :root[data-form="tablet"] .cv-icon-btn, :root[data-form="phone"] .cv-icon-btn { min-width: 40px; min-height: 40px; }

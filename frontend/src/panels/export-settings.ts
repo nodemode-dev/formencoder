@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import type { FieldSpec, FormatDescription, OutputSettings, Settings, Summary } from '../engine/types';
+import { onAndroid, shownPath } from '../ui/android';
 import { formats, presetEntries } from '../ui/choosers';
 import { promptName } from '../ui/dialogs';
 import { el, patchList, q, setClass, setHidden, setStyleVar, setText, setTitle, swapMedia } from '../ui/dom';
@@ -247,7 +248,7 @@ export class ExportSettings {
           f('effects.loudness.truePeak', 'Max True Peak', 'number', { min: -9, max: 0, step: 0.1, unit: 'dBTP' }),
           f('effects.loudness.lra', 'Loudness Range', 'number', { min: 1, max: 30, step: 0.5, unit: 'LU' }),
           f('effects.loudness.report', 'Write Loudness Report (XML)', 'bool'),
-          f('effects.loudness.reportFolder', 'Report Folder', 'path'),
+          ...(onAndroid() ? [] : [f('effects.loudness.reportFolder', 'Report Folder', 'path')]),
           f('effects.loudness.limiter.enabled', 'True Peak Limiter', 'bool'),
           f('effects.loudness.limiter.lookahead', 'Look-ahead', 'number', { min: 1, max: 50, step: 0.5, unit: 'ms' }),
           f('effects.loudness.limiter.release', 'Release', 'number', { min: 10, max: 1000, step: 5, unit: 'ms' }),
@@ -286,6 +287,7 @@ export class ExportSettings {
       f('captions.position', 'Burn-in Position', 'select', { options: [['bottom', 'Bottom'], ['top', 'Top']], showIf: 'captions.mode=burnin' }),
     ];
     host.appendChild(el('<p class="fx-note">Caption Source auto uses a .srt, .vtt, .scc or .ttml beside the source with the same name, then a caption stream inside it; or give a path.</p>'));
+    if (onAndroid()) Object.assign(fields[1], { type: 'path', options: [['srt', 'srt'], ['vtt', 'vtt'], ['scc', 'scc'], ['ttml', 'ttml'], ['xml', 'xml']] });
     for (const x of fields) {
       const c = fieldControl(x, (k, v) => void this.patch({ [k]: v }));
       c.row.dataset.showIf = x.showIf ?? '';
@@ -303,7 +305,7 @@ export class ExportSettings {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const add = (d: Record<string, unknown>): void => void this.patch({ publish: [...(this.s.publish ?? []), { enabled: true, ...d }] });
       contextMenu(r.left, r.bottom + 2, [
-        { label: 'Folder', run: () => add({ type: 'folder', path: '', deleteLocal: false }) },
+        ...(onAndroid() ? [] : [{ label: 'Folder', run: () => add({ type: 'folder', path: '', deleteLocal: false }) }]),
         { label: 'FTP', run: () => add({ type: 'ftp', host: '', port: 21, user: '', password: '', remotePath: '', tls: false, retries: 3 }) },
         { label: 'S3-compatible storage', run: () => add({ type: 's3', endpoint: 'https://s3.amazonaws.com', region: 'us-east-1', bucket: '', prefix: '', accessKey: '', secretKey: '' }) },
         { label: 'Webhook', run: () => add({ type: 'webhook', url: '', secret: '' }) },
@@ -607,7 +609,7 @@ export class ExportSettings {
     setText(q(this.scrim, '[data-a="preset"]'), s.presetName || 'Custom');
     const out = this.ctx.store.output(this.output);
     setText(q(this.scrim, '.fe-es-out'), basename(out?.path || ''));
-    setTitle(q(this.scrim, '.fe-es-out'), out?.path || '');
+    setTitle(q(this.scrim, '.fe-es-out'), shownPath(out?.path || ''));
     for (const i of Array.from(this.scrim.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]'))) {
       const v = this.get(i.dataset.k as string);
       if (i instanceof HTMLInputElement && i.type === 'checkbox') {
@@ -742,7 +744,7 @@ export class ExportSettings {
       }
       case 'outName': {
         const out = this.ctx.store.output(this.output);
-        const got = await pickFiles({ title: 'Output Name', mode: 'save', defaultName: basename(out?.path || 'output') });
+        const got = await pickFiles({ title: 'Output Name', mode: 'save', defaultName: basename(out?.path || 'output'), near: out?.path });
         if (got?.length) {
           await this.ctx.run('queue.setOutput', { refs: [this.output], path: got[0] });
           this.refreshAll();

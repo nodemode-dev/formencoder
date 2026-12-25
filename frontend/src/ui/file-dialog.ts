@@ -1,7 +1,9 @@
 import { api } from '../engine/client';
-import { Dialog } from './dialogs';
+import { onAndroid, shownPath } from './android';
+import { Dialog, promptName } from './dialogs';
 import { el, escapeHtml, patchList, q, setClass, setHtml, setText } from './dom';
 import { icon } from './icons';
+import { toast } from './toast';
 
 export interface PickOptions {
   title: string;
@@ -9,6 +11,7 @@ export interface PickOptions {
   multiple?: boolean;
   extensions?: string[];
   defaultName?: string;
+  near?: string;
 }
 
 interface Entry {
@@ -48,15 +51,28 @@ function devicePick(o: PickOptions): Promise<string[] | null> {
       }
       const form = new FormData();
       for (const f of files) form.append('files', f, f.name);
-      api<{ paths: string[] }>('/api/fs/upload', { method: 'POST', body: form }).then((r) => done(r.paths), () => done(null));
+      api<{ paths: string[] }>('/api/fs/upload', { method: 'POST', body: form }).then((r) => done(r.paths), (e: Error) => {
+        toast(e.message, 'error');
+        done(null);
+      });
     });
     input.addEventListener('cancel', () => done(null));
     input.click();
   });
 }
 
+/** On Android a name is asked and the folder stays: the finished file leaves the app through Android's own save sheet. */
+async function namePick(o: PickOptions): Promise<string[] | null> {
+  const folder = (o.near ?? '').replace(/[^/]*$/, '');
+  if (!folder) return null;
+  const given = await promptName(o.title, (o.defaultName ?? '').replace(/[_.-]?%0\d*d/, ''), 'OK');
+  const name = given?.replace(/[\\/:*?"<>|%]/g, '_').replace(/^\.+/, '');
+  return name ? [folder + name] : null;
+}
+
 export async function pickFiles(o: PickOptions): Promise<string[] | null> {
-  if (o.mode === 'open' && document.documentElement.dataset.platform === 'android') return devicePick(o);
+  if (onAndroid() && o.mode === 'open') return devicePick(o);
+  if (onAndroid() && o.mode === 'save') return namePick(o);
   if (isTauri()) {
     try {
       return await nativePick(o);
@@ -92,10 +108,11 @@ async function browse(o: PickOptions): Promise<string[] | null> {
   const pathInput = q<HTMLInputElement>(body, '.fx-files-path');
   const nameInput = q<HTMLInputElement>(body, '.fx-files-name');
   if (o.mode !== 'save') q(body, '.fx-files-foot').hidden = true;
+  pathInput.readOnly = onAndroid();
   nameInput.value = o.defaultName || '';
   for (const p of roots.places) {
     const b = el<HTMLButtonElement>(`<button class="fx-files-place" type="button">${icon('folder', 14)}<span>${escapeHtml(p.name)}</span></button>`);
-    b.title = p.path;
+    b.title = onAndroid() ? p.name : p.path;
     b.addEventListener('click', () => void go(p.path));
     places.appendChild(b);
   }
@@ -111,14 +128,14 @@ async function browse(o: PickOptions): Promise<string[] | null> {
       current = r.path;
       lastFolder = current;
       parent = r.parent;
-      pathInput.value = current;
+      pathInput.value = shownPath(current);
       selected.clear();
       const entries = r.entries.filter(accepts).filter((e) => o.mode !== 'folder' || e.dir);
       patchList(list, entries, {
         key: (e) => e.path,
         create: (e) => {
           const row = el(`<div class="fx-files-row" role="option"><span class="fx-files-ic"></span><span class="fx-files-n"></span><span class="fx-files-s"></span></div>`);
-          row.addEventListener('click', (ev) => pick(e, row, ev.shiftKey || ev.metaKey || ev.ctrlKey));
+          row.addEventListener('click', (ev) => (e.dir && onAndroid() ? void go(e.path) : pick(e, row, ev.shiftKey || ev.metaKey || ev.ctrlKey)));
           row.addEventListener('dblclick', () => (e.dir ? void go(e.path) : finishWith([e.path])));
           return row;
         },
@@ -132,7 +149,7 @@ async function browse(o: PickOptions): Promise<string[] | null> {
         },
       });
     } catch (e) {
-      setText(list, `Cannot open ${path}: ${(e as Error).message}`);
+      setText(list, `Cannot open ${shownPath(path)}:${(e as Error).message}`);
     }
   }
 

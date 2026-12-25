@@ -15,7 +15,7 @@ import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { loadDockTour } from '../dock-tour';
 import { WatchPanel } from '../panels/watch';
-import { onAndroid, startAndroid } from '../ui/android';
+import { onAndroid, shownPath, startAndroid } from '../ui/android';
 import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
@@ -312,7 +312,7 @@ class App {
   private notify(ev: ServerEvent): void {
     if (ev.chime) this.chime();
     if (document.hasFocus()) {
-      toast(`${ev.title}${ev.body ? ` · ${ev.body}` : ''}`, 'ok');
+      toast(`${ev.title}${ev.body ? ` · ${shownPath(String(ev.body))}` : ''}`, 'ok');
       return;
     }
     try {
@@ -369,7 +369,8 @@ class App {
       return;
     }
     if (command === 'preset.reveal') {
-      toast(`Presets are in ${String((result as { folder?: string })?.folder ?? '')}`);
+      if (onAndroid()) this.dock.show('presets');
+      else toast(`Presets are in ${String((result as { folder?: string })?.folder ?? '')}`);
       return;
     }
     if (command === 'encode.estimate') {

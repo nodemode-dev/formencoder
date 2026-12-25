@@ -15,14 +15,14 @@ from .core.security import LocalOnly
 from .core.window_key import WindowKeyGuard
 from .engine import rpc as engine_rpc
 from .engine.host import host
-from .routers import agents, assistant, extensions, files, hooks, live, mcp, rpc, system, terminal, window_store
-from .services import providers
+from .routers import agents, assistant, extensions, files, hooks, live, mcp, outbox as outbox_routes, rpc, system, terminal, window_store
+from .services import outbox, providers
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 
-ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router, assistant.router, window_store.router)
+ROUTERS = (system.router, rpc.router, live.router, files.router, terminal.router, mcp.router, agents.router, hooks.router, extensions.router, assistant.router, window_store.router, outbox_routes.router)
 
 
 @asynccontextmanager
@@ -33,6 +33,8 @@ async def lifespan(app: FastAPI):
         providers.start_keys()
     except providers.ProviderError as exc:
         logging.getLogger("formencoder").warning("saved provider keys cannot be used: %s", exc)
+    if config.on_android():
+        await loop.run_in_executor(None, outbox.clear)
     await loop.run_in_executor(None, host.start, loop)
     await loop.run_in_executor(None, engine_rpc.query_ids)
     try:
