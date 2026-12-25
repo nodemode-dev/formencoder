@@ -44,7 +44,7 @@
     <td width="25%" valign="top"><h3>Many outputs per source</h3>Drag presets onto a source to add outputs, and the queue encodes them in parallel.</td>
     <td width="25%" valign="top"><h3>Presets for every delivery</h3>93 encoding presets from web and social to broadcast, cinema, DVD and Blu-ray, plus 5 ingest presets.</td>
     <td width="25%" valign="top"><h3>Own Rust engine</h3>The encoding engine is written for FormEncoder and drives a pinned LGPL FFmpeg as a separate program.</td>
-    <td width="25%" valign="top"><h3>Agent-ready</h3>The UI, the command line and an MCP server run the same 96 commands, so agents can drive the queue.</td>
+    <td width="25%" valign="top"><h3>Agent-ready</h3>The UI, the command line and an MCP server run the same 94 commands, so agents can drive the queue.</td>
   </tr>
 </table>
 
@@ -77,7 +77,7 @@
 
 <table>
   <tr>
-    <td width="33%" valign="top"><h4>96 commands</h4>Queue with undo · Export settings · Presets · Watch folders · Ingest with checksums · Media analysis · Previews · Logs</td>
+    <td width="33%" valign="top"><h4>94 commands</h4>Queue with undo · Export settings · Presets · Watch folders · Ingest with checksums · Media analysis · Previews · Logs</td>
     <td width="33%" valign="top"><h4>Effects and delivery</h4>LUTs · HDR to SDR conform · Overlays · Fit Tuning · Loudness normalisation · Captions · Speech to text · Metadata and XMP · Content Credentials · Publish to folders, FTP, S3, webhooks, YouTube, Vimeo, Facebook</td>
     <td width="33%" valign="top"><h4>40 formats</h4>H.264 · HEVC · AV1 · WebM · ProRes · DNxHR · CineForm · XDCAM · JPEG 2000 MXF · AS-10 · AS-11 · P2 · DCP · DPX · OpenEXR · GIF · audio</td>
   </tr>
@@ -85,7 +85,7 @@
 
 ## Built for agents
 
-The window, the command line and the MCP server call the same 96 commands.
+The window, the command line and the MCP server call the same 94 commands.
 
 ```sh
 ./formencoder encode clip.mov --preset system/youtube-1080p   # queue, encode and print results

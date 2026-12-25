@@ -248,3 +248,9 @@ Refers to `fencoder-run/src/runner.rs` `stop_at_fault`, `run`, `run_pass`, `run_
 - With `stopOnDecodeErrors` on, the watcher set the same `stop` flag as the Stop button, so a damaged source ended as "stopped by the user" with FFmpeg's lines dropped. It now leaves its line in `Shared::fault`, and `run` reports the output as failed with that line and the tail. A Stop pressed first keeps its own words.
 - `run_pass_external` (OpenH264, Kvazaar) never looked at the preference; it uses the same check now.
 
+## The command count in the documents (0.19.2)
+
+Refers to `fencoder-commands/src/commands.rs` `all` · kind: docs · logged: v0.19.2 · 2026-12-25
+
+- The registry has 94 commands, and `app.capabilities` and the self check print 94. README, the Architecture wiki page, the verification sub-skill and the harness skill still said 96, so a correct build looked broken against the verification table. The number is written by hand in those five files (`./formencoder agents sync` writes it only in `references/commands.md`): change them with the registry.
+
