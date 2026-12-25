@@ -307,3 +307,10 @@ Refers to `fencoder-commands/src/commands/watch_cmds.rs` `feeds`, `refuse_loop` 
 - The check sits on the commands. A saved queue with such a loop loads as before, and the next change to that output is refused until its folder is changed.
 - Checked with the built engine: own folder, own folder through a symbolic link, A to B to A by folder and by chain, a publish step back, and a new watch folder that points at itself are refused and leave the list unchanged; `Output`, another folder and a plain chain are accepted.
 
+## A failed batch names what undo does not cover (0.19.2)
+
+Refers to `fencoder-commands/src/execute.rs` `batch` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A failed atomic batch restores the document only, but said "the batch was undone" after steps that live elsewhere: a changed preference, a written preset, a started queue (which then encodes what else is ready). The sentence now lists the steps before the failure that are not undoable and not queries, and `queue.start` when a `start: true` parameter set the queue going. Nothing more is rolled back: a stopped job or an overwritten preset cannot be.
+- Checked with the built engine (`queue.addSource` with `start`, `prefs.set`, then a failing step) and the crate's six unit tests.
+
