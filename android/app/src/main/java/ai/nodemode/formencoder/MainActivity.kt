@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.InputDevice
 import android.view.View
 import android.view.ViewGroup
@@ -18,7 +19,10 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -36,6 +40,10 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
+    private companion object {
+        var windows = 0
+    }
+
     private lateinit var root: FrameLayout
     private var web: WebView? = null
     private var origin: String? = null
@@ -45,7 +53,8 @@ class MainActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private var choosing: ValueCallback<Array<Uri>>? = null
     private var saving: Pair<String, File>? = null
-    private var form = ""
+    private var savingFolder: Pair<String, File>? = null
+    private var told = ""
     private var platform: ScriptHandler? = null
     private var asking: String? = null
 
@@ -85,12 +94,33 @@ class MainActivity : AppCompatActivity() {
         io.execute {
             val ok = Files.copyOut(this, file, uri)
             val label = if (ok) Files.displayName(this, uri) ?: file.name else ""
-            runOnUiThread { done(token, label) }
+            runOnUiThread {
+                if (!ok) saveFailed()
+                done(token, label)
+            }
         }
     }
 
+    private val folderSaver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val (token, folder) = savingFolder ?: return@registerForActivityResult
+        savingFolder = null
+        val tree = result.data?.data
+        if (result.resultCode != RESULT_OK || tree == null) {
+            done(token, "")
+            return@registerForActivityResult
+        }
+        io.execute {
+            val got = Files.copyTree(this, folder, tree)
+            val said = JSONObject().put("files", got.done).put("of", got.of).put("name", got.name).toString()
+            runOnUiThread { done(token, said) }
+        }
+    }
+
+    private fun saveFailed() = Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        windows++
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -105,12 +135,20 @@ class MainActivity : AppCompatActivity() {
             }
         })
         take(intent)
+        begin()
+    }
+
+    private fun begin() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            say(getString(R.string.webview_old))
+            say(getString(R.string.webview_old), false)
             return
         }
-        (application as FormencoderApp).engine.whenReady { result ->
-            result.onSuccess { open(it) }.onFailure {
+        val engine = (application as FormencoderApp).engine
+        engine.whenReady { result ->
+            if (isDestroyed) return@whenReady
+            result.onSuccess { address ->
+                engine.windowScript { kept -> if (!isDestroyed) open(address, kept) }
+            }.onFailure {
                 say(if (it is SecretKeyError) it.message.orEmpty() else getString(R.string.engine_failed, it.message ?: it.javaClass.simpleName))
             }
         }
@@ -129,17 +167,30 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(devices, null)
+        web?.onResume()
         reform()
     }
 
+    override fun onResume() {
+        super.onResume()
+        web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('form-resume'));", null)
+    }
+
     override fun onStop() {
+        web?.onPause()
         (getSystemService(INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(devices)
         super.onStop()
     }
 
     private fun pointer(): Boolean = InputDevice.getDeviceIds().any { id ->
-        InputDevice.getDevice(id)?.let { !it.isVirtual && (it.supportsSource(InputDevice.SOURCE_MOUSE) || it.supportsSource(InputDevice.SOURCE_TOUCHPAD)) } == true
+        InputDevice.getDevice(id)?.let {
+            !it.isVirtual && !it.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) && !it.supportsSource(InputDevice.SOURCE_STYLUS) &&
+                (it.supportsSource(InputDevice.SOURCE_MOUSE) || it.supportsSource(InputDevice.SOURCE_TOUCHPAD))
+        } == true
     }
+
+    private fun keyboard(): Boolean = resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
+        resources.configuration.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
 
     private fun formFactor(): String {
         val wide = resources.configuration.screenWidthDp
@@ -150,17 +201,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun platformScript(): String = "window.__FORM_PLATFORM__ = Object.freeze({os: \"android\", form: \"$form\"});"
+    private fun platformScript(): String =
+        "window.__FORM_PLATFORM__ = Object.freeze({os: \"android\", form: \"${formFactor()}\", keyboard: ${keyboard()}});"
 
     private fun reform() {
-        val now = formFactor()
-        if (now == form) return
-        form = now
         val view = web ?: return
         val here = origin ?: return
+        val now = platformScript()
+        if (now == told) return
+        told = now
         platform?.remove()
-        platform = WebViewCompat.addDocumentStartJavaScript(view, platformScript(), setOf(here))
-        view.evaluateJavascript("${platformScript()}window.dispatchEvent(new CustomEvent('form-platform'));", null)
+        platform = WebViewCompat.addDocumentStartJavaScript(view, now, setOf(here))
+        view.evaluateJavascript("${now}window.dispatchEvent(new CustomEvent('form-platform'));", null)
     }
 
     override fun onDestroy() {
@@ -169,18 +221,32 @@ class MainActivity : AppCompatActivity() {
             it.destroy()
         }
         web = null
-        if (isFinishing) (application as FormencoderApp).engine.stop()
+        windows--
+        if (isFinishing && windows == 0) (application as FormencoderApp).engine.stop()
         super.onDestroy()
     }
 
-    private fun say(text: String) {
-        root.removeAllViews()
-        root.addView(TextView(this).apply {
+    private fun say(text: String, again: Boolean = true) {
+        val gap = (24 * resources.displayMetrics.density).toInt()
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(gap, gap, gap, gap)
+        }
+        column.addView(TextView(this).apply {
             setTextColor(Color.rgb(237, 237, 237))
             textSize = 16f
-            setPadding(48, 48, 48, 48)
+            setTextIsSelectable(true)
             this.text = text
         })
+        if (again) column.addView(Button(this).apply {
+            setText(R.string.try_again)
+            setOnClickListener {
+                isEnabled = false
+                begin()
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+        root.removeAllViews()
+        root.addView(ScrollView(this).apply { addView(column) })
     }
 
     private fun take(intent: Intent?) {
@@ -215,7 +281,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun open(address: Engine.Address) {
+    private fun open(address: Engine.Address, kept: String) {
         origin = address.origin
         val view = WebView(this)
         web = view
@@ -235,9 +301,14 @@ class MainActivity : AppCompatActivity() {
             userAgentString = "$userAgentString FormEncoder-Android/${BuildConfig.VERSION_NAME}"
         }
         WebViewCompat.addDocumentStartJavaScript(view, "window.__FORMENCODER_WINDOW_KEY = ${JSONObject.quote(address.key)};", setOf(address.origin))
-        form = formFactor()
-        platform = WebViewCompat.addDocumentStartJavaScript(view, platformScript(), setOf(address.origin))
+        if (kept.isNotEmpty()) WebViewCompat.addDocumentStartJavaScript(view, kept, setOf(address.origin))
+        told = platformScript()
+        platform = WebViewCompat.addDocumentStartJavaScript(view, told, setOf(address.origin))
         view.addJavascriptInterface(Bridge(), "FormencoderAndroid")
+        view.setDownloadListener { url, _, _, mime, _ ->
+            Log.w("FormEncoder", "a download nobody handles: $mime ${url.substringBefore(':').take(20)}")
+            Toast.makeText(this, R.string.download_unhandled, Toast.LENGTH_LONG).show()
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (ours(request.url)) return false
@@ -287,6 +358,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        root.removeAllViews()
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.loadUrl(Uri.parse(address.origin).buildUpon().path("/").build().toString())
     }
@@ -300,14 +372,12 @@ class MainActivity : AppCompatActivity() {
         web?.evaluateJavascript("window.__formencoderAndroidDone && window.__formencoderAndroidDone(${JSONObject.quote(token)}, ${JSONObject.quote(label)})", null)
     }
 
-    private fun onPage(token: String, path: String, action: (File) -> Unit) {
-        runOnUiThread {
-            val view = web
-            val file = Files.inside(this, path)?.takeIf { it.isFile }
-            if (view == null || !ours(Uri.parse(view.url ?: "")) || file == null) {
-                done(token, "")
-                return@runOnUiThread
-            }
+    private fun onPage(token: String, path: String, refused: Int, folder: Boolean = false, action: (File) -> Unit) = onOurs(token) {
+        val file = Files.inside(this, path)?.takeIf { it.isDirectory == folder }
+        if (file == null) {
+            Toast.makeText(this, refused, Toast.LENGTH_LONG).show()
+            done(token, "")
+        } else {
             action(file)
         }
     }
@@ -325,29 +395,45 @@ class MainActivity : AppCompatActivity() {
 
     inner class Bridge {
         @JavascriptInterface
-        fun save(token: String, path: String, name: String, mime: String) = onPage(token, path) { file ->
+        fun save(token: String, path: String, name: String, mime: String) = onPage(token, path, R.string.save_failed) { file ->
+            val given = Files.saveName(name, file.name)
             saving?.let { done(it.first, "") }
             saving = token to file
             val ask = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(mime.ifBlank { "application/octet-stream" })
-                .putExtra(Intent.EXTRA_TITLE, name)
+                .setType(if (given.contains('.')) Files.mimeOf(given) else mime.ifBlank { "application/octet-stream" })
+                .putExtra(Intent.EXTRA_TITLE, given)
             try {
                 saver.launch(ask)
             } catch (_: ActivityNotFoundException) {
                 saving = null
+                saveFailed()
                 done(token, "")
             }
         }
 
         @JavascriptInterface
-        fun share(token: String, path: String, name: String, mime: String) = onPage(token, path) { file ->
+        fun saveFolder(token: String, path: String) = onPage(token, path, R.string.save_failed, true) { folder ->
+            savingFolder?.let { done(it.first, "") }
+            savingFolder = token to folder
+            try {
+                folderSaver.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+            } catch (_: ActivityNotFoundException) {
+                savingFolder = null
+                saveFailed()
+                done(token, "")
+            }
+        }
+
+        @JavascriptInterface
+        fun share(token: String, path: String, name: String, mime: String) = onPage(token, path, R.string.share_failed) { file ->
             val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
             val send = Intent(Intent.ACTION_SEND).setType(mime.ifBlank { "application/octet-stream" })
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .putExtra(Intent.EXTRA_TITLE, name)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_title))) }
-            done(token, name)
+            val sent = runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_title))) }.isSuccess
+            if (!sent) Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_LONG).show()
+            done(token, if (sent) name else "")
         }
 
         @JavascriptInterface
