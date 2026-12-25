@@ -333,6 +333,21 @@ pub fn free_path(planned: &str, sequence: bool, replace: bool, inputs: &[String]
         .ok_or_else(|| format!("{planned} is taken, and so is every numbered name beside it; choose another name or folder"))
 }
 
+fn claim(planned: &str, replace: bool, inputs: &[String]) -> Res<String> {
+    loop {
+        let path = free_path(planned, false, replace, inputs, &HashSet::new())?;
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if replace {
+                    return Ok(path);
+                }
+            }
+            Err(e) => return Err(format!("cannot write {path}: {e}")),
+            Ok(_) => return Ok(path),
+        }
+    }
+}
+
 fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
     let planned_path = paths::local_output(planned_path, "the output path")?;
     let mut s = settings::normalize(&output["settings"])?;
@@ -472,14 +487,21 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         files.extend(added);
         plan_notes.extend(notes);
     }
+    let beside = |planned: &str| claim(planned, replace, &used);
     let mut written = Vec::new();
     for (p, text) in &plan.sidecars {
-        fs::write(p, text).map_err(|e| e.to_string())?;
-        written.push(p.clone());
+        let planned = if package.is_some() { pipeline::sidecar_path(&out_path, &ffmpeg::ext_of(p)) } else { p.clone() };
+        let path = beside(&planned)?;
+        fs::write(&path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+        if path != planned {
+            let name = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            plan_notes.push(format!("the captions were written as {}, because {} is already there", name(&path), name(&planned)));
+        }
+        written.push(path);
     }
     if s["metadata"]["xmpSidecar"].as_bool().unwrap_or(false) {
         let fields: serde_json::Map<String, Value> = crate::metadata::resolve(&s["metadata"], &src.info["tags"], src.stitch.is_empty()).into_iter().map(|(k, v)| (k, json!(v))).collect();
-        written.push(sidecars::write_xmp(&out_path, &Value::Object(fields), s["format"].as_str().unwrap_or(""), item["path"].as_str().unwrap_or(""))?);
+        written.push(sidecars::write_xmp(&out_path, &Value::Object(fields), s["format"].as_str().unwrap_or(""), item["path"].as_str().unwrap_or(""), &beside)?);
     }
     let bytes: u64 = files.iter().take(5000).filter_map(|f| fs::metadata(f).ok()).map(|m| m.len()).sum();
     let mut result = json!({"path": out_path, "files": files.iter().take(2000).collect::<Vec<_>>(), "count": files.len(), "sidecars": written, "bytes": bytes, "notes": plan_notes,
@@ -495,7 +517,7 @@ fn encode(ctx: &Ctx, item: &Value, output: &Value, planned_path: &str) -> Res {
         lo["output"] = after.clone();
         result["loudness"] = lo;
         if l["report"].as_bool().unwrap_or(true) {
-            result["loudnessReport"] = json!(sidecars::write_loudness_report(&out_path, l, &after)?);
+            result["loudnessReport"] = json!(sidecars::write_loudness_report(&out_path, l, &after, &beside)?);
         }
     }
     if s["publish"].as_array().map(|a| a.iter().any(|d| d["enabled"].as_bool().unwrap_or(true))).unwrap_or(false) {

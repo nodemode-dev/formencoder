@@ -223,3 +223,11 @@ Refers to `fencoder-plan/src/pipeline.rs` `input_args`; `fencoder-io/src/ffmpeg.
 - `probe` divided a sequence's frame count by at least 1 fps, so a sequence slower than one frame a second was listed too short; with the out point honoured that would have cut it.
 - Checked with FFmpeg 6.1 at 0.5, 10, 23.976, 25, 29.97 and 120 fps: the full length keeps every frame, and frames 3 to 5 of ten come out as three.
 
+## Sidecars take a free name (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `claim`, `encode`; `fencoder-plan/src/sidecars.rs` `write_xmp`, `write_loudness_report` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A caption sidecar is the output path with another extension, so `clip.mp4` beside `clip.mov` wrote its captions onto `clip.srt`, the file they were read from; the XMP file and the loudness report replaced files the same way. All three now go through `claim`, which asks `free_path` for the name and creates the file at once (`create_new`), so two outputs that finish together cannot take one name. With `incrementNames` off an existing sidecar is still replaced, but not a file the job reads.
+- The output's notes name the caption file when it was numbered, and `sidecars` and `loudnessReport` hold the names really written.
+- The captions of an AS-10, AS-11, P2 or DCP output were planned beside the essence in the job folder and deleted with it; the runner now puts them beside the package.
+

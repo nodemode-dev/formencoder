@@ -12,8 +12,8 @@ fn xml(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-pub fn write_xmp(output: &str, fields: &Value, format: &str, source: &str) -> Res<String> {
-    let target = pipeline::sidecar_path(output, "xmp");
+pub fn write_xmp(output: &str, fields: &Value, format: &str, source: &str, claim: &dyn Fn(&str) -> Res<String>) -> Res<String> {
+    let target = claim(&pipeline::sidecar_path(output, "xmp"))?;
     let stamp = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
     let f = |k: &str| fields[k].as_str().unwrap_or("").to_string();
     let alt = |tag: &str, v: String| if v.is_empty() { String::new() } else { format!("   <dc:{tag}><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:{tag}>\n", xml(&v)) };
@@ -37,7 +37,7 @@ pub fn write_xmp(output: &str, fields: &Value, format: &str, source: &str) -> Re
     Ok(target)
 }
 
-pub fn write_loudness_report(output: &str, loud: &Value, after: &Value) -> Res<String> {
+pub fn write_loudness_report(output: &str, loud: &Value, after: &Value, claim: &dyn Fn(&str) -> Res<String>) -> Res<String> {
     let clean = output.replace("_%06d", "");
     let base = Path::new(&clean);
     let stem = base.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -49,6 +49,7 @@ pub fn write_loudness_report(output: &str, loud: &Value, after: &Value) -> Res<S
     if let Some(p) = target.parent() {
         let _ = fs::create_dir_all(p);
     }
+    let target = claim(&target.to_string_lossy())?;
     let m = &loud["measured"];
     let g = |v: &Value| match v { Value::String(s) => s.clone(), Value::Null => String::new(), other => other.to_string() };
     let body = format!(
@@ -59,7 +60,7 @@ pub fn write_loudness_report(output: &str, loud: &Value, after: &Value) -> Res<S
         g(&after["integrated"]), g(&after["lra"]), g(&after["truePeak"]),
     );
     fs::write(&target, body).map_err(|e| e.to_string())?;
-    Ok(target.to_string_lossy().into_owned())
+    Ok(target)
 }
 
 pub fn analysis_path(path: &str) -> String {

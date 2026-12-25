@@ -24,7 +24,7 @@ LUT (eight formencoder looks bundled, any `.cube`), HDR to SDR conform with a kn
 
 ## Captions and metadata
 
-Burn in, write a sidecar (SRT, WebVTT, SCC, TTML) or embed a caption track; captions are found beside the source or in it, and follow the range and Fit Tuning. Speech to Text (`captions.transcribe`) writes a transcript beside the source with whisper.cpp and a downloaded model, which Captions then finds. Metadata is retained, cleared or set, through saved templates and rules that drop categories of source metadata, with an XMP sidecar on request. Content Credentials (C2PA) sign a manifest into MP4, MOV, image and audio outputs with your certificate, or c2patool's test certificate.
+Burn in, write a sidecar (SRT, WebVTT, SCC, TTML) or embed a caption track; captions are found beside the source or in it, and follow the range and Fit Tuning. A sidecar never replaces the caption file it was made from: when that name is taken it gets a number, and the output's notes say so. Speech to Text (`captions.transcribe`) writes a transcript beside the source with whisper.cpp and a downloaded model, which Captions then finds. Metadata is retained, cleared or set, through saved templates and rules that drop categories of source metadata, with an XMP sidecar on request. Content Credentials (C2PA) sign a manifest into MP4, MOV, image and audio outputs with your certificate, or c2patool's test certificate.
 
 ## Watch folders, ingest, proxies
 
