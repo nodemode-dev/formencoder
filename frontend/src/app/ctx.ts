@@ -66,6 +66,7 @@ export class Ctx {
 
   start(): void {
     this.client.connect();
+    this.client.events.on('open', () => this.dropPresets());
     this.client.events.on('open', () => void this.loadSpecs().then(() => this.ui.emit('specs', undefined)));
     this.client.events.on('activity', (ev) => {
       if (String(ev.command || '').startsWith('preset.')) this.presetCache = null;

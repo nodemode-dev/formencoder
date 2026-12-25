@@ -43,6 +43,9 @@ export class LogPanel implements Panel {
       window.clearTimeout(this.pending);
       this.pending = window.setTimeout(() => void this.load(), 400);
     });
+    ctx.client.events.on('open', (h) => {
+      if (h.again && this.visible) void this.load();
+    });
   }
 
   shown(): void {
