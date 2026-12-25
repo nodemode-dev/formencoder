@@ -30,19 +30,32 @@ class EngineHost:
         self._q: queue.Queue = queue.Queue()
         self._ready = threading.Event()
         self._thread: threading.Thread | None = None
+        self._stopped = False
+        self._pools()
+
+    def _pools(self) -> None:
         self.previews = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="formencoder-preview")
         self.jobs = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="formencoder-bridge")
 
     def start(self, loop: asyncio.AbstractEventLoop) -> None:
         self.bus.bind(loop)
-        if self._thread:
+        if self._thread and not self._stopped:
             return
+        if self._stopped:
+            self._thread.join(timeout=30)
+            if self._thread.is_alive():
+                raise EngineError("the last encoding engine is still stopping; try again in a moment")
+            self._stopped, self.error, self.running = False, None, False
+            self._q = queue.Queue()
+            self._ready.clear()
+            self._pools()
         self._thread = threading.Thread(target=self._run, name="formencoder-engine", daemon=True)
         self._thread.start()
         self._ready.wait(120)
 
     def stop(self) -> None:
         if self._thread:
+            self._stopped = True
             self._q.put(_STOP)
             self._thread.join(timeout=8)
         self.previews.shutdown(wait=False, cancel_futures=True)
@@ -92,6 +105,7 @@ class EngineHost:
             self.engine.shutdown()
         except BaseException:
             pass
+        self.engine = None
 
     def _flush(self) -> None:
         try:

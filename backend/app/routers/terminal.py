@@ -422,8 +422,14 @@ def tabs(request: Request) -> dict:
     return {"tabs": hub.tabs()}
 
 
+def _on_a_computer() -> None:
+    if config.on_android():
+        raise HTTPException(501, {"code": "not_on_android", "message": config.not_on_android("A terminal tab", "Agents run in Termux; the Termux panel starts them there.")})
+
+
 @router.post("/tabs")
 async def open_tab(request: Request) -> dict:
+    _on_a_computer()
     body = await request.json() if (await request.body()) else {}
     if not isinstance(body, dict):
         body = {}
@@ -466,6 +472,7 @@ async def open_tab(request: Request) -> dict:
 @router.post("/install")
 async def install_tab(request: Request) -> dict:
     window_key.require(request)
+    _on_a_computer()
     body = await request.json() if (await request.body()) else {}
     kind = body.get("kind") if isinstance(body, dict) else None
     if kind not in TABS:
@@ -493,6 +500,7 @@ async def install_tab(request: Request) -> dict:
 
 @router.post("/sessions")
 async def open_session(request: Request) -> dict:
+    _on_a_computer()
     body = await request.json() if (await request.body()) else {}
     launch = body.get("launch")
     run = _typed(launch) if launch in AGENTS else None
