@@ -462,7 +462,7 @@ pub fn probe(path: &str, frame_rate: Option<f64>) -> Value {
             if let Some(sq) = &seq {
                 if let Some(c) = sq.get("count").and_then(Value::as_i64) {
                     frames = c;
-                    duration = c as f64 / fps.max(1.0);
+                    duration = c as f64 / if fps > 0.0 { fps } else { 1.0 };
                 }
             } else if frames == 0 && duration > 0.0 && fps > 0.0 {
                 frames = (duration * fps).round() as i64;

@@ -671,6 +671,9 @@ pub fn input_args(src_path: &str, info: &Value, interp: &Value, a: f64, dur: f64
         if a > 0.0 {
             args.extend(sv(&["-ss", &format!("{a:.6}")]));
         }
+        if dur > 0.0 {
+            args.extend(sv(&["-t", &format!("{dur:.6}")]));
+        }
         args.extend(sv(&["-i", seq["pattern"].as_str().unwrap_or(src_path)]));
         return args;
     }

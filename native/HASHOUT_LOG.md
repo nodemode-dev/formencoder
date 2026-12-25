@@ -215,3 +215,11 @@ Refers to `fencoder-core/src/paths.rs` `frames`, `Frames`; `fencoder-run/src/run
 - A finished sequence lists the frames of its own pattern only; the old prefix match counted `clip_1_000000.png` as a frame of `clip_%06d.png`.
 - Known limit: FFmpeg reads the whole path of an image sequence as a pattern, so a sequence read from or written to a folder with `%` in its name still fails with FFmpeg's own message.
 
+## The out point of a range ends an image sequence (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `input_args`; `fencoder-io/src/ffmpeg.rs` `probe` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The sequence branch of `input_args` wrote `-ss` and returned before `-t`, so a trimmed sequence, a decoded camera raw source and a family's frames all ran to their last frame while the progress counted the trimmed length. It now has the same input `-t` as the video branch, left out only when the length is unknown. The two-pass loudness measurement takes its inputs from the same function.
+- `probe` divided a sequence's frame count by at least 1 fps, so a sequence slower than one frame a second was listed too short; with the out point honoured that would have cut it.
+- Checked with FFmpeg 6.1 at 0.5, 10, 23.976, 25, 29.97 and 120 fps: the full length keeps every frame, and frames 3 to 5 of ten come out as three.
+
