@@ -411,7 +411,15 @@ fn place_frames(folder: &Path) -> Res<Vec<String>> {
     let mut placed = Vec::new();
     for name in names {
         let target = folder.with_file_name(&name);
-        fs::rename(folder.join(&name), &target).map_err(|e| format!("cannot move the finished frame into place at {}: {e}; the frames that are left are in {}", target.display(), folder.display()))?;
+        let mut moved = fs::rename(folder.join(&name), &target);
+        for _ in 0..20 {
+            if moved.is_ok() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+            moved = fs::rename(folder.join(&name), &target);
+        }
+        moved.map_err(|e| format!("cannot move the finished frame into place at {}: {e}; the frames that are left are in {}", target.display(), folder.display()))?;
         placed.push(target.to_string_lossy().into_owned());
     }
     let _ = fs::remove_dir(folder);
