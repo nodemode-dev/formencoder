@@ -28,7 +28,7 @@ Burn in, write a sidecar (SRT, WebVTT, SCC, TTML) or embed a caption track; capt
 
 ## Watch folders, ingest, proxies
 
-A watch folder queues whatever lands in it with its outputs and encodes it (Auto-Encode Watch Folders); outputs go to an Output subfolder and originals move to Source. One watch folder's outputs can feed another (Chain Outputs Into), and a folder on a share that goes away shows as offline until it is back. Ingest copies files or camera cards with size, MD5 or bit-for-bit verification and can transcode at the same time. Proxies go to a Proxies folder beside each source. Analysis writes scene changes, black frames, silences and loudness to a sidecar.
+A watch folder queues whatever lands in it with its outputs and encodes it (Auto-Encode Watch Folders); outputs go to an Output subfolder and originals move to Source. One watch folder's outputs can feed another (Chain Outputs Into); a folder or chain that would bring outputs back to where they came from is refused. A folder on a share that goes away shows as offline until it is back. Ingest copies files or camera cards with size, MD5 or bit-for-bit verification and can transcode at the same time. Proxies go to a Proxies folder beside each source. Analysis writes scene changes, black frames, silences and loudness to a sidecar.
 
 ## Publish
 

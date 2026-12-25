@@ -298,3 +298,12 @@ Refers to `fencoder-run/src/runner.rs` `encode`, `part_name`, `place_frames`, `r
 - A failed or stopped job clears its folder in the cache (`jobs/<oid>`), which held the unfinished essence and sound of a DCP until the same output ran again.
 - Checked with the built engine: 25 frames, then a stopped 1000 frame run into the same names leaves the 25 untouched and no part folder; a third run of 10 frames reports 10 files and their bytes. A stopped raw H.264 export leaves nothing. The four formats with separate streams encode and verify, and a `clip.wav` that was there is unchanged.
 
+## A watch folder never takes in its own outputs (0.19.2)
+
+Refers to `fencoder-commands/src/commands/watch_cmds.rs` `feeds`, `refuse_loop` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- `watch.chain` refused a loop of chains, but an output folder set to the watched folder was accepted, and each encode then became the next source until the disk was full. The same loop could be built from an output folder and a chain, or from a folder publish step. `refuse_loop` follows where each output of a watch folder really goes (path, folder, chain or `Output`, and enabled folder publish steps; canonical paths, so links count) and refuses what comes back to its start. `watch.add`, `watch.addOutput`, `watch.setOutput` and `watch.chain` ask it before they change anything.
+- An output folder that another watch folder watches stays allowed when it leads nowhere back: it is a chain for one output only.
+- The check sits on the commands. A saved queue with such a loop loads as before, and the next change to that output is refused until its folder is changed.
+- Checked with the built engine: own folder, own folder through a symbolic link, A to B to A by folder and by chain, a publish step back, and a new watch folder that points at itself are refused and leave the list unchanged; `Output`, another folder and a plain chain are accepted.
+
