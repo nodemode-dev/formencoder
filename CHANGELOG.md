@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.19.0 · 2026-12-25
+
+FormEncoder on Android starts, keeps your settings and saves files where you choose. Nobody had reported the fault at the start; it was found while the same one was fixed in another Form app. Android was checked on an imitation of it on a computer, not on a device.
+
+### Fixed
+
+- Android: FormEncoder starts. It stopped with "No module named 'opentelemetry'", because a library it uses had begun to need a package that was not in the app.
+- Android: closing the window with Back and opening the app again works. Before, the window came up and nothing in it answered.
+- Android: a start that fails says why and has a Try again button. Before, it said only "3", or failed the same way until Android ended the app.
+- Android: the theme, panel sizes and workspace stay after a restart.
+- Android: an output with several files, such as an image sequence or a film with its captions, can be saved. Save Queue, Export Preset, Convert Captions and an extension's save open Android's save sheet too; they opened the app's private folder.
+- Android: a message about a saved file comes after it was saved, with the name you gave it. Cancelling says nothing.
+- Changes made while the window had lost its engine without noticing, for example after a tablet slept, are not lost: the window notices, connects again and catches up.
+- Android: typing no longer closes the menu or hides the field you type in when the keyboard opens. A finger takes hold of crop handles and panel edges, and scrolling a menu no longer runs a command.
+- Android: on phones and upright tablets no control lies outside the screen or over another, and the menus stay in reach while encoding.
+
+### Added
+
+- Android: a Save button on each finished output and one in the queue's bar for several at once, and Save a Copy in the Media Browser for files from earlier sessions.
+
+### Changed
+
+- No telemetry: the package that stopped the Android app was the interface of a telemetry library. FormEncoder never used it, and it is gone from every system. A check now refuses any telemetry package, and on Android the app also opts out of the usage statistics Google's WebView can send.
+- Android: the file browser shows the Output, Imports, Inbox and Renders folders only, and settings for folders of a computer are left out.
+
 ## v0.18.1 · 2026-12-23
 
 A small fix release.
