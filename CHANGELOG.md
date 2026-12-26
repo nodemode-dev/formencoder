@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.19.1 · 2026-12-26
+
+FormEncoder's Android app can be downloaded. The build of 0.19.0 stopped before it made the app's file. Everything 0.19.0 changed on Android comes with this version. Android was checked on an imitation of it on a computer, not on a device.
+
+### Fixed
+
+- Android: the release has its APK. The build made the encoding engine for Android 14 and then looked for it under older Android versions only.
+
 ## v0.19.0 · 2026-12-25
 
 FormEncoder on Android starts, keeps your settings and saves files where you choose. Nobody had reported the fault at the start; it was found while the same one was fixed in another Form app. Android was checked on an imitation of it on a computer, not on a device.
