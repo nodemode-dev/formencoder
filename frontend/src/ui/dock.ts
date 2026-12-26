@@ -1,6 +1,8 @@
+import { onAndroid } from './android';
 import { el, setClass, setText } from './dom';
 import { icon } from './icons';
 import { contextMenu, type PopupEntry } from './popup';
+import { typingIn } from './typing';
 
 export interface Panel {
   id: string;
@@ -93,6 +95,8 @@ export const WORKSPACES: Record<string, Layout> = {
 };
 
 const STORE_KEY = 'formencoder.dock';
+const KEYBOARD_ROOM = 460;
+const UPRIGHT_ROOM = 860;
 
 class Group {
   readonly el: HTMLElement;
@@ -196,6 +200,12 @@ class Group {
     this.el.style.height = `${r.h}px`;
   }
 
+  fit(room: number): void {
+    const h = Math.min(this.rect.h, room);
+    this.el.style.transform = `translate(${this.rect.x}px, ${Math.max(0, Math.min(this.rect.y, room - h))}px)`;
+    this.el.style.height = `${h}px`;
+  }
+
   add(id: string, activate = true): void {
     if (!this.panels.includes(id)) this.panels.push(id);
     const p = this.dock.panel(id);
@@ -294,7 +304,23 @@ export class Dock {
     </div>`);
     this.areas = Object.fromEntries(ALL.map((a) => [a, this.el.querySelector(`[data-area="${a}"]`) as HTMLElement])) as Record<Area, HTMLElement>;
     for (const s of Array.from(this.el.querySelectorAll<HTMLElement>('.fx-split'))) this.bindSplit(s);
-    window.addEventListener('resize', () => this.resized());
+    window.addEventListener('resize', () => {
+      this.makeRoom();
+      this.resized();
+    });
+  }
+
+  /** While the keyboard leaves little height, the group being typed in takes all of it. */
+  private makeRoom(): void {
+    if (!onAndroid()) return;
+    const room = this.el.clientHeight;
+    const low = room < (window.innerWidth <= 1000 ? UPRIGHT_ROOM : KEYBOARD_ROOM) && document.documentElement.dataset.form !== 'phone';
+    for (const a of ALL) {
+      for (const grp of this.groups[a]) {
+        if (a === 'float') grp.fit(room);
+        else setClass(grp.el, 'is-typing', low && typingIn(grp.el) !== null);
+      }
+    }
   }
 
   register(id: string, title: string, factory: PanelFactory): void {
@@ -345,10 +371,12 @@ export class Dock {
         setClass(s, 'is-dragging', false);
         s.removeEventListener('pointermove', move);
         s.removeEventListener('pointerup', up);
+        s.removeEventListener('pointercancel', up);
         this.save();
       };
       s.addEventListener('pointermove', move);
       s.addEventListener('pointerup', up);
+      s.addEventListener('pointercancel', up);
     });
   }
 

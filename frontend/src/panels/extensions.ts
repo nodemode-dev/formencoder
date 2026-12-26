@@ -1,4 +1,5 @@
 import type { Ctx } from '../app/ctx';
+import { onAndroid, shownPath } from '../ui/android';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -58,8 +59,8 @@ export class ExtensionsPanel implements Panel {
     setHidden(this.empty, !this.exts.loaded || rows.length > 0);
     setHidden(this.list, rows.length === 0);
     const root = q(this.el, '.fe-ext-root');
-    setText(root, this.exts.root ? `FormPortal folder: ${this.exts.root}` : '');
-    setTitle(root, this.exts.root);
+    setText(root, this.exts.root && !onAndroid() ? `FormPortal folder: ${this.exts.root}` : '');
+    setTitle(root, shownPath(this.exts.root));
     patchList(this.list, rows, {
       key: (x) => x.id,
       create: (x) => this.row(x),

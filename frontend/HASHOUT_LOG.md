@@ -482,3 +482,31 @@ Refers to `src/ui/browser-menu.ts` (new, the family's file), `src/main.ts`, `pub
 - The terminal keeps it: xterm moves its text box under the pointer on a right-click, so the menu there is Cut, Copy, Paste.
 - Android is skipped: a long press there selects text, and no browser menu exists.
 - An extension's panel is a sandboxed frame with an opaque origin (`ext/host-bridge.ts`), which the page cannot reach. The desktop shell adds the same rule to every frame of the main window through `initialization_script_for_all_frames`. It writes nothing into the extension's files, the sandbox stays as it is, and a right-click menu of the extension's own still opens. In a browser from source there is no shell, so an extension's panel keeps the browser's menu there.
+
+## Every export leaves through Android's sheets (0.19.0)
+
+Refers to `src/ui/android.ts`, `src/panels/queue.ts`, `src/panels/media.ts`, `src/app/ctx.ts`, `src/ui/forms.ts`, `src/ui/fields.ts`, `src/ui/file-dialog.ts`, `src/ui/prefs.ts`, `src/ext/extensions.ts`, `src/styles/android.css` · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- An output with several files (an image sequence, a sidecar, a sound file) could not be saved, and Save Queue, Export Preset and an extension's save opened a file browser on the app's private storage. `saveOutputs`, `saveFiles`, `stage` and `saveStaged` are the only ways out now, all through `deliver`: one file by `save`, several by `saveFolder`.
+- No notice before the shell answered. It uses the name the shell gives, because the person can change it in the sheet, and a cancel says nothing.
+- Save stands on each finished row, in the queue's bar and in the Media Browser. The Media Browser matters after a restart, when the queue no longer knows which outputs were done.
+- Private paths are neither shown nor asked for (`shownPath`). Settings that name a folder of a computer are left out on Android.
+- `.ts` is given as octet-stream, so Android should not add an ending; not seen on a device.
+
+## The live link is checked, not trusted (0.19.0)
+
+Refers to `src/engine/client.ts`, `src/panels/presets.ts`, `src/panels/log.ts`, `src/panels/agents.ts`, `src/dock-adapter.ts`, `src/app/ctx.ts` · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- After a pause, or on a network that drops quietly, the socket stayed open and dead: changes did not show and the person's own commands were lost. The window asks every 20 s while visible, on return (`form-resume`, focus, online, page show) and with each command; no message of any kind for 3 s replaces the link.
+- Commands without an answer are kept and sent again. They are not sent to an engine that was started anew, because its queue is another one. "Reconnecting" does not flash for a replaced silent link.
+- It runs on every system, not only on Android.
+- A person's own change on a dead link needs about 3 s, because the command itself travels over that link.
+
+## The keyboard, fingers and small screens on Android (0.19.0)
+
+Refers to `src/ui/typing.ts` (new), `src/ui/popup.ts`, `src/ui/menubar.ts`, `src/ui/palette.ts`, `src/ui/dock.ts`, `src/ui/prefs-shell.ts`, `src/panels/export-settings.ts`, `src/styles/android.css` · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- The keyboard only changes the page's height, and every resize closed the menus. `onWindowResize` tells the two apart by the width. The dock group being typed in takes the low window (`is-typing`) and the field is scrolled into view after two frames.
+- A finger takes the nearest crop handle within 22 px; a mouse keeps its reach. Menus answer a finger on the tap, not on the press, so scrolling them runs nothing.
+- Containers of 560 px or less show fewer columns, so the row's Save stays on a phone's screen. An upright tablet puts the queue on top and the side panels under it.
+- The title bar on a tablet up to 1400 px wide has no progress bar: at 1280 it pushed Window and Help out of the menu row while encoding. The percentage stands in the text beside it.

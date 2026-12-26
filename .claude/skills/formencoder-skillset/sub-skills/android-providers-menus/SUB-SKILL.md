@@ -14,6 +14,10 @@ description: Changing formencoder for Android, its language model providers and 
 - Hardware encoding: `h264_mediacodec` and `hevc_mediacodec` are in the encoder table and `_mediacodec` is a hardware suffix; the existing short test encode decides whether a device has them. Rate control is `-bitrate_mode cbr` or `vbr` with the target bitrate; there is no constant quality mode, and the plan says so in its notes.
 - Not on Android, each said in the app's words: terminal tabs and desktop agent programs (Termux instead), delivery tools (`tools::require` names the Android case), OpenH264, speech models, FFmpeg downloads, starting another app's engine.
 - Window: `index.html`'s boot script sets `data-platform` and `data-form` from `window.__FORM_PLATFORM__` before the first paint; `styles/android.css` holds every Android rule. The full menu row shows on every form factor and scrolls sideways.
+- Bridge `window.FormencoderAndroid`: `save(token, path, name, mime)`, `saveFolder(token, path)`, `share(token, path, name, mime)`, `home(token)`, `termuxProbe`, `termuxAllow`, `termuxStart`; answers reach `__formencoderAndroidDone(token, text)`, '' when cancelled. Every export goes through `saveOutputs`, `saveFiles` or `stage` with `saveStaged` in `ui/android.ts`; no notice before the answer, and it uses the answered name.
+- Routes only on Android, behind the window key: `POST /api/android/outbox?name=`, `/api/android/outbox/gather`, `/api/android/outbox/drop`, `PUT /api/window/store`.
+- `/api/live` takes `{"type":"ping","n"}` and answers a pong; the window names itself with `session` in the address, and the hello has `engine` and `asking`. The shell sends `form-resume` when the app is shown again.
+- After any change to the start or the packages run `setup/android_start_check` with a Python 3.13 that has only `requirements_android.txt`, and `setup/no_telemetry.py`: nothing about a person or their use may leave the device.
 
 ## Providers and the Assistant (contract C2)
 

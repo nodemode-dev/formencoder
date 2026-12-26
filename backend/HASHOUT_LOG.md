@@ -651,3 +651,31 @@ Refers to `app/key_index.py` (new), `app/services/providers.py` · kind: fix · 
 Refers to `app/core/window_flags.py` (new), `app/routers/system.py` (`/api/window/flags`), `src-tauri/src/window_store.rs` (new), `src-tauri/src/main.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/default.json` · kind: fix · logged: 0.18.0 · 2026-12-21
 
 - The interface is served from a free port, so the web view's storage began empty at each start and the tour came back. The flag is in `window-flags.json` in the data folder, behind the window key. The shell also keeps the window's own settings in one file and puts them back before the page runs, so sizes and choices survive a restart and an update.
+
+## The engine starts, and starts again, on Android (0.19.0)
+
+Refers to `formencoder_android.py`, `app/engine/host.py`, `app/agent/workspace.py`, `app/routers/terminal.py`, `requirements.txt`, `requirements_android.txt`, `requirements_macos.txt`, `../setup/android_start_check` (new), `../setup/no_telemetry.py` (new) · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- FastAPI went back to 0.141.1: 0.142 requires `opentelemetry-api`, which Android's `--no-deps` install did not have, so the import failed. Do not raise FastAPI past it without looking at what it pulls in; `setup/no_telemetry.py` and the start check both fail on it.
+- `EngineHost.start` returned early when a thread was set, also one that had ended, and its pools were shut down. Android keeps the process after the window closes, so the second opening got a web server without an encoding engine and every command waited for ever. A start after a stop now makes a fresh thread, queue and pools.
+- A failed start used to say "3", uvicorn's exit code. `_noting` keeps the lifespan's exception and `start` raises with its text.
+- `start` removes `engine.lock` before it claims it: only one process can own the app's folder on Android, so a lock found there is always stale.
+- `workspace.py` accepts a Python that does not know its own path (`sys.executable` is None). Terminal routes answer 501 with the sentence about Termux where they answered 500.
+
+## The window's settings, and files on their way out, on Android (0.19.0)
+
+Refers to `app/services/window_store.py` (new), `app/routers/window_store.py` (new), `app/services/outbox.py` (new), `app/routers/outbox.py` (new), `app/routers/files.py`, `app/main.py`, `formencoder_android.py` · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- `_steady_port` takes the last start's port when it is free. The port alone is not enough, so `window_script()` puts the kept localStorage back before the page's first script and `PUT /api/window/store` saves changes (`window-store.json`, 0600, 8 MB at most, older messages refused). Entries that look like a secret or hold a window, agent or terminal key are left out. 404 when not on Android.
+- `POST /api/android/outbox?name=` writes bytes made in the window to `Outbox/`, `/gather` answers one file or folder to save for finished outputs or paths, `/drop` removes the copy after the sheet answered. One film is answered where it lies and never copied inside the app. Several are copied, not linked, because the shell's `copyTree` leaves links out; that needs their size again in free space for a while.
+- The folder list on Android shows Output, Imports, Inbox and Renders. It showed the whole private folder, keys included.
+- Left open: outputs and imports stay in the app's storage until the person clears the app. An ingest straight into Output saves all of Output.
+
+## The live link answers, and a command runs once (0.19.0)
+
+Refers to `app/routers/live.py`, `app/engine/bus.py` · kind: fix · logged: 0.19.0 · 2026-12-25
+
+- `/api/live` answers `{"type":"ping","n":7}` with a pong at once, also while a command runs. The WebSocket protocol's own ping is invisible to a page, so the page could not tell a quiet link from a dead one.
+- `Calls` keeps one window's commands for 30 s after its socket closes, by the `session` in the address (the ticket is still needed): a command sent again on a new link runs once and its kept answer is returned. The hello has `engine`, which start of the engine this is, and `asking`, the questions still open.
+- A window 2000 messages behind is closed with 4408 and connects again; messages were dropped without a word before. An error in a command is answered with its text; it closed the socket before.
+- Left open: an agent's request to run an extension that goes out on a dead link is not sent again and waits for its 420 s limit.

@@ -1,4 +1,5 @@
 import type { FieldSpec } from '../engine/types';
+import { onAndroid, shownPath } from './android';
 import { el, q, setChecked, setValue } from './dom';
 import { pickFiles } from './file-dialog';
 import { icon } from './icons';
@@ -206,12 +207,20 @@ export function fieldControl(f: FieldSpec, onChange: (key: string, value: unknow
     });
     ctl.appendChild(browse);
   }
+  let clear: HTMLButtonElement | null = null;
+  if (f.type === 'path' && onAndroid()) {
+    i.readOnly = true;
+    clear = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button" title="Clear" aria-label="Clear">${icon('close', 13)}</button>`);
+    clear.addEventListener('click', () => onChange(f.key, f.nullable ? null : ''));
+    ctl.appendChild(clear);
+  }
   return {
     row,
-    set: (v) => setValue(i, v === null || v === undefined ? '' : String(v)),
+    set: (v) => setValue(i, v === null || v === undefined ? '' : f.type === 'path' ? shownPath(String(v)) : String(v)),
     setDisabled: (on) => {
       i.disabled = on;
       if (browse) browse.disabled = on;
+      if (clear) clear.disabled = on;
     },
   };
 }

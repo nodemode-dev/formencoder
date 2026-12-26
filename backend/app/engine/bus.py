@@ -12,6 +12,14 @@ class Client:
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=2000))
     name: str = ""
     id: int = 0
+    lost: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def give(self, message: dict) -> None:
+        try:
+            self.queue.put_nowait(message)
+        except asyncio.QueueFull:
+            if self.kind == "ui":
+                self.lost.set()
 
 
 class Bus:
@@ -43,10 +51,7 @@ class Bus:
         for c in list(self.clients):
             if kinds and c.kind not in kinds:
                 continue
-            try:
-                c.queue.put_nowait(message)
-            except asyncio.QueueFull:
-                pass
+            c.give(message)
 
     def publish(self, message: dict, kinds: tuple[str, ...] | None = None) -> None:
         loop = self.loop
@@ -74,10 +79,7 @@ class Bus:
         if not first:
             self._asking[rid] = payload
         for w in windows:
-            try:
-                w.queue.put_nowait(payload)
-            except asyncio.QueueFull:
-                pass
+            w.give(payload)
         reason = "cancelled"
         try:
             reply = await asyncio.wait_for(fut, timeout)

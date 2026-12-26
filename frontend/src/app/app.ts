@@ -15,7 +15,7 @@ import { QueuePanel } from '../panels/queue';
 import { TerminalPanel } from '../dock-adapter';
 import { loadDockTour } from '../dock-tour';
 import { WatchPanel } from '../panels/watch';
-import { onAndroid, startAndroid } from '../ui/android';
+import { onAndroid, shownPath, startAndroid } from '../ui/android';
 import { announceEntry } from '../ui/desktop-entry';
 import { Dialog, promptName } from '../ui/dialogs';
 import { demoMenuEntries, openDemo } from '../ui/demos';
@@ -34,6 +34,7 @@ import { ShortcutEditor } from '../ui/shortcuts';
 import { applyTheme } from '../ui/themes';
 import { thirdPartyNotices } from '../ui/notices';
 import { toast } from '../ui/toast';
+import { startTyping } from '../ui/typing';
 import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import { VERSION } from '../version';
 import { ctx } from './ctx';
@@ -148,6 +149,7 @@ class App {
     this.bindEngine();
     this.bindNativeDrop();
     startAndroid(ctx);
+    startTyping();
     ctx.ui.on('showPanel', (id) => this.dock.show(id));
     ctx.ui.on('focusPanel', (id) => this.dock.focus(id));
     ctx.ui.on('exportSettings', (id) => void this.exportSettings.open(id));
@@ -312,7 +314,7 @@ class App {
   private notify(ev: ServerEvent): void {
     if (ev.chime) this.chime();
     if (document.hasFocus()) {
-      toast(`${ev.title}${ev.body ? ` · ${ev.body}` : ''}`, 'ok');
+      toast(`${ev.title}${ev.body ? ` · ${shownPath(String(ev.body))}` : ''}`, 'ok');
       return;
     }
     try {
@@ -369,7 +371,8 @@ class App {
       return;
     }
     if (command === 'preset.reveal') {
-      toast(`Presets are in ${String((result as { folder?: string })?.folder ?? '')}`);
+      if (onAndroid()) this.dock.show('presets');
+      else toast(`Presets are in ${String((result as { folder?: string })?.folder ?? '')}`);
       return;
     }
     if (command === 'encode.estimate') {

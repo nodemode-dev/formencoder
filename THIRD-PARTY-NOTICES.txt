@@ -693,10 +693,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [[ end file cryptography-48.0.1.dist-info/licenses/LICENSE.BSD ]]
 
 ==============================================================================
-python: fastapi 0.142.3
+python: fastapi 0.141.1
 Licence: MIT
 Source: https://github.com/fastapi/fastapi
-[[ begin file fastapi-0.142.3.dist-info/licenses/LICENSE ]]
+[[ begin file fastapi-0.141.1.dist-info/licenses/LICENSE ]]
 The MIT License (MIT)
 
 Copyright (c) 2018 Sebastián Ramírez
@@ -718,7 +718,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-[[ end file fastapi-0.142.3.dist-info/licenses/LICENSE ]]
+[[ end file fastapi-0.141.1.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
 python: h11 0.16.0
@@ -976,12 +976,6 @@ SOFTWARE.
 [[ end file more_itertools-11.2.1.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
-python: opentelemetry-api 1.46.1
-Licence: Apache-2.0
-Source: https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api
-[[ file opentelemetry_api-1.46.1.dist-info/licenses/LICENSE: shared text T2 ]]
-
-==============================================================================
 python: pycparser 3.12
 Licence: BSD-3-Clause
 Source: https://github.com/eliben/pycparser
@@ -1109,7 +1103,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 python: python-multipart 0.0.32
 Licence: Apache-2.0
 Source: https://github.com/Kludex/python-multipart
-[[ file python_multipart-0.0.32.dist-info/licenses/LICENSE.txt: shared text T3 ]]
+[[ file python_multipart-0.0.32.dist-info/licenses/LICENSE.txt: shared text T2 ]]
 
 ==============================================================================
 python: pywin32-ctypes 0.2.3
@@ -2111,15 +2105,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 npm: @tauri-apps/api 2.12.1
 Licence: Apache-2.0 OR MIT
 Source: https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.1.tgz
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
-[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
+[[ file LICENSE.spdx: shared text T5 ]]
 
 ==============================================================================
 npm: @tauri-apps/plugin-dialog 2.8.1
 Licence: MIT OR Apache-2.0
 Source: https://registry.npmjs.org/@tauri-apps/plugin-dialog/-/plugin-dialog-2.8.1.tgz
-[[ file LICENSE.spdx: shared text T7 ]]
+[[ file LICENSE.spdx: shared text T6 ]]
 
 ==============================================================================
 npm: @xterm/addon-fit 0.11.0
@@ -2180,21 +2174,21 @@ crate: ab_glyph 0.2.32
 Licence: Apache-2.0
 Source: https://github.com/alexheretic/ab-glyph
 Used in: engine
-[[ file LICENSE: shared text T8 ]]
+[[ file LICENSE: shared text T7 ]]
 
 ==============================================================================
 crate: ab_glyph_rasterizer 0.1.10
 Licence: Apache-2.0
 Source: https://github.com/alexheretic/ab-glyph
 Used in: engine
-[[ file LICENSE: shared text T8 ]]
+[[ file LICENSE: shared text T7 ]]
 
 ==============================================================================
 crate: abnf 0.13.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/duesee/abnf
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T9 ]]
 
 ==============================================================================
@@ -2202,7 +2196,7 @@ crate: abnf-core 0.5.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/duesee/abnf-core
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T9 ]]
 
 ==============================================================================
@@ -3278,7 +3272,7 @@ crate: byteordered 0.6.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/Enet4/byteordered
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ begin file LICENSE-MIT ]]
 Copyright (c) 2018 byteordered developers
 
@@ -4926,21 +4920,21 @@ crate: ciborium 0.2.2
 Licence: Apache-2.0
 Source: https://github.com/enarx/ciborium
 Used in: c2patool
-[[ file LICENSE: shared text T2 ]]
+[[ file LICENSE: shared text T8 ]]
 
 ==============================================================================
 crate: ciborium-io 0.2.2
 Licence: Apache-2.0
 Source: https://github.com/enarx/ciborium
 Used in: c2patool
-[[ file LICENSE: shared text T2 ]]
+[[ file LICENSE: shared text T8 ]]
 
 ==============================================================================
 crate: ciborium-ll 0.2.2
 Licence: Apache-2.0
 Source: https://github.com/enarx/ciborium
 Used in: c2patool
-[[ file LICENSE: shared text T2 ]]
+[[ file LICENSE: shared text T8 ]]
 
 ==============================================================================
 crate: cipher 0.5.2
@@ -5485,7 +5479,7 @@ Used in: c2patool
 # source control.
 Google LLC
 [[ end file AUTHORS ]]
-[[ file LICENSE: shared text T3 ]]
+[[ file LICENSE: shared text T2 ]]
 
 ==============================================================================
 crate: cpubits 0.1.1
@@ -7635,7 +7629,7 @@ crate: embed_plist 1.2.2
 Licence: MIT OR Apache-2.0
 Source: https://github.com/nvzqz/embed-plist-rs
 Used in: shell
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ begin file LICENSE-MIT ]]
 MIT License
 
@@ -7666,7 +7660,7 @@ Licence: (Apache-2.0 OR MIT) AND BSD-3-Clause
 Source: https://github.com/hsivonen/encoding_rs
 Used in: c2patool
 [[ file COPYRIGHT: shared text T64 ]]
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T65 ]]
 [[ file LICENSE-WHATWG: shared text T66 ]]
 
@@ -7676,7 +7670,7 @@ Licence: (Apache-2.0 OR MIT) AND BSD-3-Clause
 Source: https://github.com/hsivonen/encoding_rs
 Used in: shell
 [[ file COPYRIGHT: shared text T64 ]]
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T65 ]]
 [[ file LICENSE-WHATWG: shared text T66 ]]
 
@@ -7883,7 +7877,7 @@ crate: fdeflate 0.3.7
 Licence: MIT OR Apache-2.0
 Source: https://github.com/image-rs/fdeflate
 Used in: c2patool, engine, shell
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T67 ]]
 
 ==============================================================================
@@ -8020,7 +8014,7 @@ crate: field-offset 0.3.6
 Licence: MIT OR Apache-2.0
 Source: https://github.com/Diggsey/rust-field-offset
 Used in: shell
-[[ file LICENSE-APACHE: shared text T8 ]]
+[[ file LICENSE-APACHE: shared text T7 ]]
 [[ begin file LICENSE-MIT ]]
 MIT License
 
@@ -8670,7 +8664,7 @@ crate: half 2.7.1
 Licence: MIT OR Apache-2.0
 Source: https://github.com/VoidStarKat/half-rs
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T8 ]]
+[[ file LICENSE-APACHE: shared text T7 ]]
 [[ file LICENSE-MIT: shared text T73 ]]
 
 ==============================================================================
@@ -9617,7 +9611,7 @@ crate: image 0.25.10
 Licence: MIT OR Apache-2.0
 Source: https://github.com/image-rs/image
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T67 ]]
 
 ==============================================================================
@@ -9625,7 +9619,7 @@ crate: image-webp 0.2.4
 Licence: MIT OR Apache-2.0
 Source: https://github.com/image-rs/image-webp
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T67 ]]
 
 ==============================================================================
@@ -9633,7 +9627,7 @@ crate: img-parts 0.4.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/paolobarbolini/img-parts
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ begin file LICENSE-MIT ]]
 MIT License
 
@@ -11192,7 +11186,7 @@ crate: lru-slab 0.1.2
 Licence: MIT OR Apache-2.0 OR Zlib
 Source: https://github.com/Ralith/lru-slab
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ begin file LICENSE-MIT ]]
 Copyright (c) 2024 The lru-slab Developers
 
@@ -11432,7 +11426,7 @@ Licence: MIT OR Zlib OR Apache-2.0
 Source: https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
 Used in: c2patool, engine, shell
 [[ file LICENSE: shared text T98 ]]
-[[ file LICENSE-APACHE.md: shared text T4 ]]
+[[ file LICENSE-APACHE.md: shared text T3 ]]
 [[ file LICENSE-MIT.md: shared text T99 ]]
 [[ file LICENSE-ZLIB.md: shared text T100 ]]
 
@@ -11442,7 +11436,7 @@ Licence: MIT OR Zlib OR Apache-2.0
 Source: https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
 Used in: c2patool, engine, shell
 [[ file LICENSE: shared text T98 ]]
-[[ file LICENSE-APACHE.md: shared text T4 ]]
+[[ file LICENSE-APACHE.md: shared text T3 ]]
 [[ file LICENSE-MIT.md: shared text T99 ]]
 [[ file LICENSE-ZLIB.md: shared text T100 ]]
 
@@ -11502,7 +11496,7 @@ crate: multiversion 0.9.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/calebzulawski/multiversion
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T105 ]]
 
 ==============================================================================
@@ -11510,7 +11504,7 @@ crate: multiversion-macros 0.9.0
 Licence: MIT OR Apache-2.0
 Source: https://github.com/calebzulawski/multiversion
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T105 ]]
 
 ==============================================================================
@@ -11535,7 +11529,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the Licenses for the specific language governing permissions and
 limitations under the Licenses.
 [[ end file COPYRIGHT ]]
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T65 ]]
 
 ==============================================================================
@@ -11572,7 +11566,7 @@ Licence: MIT OR Apache-2.0
 Source: https://github.com/rust-mobile/ndk
 Used in: shell
 Note: The published crate carries no licence file; the text below is from upstream: https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-APACHE, https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-MIT.
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T73 ]]
 
 ==============================================================================
@@ -11581,7 +11575,7 @@ Licence: MIT OR Apache-2.0
 Source: https://github.com/rust-windowing/android-ndk-rs
 Used in: shell
 Note: The published crate carries no licence file; the text below is from upstream: https://github.com/rust-windowing/android-ndk-rs/blob/10f2ba388fca20f7349996ebae26ccda7a6fda5c/LICENSE-APACHE, https://github.com/rust-windowing/android-ndk-rs/blob/10f2ba388fca20f7349996ebae26ccda7a6fda5c/LICENSE-MIT.
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T73 ]]
 
 ==============================================================================
@@ -11590,7 +11584,7 @@ Licence: MIT OR Apache-2.0
 Source: https://github.com/rust-mobile/ndk
 Used in: shell
 Note: The published crate carries no licence file; the text below is from upstream: https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-APACHE, https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-MIT.
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T73 ]]
 
 ==============================================================================
@@ -11920,7 +11914,7 @@ crate: num-conv 0.2.2
 Licence: MIT OR Apache-2.0
 Source: https://github.com/jhpratt/num-conv
 Used in: c2patool, shell
-[[ file LICENSE-Apache: shared text T4 ]]
+[[ file LICENSE-Apache: shared text T3 ]]
 [[ begin file LICENSE-MIT ]]
 Copyright (c) Jacob Pratt
 
@@ -12362,7 +12356,7 @@ crate: owned_ttf_parser 0.25.1
 Licence: Apache-2.0
 Source: https://github.com/alexheretic/owned-ttf-parser
 Used in: engine
-[[ file LICENSE: shared text T8 ]]
+[[ file LICENSE: shared text T7 ]]
 
 ==============================================================================
 crate: p256 0.13.2
@@ -12547,7 +12541,7 @@ crate: pin-project-lite 0.2.17
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/taiki-e/pin-project-lite
 Used in: c2patool, engine, shell
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T11 ]]
 
 ==============================================================================
@@ -12681,7 +12675,7 @@ crate: portable-atomic 1.15.0
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/taiki-e/portable-atomic
 Used in: c2patool, engine, shell
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T11 ]]
 
 ==============================================================================
@@ -12689,7 +12683,7 @@ crate: portable-atomic-util 0.2.8
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/taiki-e/portable-atomic-util
 Used in: c2patool, shell
-[[ file LICENSE-APACHE: shared text T4 ]]
+[[ file LICENSE-APACHE: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T11 ]]
 
 ==============================================================================
@@ -13165,7 +13159,7 @@ crate: quinn 0.11.11
 Licence: MIT OR Apache-2.0
 Source: https://github.com/quinn-rs/quinn
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T121 ]]
 
 ==============================================================================
@@ -13173,7 +13167,7 @@ crate: quinn-proto 0.11.17
 Licence: MIT OR Apache-2.0
 Source: https://github.com/quinn-rs/quinn
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T121 ]]
 
 ==============================================================================
@@ -13181,7 +13175,7 @@ crate: quinn-udp 0.5.15
 Licence: MIT OR Apache-2.0
 Source: https://github.com/quinn-rs/quinn
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T121 ]]
 
 ==============================================================================
@@ -14021,7 +14015,7 @@ crate: raw-window-handle 0.6.2
 Licence: MIT OR Apache-2.0 OR Zlib
 Source: https://github.com/rust-windowing/raw-window-handle
 Used in: shell
-[[ file LICENSE-APACHE.md: shared text T4 ]]
+[[ file LICENSE-APACHE.md: shared text T3 ]]
 [[ begin file LICENSE-MIT.md ]]
 MIT License
 
@@ -14930,7 +14924,7 @@ crate: rustls-platform-verifier 0.7.1
 Licence: MIT OR Apache-2.0
 Source: https://github.com/rustls/rustls-platform-verifier
 Used in: shell
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T132 ]]
 
 ==============================================================================
@@ -14939,7 +14933,7 @@ Licence: MIT OR Apache-2.0
 Source: https://github.com/rustls/rustls-platform-verifier
 Used in: shell
 Note: The published crate carries no licence file; the text below is from upstream: https://github.com/rustls/rustls-platform-verifier/blob/252e25161a91af476cbea620e29d277592d27ec7/android-release-support/LICENSE-APACHE, https://github.com/rustls/rustls-platform-verifier/blob/252e25161a91af476cbea620e29d277592d27ec7/android-release-support/LICENSE-MIT.
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T132 ]]
 
 ==============================================================================
@@ -15353,7 +15347,7 @@ crate: serialize-to-javascript 0.1.2
 Licence: MIT OR Apache-2.0
 Source: https://github.com/chippers/serialize-to-javascript
 Used in: shell
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T137 ]]
 
 ==============================================================================
@@ -15361,7 +15355,7 @@ crate: serialize-to-javascript-impl 0.1.2
 Licence: MIT OR Apache-2.0
 Source: https://github.com/chippers/serialize-to-javascript
 Used in: shell
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T137 ]]
 
 ==============================================================================
@@ -15548,7 +15542,7 @@ crate: simdutf8 0.1.5
 Licence: MIT OR Apache-2.0
 Source: https://github.com/rusticstuff/simdutf8
 Used in: c2patool, shell
-[[ file LICENSE-Apache: shared text T4 ]]
+[[ file LICENSE-Apache: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T73 ]]
 
 ==============================================================================
@@ -15565,7 +15559,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
 option.
 [[ end file COPYING ]]
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T24 ]]
 
 ==============================================================================
@@ -16330,7 +16324,7 @@ crate: sync_wrapper 1.0.2
 Licence: Apache-2.0
 Source: https://github.com/Actyx/sync_wrapper
 Used in: c2patool, shell
-[[ file LICENSE: shared text T4 ]]
+[[ file LICENSE: shared text T3 ]]
 
 ==============================================================================
 crate: synstructure 0.13.2
@@ -16530,32 +16524,32 @@ crate: tauri 2.12.2
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-build 2.7.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-codegen 2.7.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-macros 2.7.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-plugin 2.7.1
@@ -16563,69 +16557,69 @@ Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
 Note: The published crate carries no licence file; the text below is from upstream: https://github.com/tauri-apps/tauri/blob/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-APACHE-2.0, https://github.com/tauri-apps/tauri/blob/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-MIT, https://github.com/tauri-apps/tauri/blob/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE.spdx.
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
-[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
+[[ file LICENSE.spdx: shared text T5 ]]
 
 ==============================================================================
 crate: tauri-plugin-dialog 2.8.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/plugins-workspace
 Used in: shell
-[[ file LICENSE.spdx: shared text T7 ]]
-[[ file LICENSE_APACHE-2.0: shared text T4 ]]
-[[ file LICENSE_MIT: shared text T5 ]]
+[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE_APACHE-2.0: shared text T3 ]]
+[[ file LICENSE_MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-plugin-fs 2.6.0
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/plugins-workspace
 Used in: shell
-[[ file LICENSE.spdx: shared text T7 ]]
-[[ file LICENSE_APACHE-2.0: shared text T4 ]]
-[[ file LICENSE_MIT: shared text T5 ]]
+[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE_APACHE-2.0: shared text T3 ]]
+[[ file LICENSE_MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-plugin-shell 2.4.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/plugins-workspace
 Used in: shell
-[[ file LICENSE.spdx: shared text T7 ]]
-[[ file LICENSE_APACHE-2.0: shared text T4 ]]
-[[ file LICENSE_MIT: shared text T5 ]]
+[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE_APACHE-2.0: shared text T3 ]]
+[[ file LICENSE_MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-plugin-updater 2.13.2
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/plugins-workspace
 Used in: shell
-[[ file LICENSE.spdx: shared text T7 ]]
-[[ file LICENSE_APACHE-2.0: shared text T4 ]]
-[[ file LICENSE_MIT: shared text T5 ]]
+[[ file LICENSE.spdx: shared text T6 ]]
+[[ file LICENSE_APACHE-2.0: shared text T3 ]]
+[[ file LICENSE_MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-runtime 2.12.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-runtime-wry 2.12.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-utils 2.10.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/tauri-apps/tauri
 Used in: shell
-[[ file LICENSE-APACHE-2.0: shared text T4 ]]
-[[ file LICENSE-MIT: shared text T5 ]]
+[[ file LICENSE-APACHE-2.0: shared text T3 ]]
+[[ file LICENSE-MIT: shared text T4 ]]
 
 ==============================================================================
 crate: tauri-winres 0.3.6
@@ -16787,7 +16781,7 @@ crate: time 0.3.55
 Licence: MIT OR Apache-2.0
 Source: https://github.com/time-rs/time
 Used in: c2patool, shell
-[[ file LICENSE-Apache: shared text T4 ]]
+[[ file LICENSE-Apache: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T146 ]]
 
 ==============================================================================
@@ -16795,7 +16789,7 @@ crate: time-core 0.1.9
 Licence: MIT OR Apache-2.0
 Source: https://github.com/time-rs/time
 Used in: c2patool, shell
-[[ file LICENSE-Apache: shared text T4 ]]
+[[ file LICENSE-Apache: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T146 ]]
 
 ==============================================================================
@@ -16803,7 +16797,7 @@ crate: time-macros 0.2.32
 Licence: MIT OR Apache-2.0
 Source: https://github.com/time-rs/time
 Used in: c2patool, shell
-[[ file LICENSE-Apache: shared text T4 ]]
+[[ file LICENSE-Apache: shared text T3 ]]
 [[ file LICENSE-MIT: shared text T146 ]]
 
 ==============================================================================
@@ -16818,7 +16812,7 @@ crate: tinyvec 1.13.2
 Licence: Zlib OR Apache-2.0 OR MIT
 Source: https://github.com/Lokathor/tinyvec
 Used in: c2patool
-[[ file LICENSE-APACHE.md: shared text T3 ]]
+[[ file LICENSE-APACHE.md: shared text T2 ]]
 [[ file LICENSE-MIT.md: shared text T46 ]]
 [[ file LICENSE-ZLIB.md: shared text T35 ]]
 
@@ -16827,7 +16821,7 @@ crate: tinyvec 1.13.3
 Licence: Zlib OR Apache-2.0 OR MIT
 Source: https://github.com/Lokathor/tinyvec
 Used in: shell
-[[ file LICENSE-APACHE.md: shared text T3 ]]
+[[ file LICENSE-APACHE.md: shared text T2 ]]
 [[ file LICENSE-MIT.md: shared text T46 ]]
 [[ file LICENSE-ZLIB.md: shared text T35 ]]
 
@@ -17722,7 +17716,7 @@ crate: unarray 0.1.4
 Licence: MIT OR Apache-2.0
 Source: https://github.com/cameron1024/unarray
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ begin file LICENSE-MIT ]]
 MIT License
 
@@ -17842,7 +17836,7 @@ crate: ureq 3.4.1
 Licence: MIT OR Apache-2.0
 Source: https://github.com/algesten/ureq
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ begin file LICENSE-MIT ]]
 MIT License
 
@@ -17872,7 +17866,7 @@ crate: ureq-proto 0.6.2
 Licence: MIT OR Apache-2.0
 Source: https://github.com/algesten/ureq-proto
 Used in: c2patool
-[[ file LICENSE-APACHE.txt: shared text T3 ]]
+[[ file LICENSE-APACHE.txt: shared text T2 ]]
 [[ begin file LICENSE-MIT.txt ]]
 Copyright 2022 Martin Algesten
 
@@ -17985,7 +17979,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 [[ end file COPYRIGHT ]]
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T65 ]]
 
 ==============================================================================
@@ -19356,7 +19350,7 @@ crate: zeroize 1.9.0
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/RustCrypto/utils
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T167 ]]
 
 ==============================================================================
@@ -19364,7 +19358,7 @@ crate: zeroize 1.9.1
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/RustCrypto/utils
 Used in: shell
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T167 ]]
 
 ==============================================================================
@@ -19372,7 +19366,7 @@ crate: zeroize_derive 1.5.0
 Licence: Apache-2.0 OR MIT
 Source: https://github.com/RustCrypto/utils
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T3 ]]
+[[ file LICENSE-APACHE: shared text T2 ]]
 [[ file LICENSE-MIT: shared text T37 ]]
 
 ==============================================================================
@@ -19461,7 +19455,7 @@ crate: zune-core 0.5.3
 Licence: MIT OR Apache-2.0 OR Zlib
 Source: https://github.com/etemesi254/zune-image
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T169 ]]
 [[ file LICENSE-ZLIB: shared text T170 ]]
 
@@ -19470,7 +19464,7 @@ crate: zune-jpeg 0.5.15
 Licence: MIT OR Apache-2.0 OR Zlib
 Source: https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg
 Used in: c2patool
-[[ file LICENSE-APACHE: shared text T2 ]]
+[[ file LICENSE-APACHE: shared text T8 ]]
 [[ file LICENSE-MIT: shared text T169 ]]
 [[ file LICENSE-ZLIB: shared text T170 ]]
 
@@ -20691,6 +20685,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 [[ end shared text T1 ]]
 
 [[ begin shared text T2 ]]
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -21072,35 +21067,79 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-
-   APPENDIX: How to apply the Apache License to your work.
-
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "[]"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
-
-   Copyright [yyyy] [name of copyright owner]
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
 [[ end shared text T3 ]]
 
 [[ begin shared text T4 ]]
+MIT License
 
+Copyright (c) 2017 - Present Tauri Apps Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+[[ end shared text T4 ]]
+
+[[ begin shared text T5 ]]
+SPDXVersion: SPDX-2.1
+DataLicense: CC0-1.0
+PackageName: tauri
+DataFormat: SPDXRef-1
+PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
+PackageHomePage: https://tauri.app
+PackageLicenseDeclared: Apache-2.0
+PackageLicenseDeclared: MIT
+PackageCopyrightText: 2019-2025, The Tauri Programme in the Commons Conservancy
+PackageSummary: <text>Tauri is a rust project that enables developers to make secure
+and small desktop applications using a web frontend.
+                </text>
+PackageComment: <text>The package includes the following libraries; see
+Relationship information.
+                </text>
+Created: 2019-05-20T09:00:00Z
+PackageDownloadLocation: git://github.com/tauri-apps/tauri
+PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
+PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
+Creator: Person: Daniel Thompson-Yvetot
+[[ end shared text T5 ]]
+
+[[ begin shared text T6 ]]
+SPDXVersion: SPDX-2.1
+DataLicense: CC0-1.0
+PackageName: tauri
+DataFormat: SPDXRef-1
+PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
+PackageHomePage: https://tauri.app
+PackageLicenseDeclared: Apache-2.0
+PackageLicenseDeclared: MIT
+PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
+PackageSummary: <text>Tauri is a rust project that enables developers to make secure
+and small desktop applications using a web frontend.
+                </text>
+PackageComment: <text>The package includes the following libraries; see
+Relationship information.
+                </text>
+Created: 2019-05-20T09:00:00Z
+PackageDownloadLocation: git://github.com/tauri-apps/tauri
+PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
+PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
+Creator: Person: Daniel Thompson-Yvetot
+[[ end shared text T6 ]]
+
+[[ begin shared text T7 ]]
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -21277,76 +21316,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-[[ end shared text T4 ]]
-
-[[ begin shared text T5 ]]
-MIT License
-
-Copyright (c) 2017 - Present Tauri Apps Contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-[[ end shared text T5 ]]
-
-[[ begin shared text T6 ]]
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2025, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
-[[ end shared text T6 ]]
-
-[[ begin shared text T7 ]]
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
 [[ end shared text T7 ]]
 
 [[ begin shared text T8 ]]
@@ -21526,6 +21495,31 @@ Creator: Person: Daniel Thompson-Yvetot
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
 [[ end shared text T8 ]]
 
 [[ begin shared text T9 ]]

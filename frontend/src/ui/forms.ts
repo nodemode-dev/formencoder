@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import type { CommandSpec } from '../engine/types';
+import { onAndroid } from './android';
 import { Dialog } from './dialogs';
 import { cliLine, copyText, mcpCall } from './command-line';
 import { el, escapeHtml, setText, setTitle } from './dom';
@@ -20,7 +21,7 @@ function typeOf(p: Prop): string {
 export async function schemaForm(spec: CommandSpec, initial: Record<string, unknown>, ctx: Ctx): Promise<Record<string, unknown> | null> {
   const props = (spec.schema?.properties ?? {}) as Record<string, Prop>;
   const required = new Set(spec.schema?.required ?? []);
-  const keys = Object.keys(props).sort((a, b) => Number(required.has(b)) - Number(required.has(a)));
+  const keys = Object.keys(props).filter((k) => !onAndroid() || !PATHISH.test(k) || (required.has(k) && initial[k] === undefined)).sort((a, b) => Number(required.has(b)) - Number(required.has(a)));
   const dialog = new Dialog(spec.label.replace(/\.\.\.$/, ''), 520);
   dialog.scrim.dataset.automationId = `form.${spec.id}`;
   if (spec.doc) dialog.body.appendChild(el(`<p class="cv-note">${escapeHtml(spec.doc)}</p>`));
@@ -101,6 +102,7 @@ export async function schemaForm(spec: CommandSpec, initial: Record<string, unkn
     <div class="fe-cli-row"><span class="fe-cli-k">CLI</span><code class="fe-cli-line"></code><button class="cv-btn cv-btn-ghost fe-cli-copy" type="button">Copy</button></div>
     <div class="fe-cli-row"><span class="fe-cli-k">MCP</span><code class="fe-cli-line"></code><button class="cv-btn cv-btn-ghost fe-cli-copy" type="button">Copy</button></div>
   </div>`);
+  cli.hidden = onAndroid();
   dialog.body.appendChild(cli);
   const [cliEl, mcpEl] = Array.from(cli.querySelectorAll<HTMLElement>('code'));
   const [cliBtn, mcpBtn] = Array.from(cli.querySelectorAll<HTMLButtonElement>('button'));
