@@ -87,6 +87,9 @@
 :root[data-form="tablet"] .cv-titlebar { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 :root[data-form="tablet"] .fe-run-text { min-width: 0; }
 :root[data-form="tablet"] .fe-title-run:not(.is-running, .is-paused) .fe-run-bar { display: none; }
+@media (max-width: 1400px) {
+  :root[data-form="tablet"] .fe-run-bar { display: none; }
+}
 @media (max-width: 1000px) {
   :root[data-form="tablet"] .fe-title-run { display: none; }
   :root[data-form="tablet"] .fe-ws { width: 96px; }
