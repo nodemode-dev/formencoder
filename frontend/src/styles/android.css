@@ -147,5 +147,5 @@
   :root[data-form="phone"] .fe-es-left { border-right: 0; border-bottom: 1px solid var(--line-0); overflow: visible; }
   :root[data-form="phone"] .fe-es-stage { flex: none; height: 56vw; }
   :root[data-form="phone"] .fe-es-right { overflow: visible; }
-  :root[data-form="phone"] .fe-es-pane:not([hidden]) { height: auto; overflow: visible; }
+  :root[data-form="phone"] .fe-es-pane:not([hidden]) { flex: none; height: auto; overflow: visible; }
 }

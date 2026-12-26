@@ -96,6 +96,7 @@ export const WORKSPACES: Record<string, Layout> = {
 
 const STORE_KEY = 'formencoder.dock';
 const KEYBOARD_ROOM = 460;
+const UPRIGHT_ROOM = 860;
 
 class Group {
   readonly el: HTMLElement;
@@ -313,7 +314,7 @@ export class Dock {
   private makeRoom(): void {
     if (!onAndroid()) return;
     const room = this.el.clientHeight;
-    const low = room < KEYBOARD_ROOM && document.documentElement.dataset.form !== 'phone';
+    const low = room < (window.innerWidth <= 1000 ? UPRIGHT_ROOM : KEYBOARD_ROOM) && document.documentElement.dataset.form !== 'phone';
     for (const a of ALL) {
       for (const grp of this.groups[a]) {
         if (a === 'float') grp.fit(room);
