@@ -21,23 +21,38 @@ class Engine(private val context: Context) {
     private val waiting = mutableListOf<(Result<Address>) -> Unit>()
     private var outcome: Result<Address>? = null
     private var starting = false
+    private var turn = 0
 
-    private fun watch() {
+    private fun alive(): Boolean = runCatching { Python.getInstance().getModule(MODULE).callAttr("alive").toBoolean() }.getOrDefault(false)
+
+    private fun watch(mine: Int) {
         Thread({
-            val module = Python.getInstance().getModule(MODULE)
-            while (runCatching { module.callAttr("alive").toBoolean() }.getOrDefault(false)) Thread.sleep(WATCH_MS)
-            EngineProvider.clear()
-            main.post { if (!starting) outcome = null }
+            while (alive()) Thread.sleep(WATCH_MS)
+            main.post {
+                if (mine == turn) {
+                    outcome = null
+                    EngineProvider.clear()
+                }
+            }
         }, "formencoder-engine-watch").apply { isDaemon = true }.start()
     }
 
     fun stop() {
+        turn++
+        outcome = null
+        starting = false
+        waiting.clear()
         EngineProvider.clear()
-        if (!Python.isStarted() || outcome?.isSuccess != true) return
         worker.execute {
-            runCatching { Python.getInstance().getModule(MODULE).callAttr("stop") }
+            if (Python.isStarted()) runCatching { Python.getInstance().getModule(MODULE).callAttr("stop") }
             EngineProvider.clear()
-            main.post { if (!starting) outcome = null }
+        }
+    }
+
+    fun windowScript(done: (String) -> Unit) {
+        worker.execute {
+            val script = runCatching { Python.getInstance().getModule(MODULE).callAttr("window_script").toString() }.getOrDefault("")
+            main.post { done(script) }
         }
     }
 
@@ -46,11 +61,13 @@ class Engine(private val context: Context) {
         waiting.add(done)
         if (starting) return
         starting = true
+        val mine = ++turn
         worker.execute {
             val result = runCatching {
                 val key = FormSecretKey.load(context, KEY_ALIAS)
                 try {
                     if (!Python.isStarted()) Python.start(AndroidPlatform(context))
+                    if (!alive()) runCatching { Python.getInstance().getModule(MODULE).callAttr("stop") }
                     val said = Python.getInstance().getModule(MODULE)
                         .callAttr("start", context.filesDir.absolutePath, context.applicationInfo.nativeLibraryDir, key).toString()
                     val parts = said.split("\n", limit = 3)
@@ -61,9 +78,10 @@ class Engine(private val context: Context) {
                 }
             }
             result.onSuccess { EngineProvider.publish(it.origin, it.key, it.mcp) }.onFailure { EngineProvider.clear() }
-            if (result.isSuccess) watch()
+            if (result.isSuccess) watch(mine)
             main.post {
-                outcome = result
+                if (mine != turn) return@post
+                outcome = result.takeIf { it.isSuccess }
                 starting = false
                 val calls = waiting.toList()
                 waiting.clear()

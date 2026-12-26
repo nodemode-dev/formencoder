@@ -1,19 +1,23 @@
 # Android
 
-FormEncoder for Android is the desktop app's window and engine in a small Kotlin shell, built the way FormPDF's is. Chaquopy (Python 3.13) runs the engine service (`backend/app`, started by `backend/formencoder_android.py`) inside the app on `127.0.0.1`, with formencoder's own encoding engine (`native/fencoder-py`, imported as `fe_core`) built for `aarch64-linux-android`. An Android WebView shows the window. It needs Android 14 (API 34) or later, `arm64-v8a`. The app is **in testing**: new in v0.17.0, first carrying FFmpeg in v0.17.1, with its build fixed in v0.17.2.
+FormEncoder for Android is the desktop app's window and engine in a small Kotlin shell, built the way FormPDF's is. Chaquopy (Python 3.13) runs the engine service (`backend/app`, started by `backend/formencoder_android.py`) inside the app on `127.0.0.1`, with formencoder's own encoding engine (`native/fencoder-py`, imported as `fe_core`) built for `aarch64-linux-android`. An Android WebView shows the window. It needs Android 14 (API 34) or later, `arm64-v8a`. The app is **in testing**: new in v0.17.0, first carrying FFmpeg in v0.17.1, with its build fixed in v0.17.2, and its start, saving and touch layout in v0.19.0.
 
 ## Layout
 
 | Path | What lives there |
 | --- | --- |
-| `android/app/src/main/java/ai/nodemode/formencoder/MainActivity.kt` | The WebView, the window key, shared files, and the `FormencoderAndroid` bridge: `save` (Android's save sheet) and `share` |
-| `android/app/src/main/java/ai/nodemode/formencoder/Engine.kt` | Starting and watching the engine |
+| `android/app/src/main/java/ai/nodemode/formencoder/MainActivity.kt` | The WebView, the window key, shared files, and the `FormencoderAndroid` bridge: `save` (Android's save sheet), `saveFolder` (its folder sheet) and `share` |
+| `android/app/src/main/java/ai/nodemode/formencoder/Engine.kt` | Starting and watching the engine; a failed start shows its reason and Try again |
 | `android/app/src/main/java/ai/nodemode/formencoder/EngineProvider.kt` | Lets other Form apps signed with the same key find the engine (authority `dev.formai.formencoder.engine`) |
 | `android/app/src/main/java/ai/nodemode/formencoder/Files.kt` | The data folder `filesDir/FormEncoder`, its Inbox, size caps |
 | `android/app/src/main/java/ai/nodemode/formencoder/SecretKey.kt`, `Termux.kt` | The suite's key store key and Termux bridge |
 | `android/README.md`, `android/HASHOUT_LOG.md` | What the shell does and why |
 | `backend/formencoder_android.py`, `backend/requirements_android.txt` | The engine's Android entry and packages |
+| `backend/app/routers/outbox.py`, `backend/app/services/outbox.py` | Files on their way to Android's sheets (`/api/android/outbox`) |
+| `backend/app/routers/window_store.py`, `backend/app/services/window_store.py` | The window's settings, kept between starts (`/api/window/store`) |
 | `setup/build_android` | The APK build |
+| `setup/android_start_check` | Starts the engine as the app does, with only the app's packages; also after a stop and after a kill. Runs in CI and before the APK is built |
+| `setup/no_telemetry.py` | Fails when a telemetry package is in a requirements file or lockfile |
 | `setup/android_wheels.py` | Builds `fe_core` and pydantic-core with maturin; fetches the Chaquopy runtime from Maven Central or Google's mirror, checked against a pinned SHA-256 |
 | `setup/android_binaries.py` | Fetches FFmpeg and ffprobe from formai-binaries' `aarch64-linux-android` release, checked against `src-tauri/binaries/ffmpeg-licence.json` |
 | `setup/notices_android.py` | The APK's third-party notices |
@@ -39,7 +43,11 @@ FormEncoder says so where each unavailable feature is asked for. The window take
 
 ## Files and saving through ACTION_CREATE_DOCUMENT
 
-Movies, audio, images, `.fequeue` and `.fepreset` shared or opened from other apps (`content:` only; 8 GiB for media, 16 MiB for queues and presets) are copied into the Inbox and queued, opened or imported. Outputs are written beside them in the app's storage. A finished output's menu has **Save a Copy to This Device**, which goes through Android's save sheet (`ACTION_CREATE_DOCUMENT`) so the person picks the folder and name, and **Share**, which hands it to another app (`ACTION_SEND`). Both only ever hand out files under the app's own folder.
+Movies, audio, images, `.fequeue` and `.fepreset` shared or opened from other apps (`content:` only; 8 GiB for media, 16 MiB for queues and presets) are copied into the Inbox and queued, opened or imported. Outputs are written beside them in the app's storage. **Save** on a finished row, the save button in the queue's bar and **Save a Copy to This Device** in the row's menu go through Android's save sheet (`ACTION_CREATE_DOCUMENT`), so the person picks the folder and name. An output with several files, such as an image sequence or a film with its captions, and several outputs together go through the folder sheet (`ACTION_OPEN_DOCUMENT_TREE`). Save Queue, Export Preset, Convert Captions, the Media Browser's Save a Copy and an extension's save end in the same sheets. **Share** hands a file to another app (`ACTION_SEND`). All of them only ever hand out files under the app's own folder, never FormEncoder's keys and settings.
+
+## The link and the settings
+
+The page checks its link to the engine (`/api/live`) every 20 seconds, with each command and when the app is shown again (`form-resume`), and replaces a link that does not answer in 3 seconds. The engine's port can change between starts, so the window's settings are kept in `window-store.json` in the data folder and put back before the page's first script.
 
 ## Termux
 

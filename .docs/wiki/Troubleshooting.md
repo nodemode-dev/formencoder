@@ -41,6 +41,9 @@ Real failure modes, taken from the CHANGELOG, the HASHOUT logs and the README, e
 
 | Symptom | Cause and fix |
 | --- | --- |
+| FormEncoder does not start on Android: `No module named 'opentelemetry'` | Fixed in v0.19.0: a library had begun to need a package the app does not carry. Update |
+| The app opens a second time and nothing answers | Fixed in v0.19.0: the encoding engine did not start again while Android kept the app in memory. Update |
+| The theme and panel sizes are gone after a restart on Android | Fixed in v0.19.0. Update |
 | Encoding is not available on Android | The APK was built without FFmpeg; v0.17.1 and later carry it. Update |
 | The Android build stops fetching Python's runtime | Fixed in v0.17.2: the build tries a second source and checks both against a pinned SHA-256 |
 | A delivery format is missing on Android | AS-10, AS-11, P2, DCP, MP3 through LAME, speech to text and Content Credentials are desktop only |

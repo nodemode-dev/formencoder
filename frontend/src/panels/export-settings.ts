@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import type { FieldSpec, FormatDescription, OutputSettings, Settings, Summary } from '../engine/types';
+import { onAndroid, shownPath } from '../ui/android';
 import { formats, presetEntries } from '../ui/choosers';
 import { promptName } from '../ui/dialogs';
 import { el, patchList, q, setClass, setHidden, setStyleVar, setText, setTitle, swapMedia } from '../ui/dom';
@@ -12,6 +13,8 @@ import { toast } from '../ui/toast';
 
 type Tab = 'effects' | 'video' | 'audio' | 'multiplexer' | 'captions' | 'publish' | 'metadata';
 type View = 'source' | 'output' | 'compare';
+
+const FINGER_REACH = 22;
 
 const POS = POSITIONS.map(([v, l]) => [v, l] as [unknown, string]);
 const f = (key: string, label: string, type: FieldSpec['type'], extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type, ...extra });
@@ -247,7 +250,7 @@ export class ExportSettings {
           f('effects.loudness.truePeak', 'Max True Peak', 'number', { min: -9, max: 0, step: 0.1, unit: 'dBTP' }),
           f('effects.loudness.lra', 'Loudness Range', 'number', { min: 1, max: 30, step: 0.5, unit: 'LU' }),
           f('effects.loudness.report', 'Write Loudness Report (XML)', 'bool'),
-          f('effects.loudness.reportFolder', 'Report Folder', 'path'),
+          ...(onAndroid() ? [] : [f('effects.loudness.reportFolder', 'Report Folder', 'path')]),
           f('effects.loudness.limiter.enabled', 'True Peak Limiter', 'bool'),
           f('effects.loudness.limiter.lookahead', 'Look-ahead', 'number', { min: 1, max: 50, step: 0.5, unit: 'ms' }),
           f('effects.loudness.limiter.release', 'Release', 'number', { min: 10, max: 1000, step: 5, unit: 'ms' }),
@@ -286,6 +289,7 @@ export class ExportSettings {
       f('captions.position', 'Burn-in Position', 'select', { options: [['bottom', 'Bottom'], ['top', 'Top']], showIf: 'captions.mode=burnin' }),
     ];
     host.appendChild(el('<p class="fx-note">Caption Source auto uses a .srt, .vtt, .scc or .ttml beside the source with the same name, then a caption stream inside it; or give a path.</p>'));
+    if (onAndroid()) Object.assign(fields[1], { type: 'path', options: [['srt', 'srt'], ['vtt', 'vtt'], ['scc', 'scc'], ['ttml', 'ttml'], ['xml', 'xml']] });
     for (const x of fields) {
       const c = fieldControl(x, (k, v) => void this.patch({ [k]: v }));
       c.row.dataset.showIf = x.showIf ?? '';
@@ -303,7 +307,7 @@ export class ExportSettings {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const add = (d: Record<string, unknown>): void => void this.patch({ publish: [...(this.s.publish ?? []), { enabled: true, ...d }] });
       contextMenu(r.left, r.bottom + 2, [
-        { label: 'Folder', run: () => add({ type: 'folder', path: '', deleteLocal: false }) },
+        ...(onAndroid() ? [] : [{ label: 'Folder', run: () => add({ type: 'folder', path: '', deleteLocal: false }) }]),
         { label: 'FTP', run: () => add({ type: 'ftp', host: '', port: 21, user: '', password: '', remotePath: '', tls: false, retries: 3 }) },
         { label: 'S3-compatible storage', run: () => add({ type: 's3', endpoint: 'https://s3.amazonaws.com', region: 'us-east-1', bucket: '', prefix: '', accessKey: '', secretKey: '' }) },
         { label: 'Webhook', run: () => add({ type: 'webhook', url: '', secret: '' }) },
@@ -528,8 +532,19 @@ export class ExportSettings {
 
   private bindCropBox(): void {
     const box = q(this.scrim, '.fe-es-cropbox');
+    const near = (e: PointerEvent): string => {
+      const far = (r: DOMRect): number => Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+      const b = box.getBoundingClientRect();
+      let best = 'move';
+      let at = Math.min(FINGER_REACH, Math.hypot(b.left + b.width / 2 - e.clientX, b.top + b.height / 2 - e.clientY));
+      for (const h of Array.from(box.querySelectorAll<HTMLElement>('.fe-cb-h'))) {
+        const d = far(h.getBoundingClientRect());
+        if (d < at) { best = h.dataset.h as string; at = d; }
+      }
+      return best;
+    };
     box.addEventListener('pointerdown', (e) => {
-      const handle = (e.target as HTMLElement).dataset.h;
+      const handle = e.pointerType === 'touch' ? near(e) : (e.target as HTMLElement).dataset.h;
       const src = this.sourceSize();
       const rect = this.imageRect();
       const crop = this.effectiveCrop();
@@ -607,7 +622,7 @@ export class ExportSettings {
     setText(q(this.scrim, '[data-a="preset"]'), s.presetName || 'Custom');
     const out = this.ctx.store.output(this.output);
     setText(q(this.scrim, '.fe-es-out'), basename(out?.path || ''));
-    setTitle(q(this.scrim, '.fe-es-out'), out?.path || '');
+    setTitle(q(this.scrim, '.fe-es-out'), shownPath(out?.path || ''));
     for (const i of Array.from(this.scrim.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]'))) {
       const v = this.get(i.dataset.k as string);
       if (i instanceof HTMLInputElement && i.type === 'checkbox') {
@@ -742,7 +757,7 @@ export class ExportSettings {
       }
       case 'outName': {
         const out = this.ctx.store.output(this.output);
-        const got = await pickFiles({ title: 'Output Name', mode: 'save', defaultName: basename(out?.path || 'output') });
+        const got = await pickFiles({ title: 'Output Name', mode: 'save', defaultName: basename(out?.path || 'output'), near: out?.path });
         if (got?.length) {
           await this.ctx.run('queue.setOutput', { refs: [this.output], path: got[0] });
           this.refreshAll();

@@ -209,9 +209,21 @@ function adapterFor(ctx: Ctx, host: PanelHost): DockAdapter<Agy> {
     install: async (kind, o) => record(await api<Row>('/api/terminal/install', { method: 'POST', body: JSON.stringify({ kind, cols: o.cols, rows: o.rows }) })),
     consent: {
       subscribe: (add, withdraw) => {
-        ctx.client.events.on('consent', (ev) => add(question(ev)));
+        const held = new Set<string>();
+        const drop = (id: string): void => {
+          held.delete(id);
+          withdraw(id);
+        };
+        ctx.client.events.on('consent', (ev) => {
+          const asked = question(ev);
+          held.add(asked.id);
+          add(asked);
+        });
         ctx.client.events.on('event', (ev) => {
-          if (ev.type === 'withdrawn' && ev.of === 'consent') withdraw(String(ev.id ?? ev.requestId));
+          if (ev.type === 'withdrawn' && ev.of === 'consent') drop(String(ev.id ?? ev.requestId));
+        });
+        ctx.client.events.on('open', (h) => {
+          for (const id of [...held]) if (!h.asking?.includes(id)) drop(id);
         });
       },
       answer: async (id, choice) => {

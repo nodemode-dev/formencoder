@@ -2,6 +2,7 @@ import { Client, RpcFailure } from '../engine/client';
 import { Emitter } from '../engine/events';
 import { Store } from '../engine/store';
 import type { CommandSpec, PresetRow } from '../engine/types';
+import { bridge, onAndroid, saveStaged, stage } from '../ui/android';
 import { pickFiles } from '../ui/file-dialog';
 import { schemaForm } from '../ui/forms';
 import { toast } from '../ui/toast';
@@ -48,6 +49,9 @@ const PICKERS: Record<string, Picker[]> = {
   'media.probe': [{ key: 'path', mode: 'open', ext: MEDIA, title: 'Media Info' }],
 };
 
+const TRANSCRIBE: Picker[] = [{ key: 'paths', mode: 'open', multiple: true, ext: MEDIA, title: 'Speech to Text' }];
+const CAPTION_EXT: Record<string, string> = { vtt: 'vtt', scc: 'scc', ttml: 'xml' };
+
 const SELECTED_REFS = new Set(['queue.duplicate', 'queue.remove', 'queue.setPreset', 'queue.setFormat', 'queue.setSettings', 'queue.skip', 'queue.resetStatus', 'queue.stopCurrent', 'queue.setOutput', 'queue.setRange']);
 const SELECTED_OUTPUT = new Set(['ui.exportSettings', 'encode.command', 'encode.estimate', 'encode.verify', 'queue.getSettings']);
 const SELECTED_ITEM = new Set(['queue.addOutput', 'queue.interpret']);
@@ -58,9 +62,11 @@ export class Ctx {
   readonly ui = new Emitter<UiEvents>();
   readonly specs = new Map<string, CommandSpec>();
   private presetCache: PresetRow[] | null = null;
+  private readonly presetNames = new Map<string, string>();
 
   start(): void {
     this.client.connect();
+    this.client.events.on('open', () => this.dropPresets());
     this.client.events.on('open', () => void this.loadSpecs().then(() => this.ui.emit('specs', undefined)));
     this.client.events.on('activity', (ev) => {
       if (String(ev.command || '').startsWith('preset.')) this.presetCache = null;
@@ -82,6 +88,7 @@ export class Ctx {
     if (refresh || !this.presetCache) {
       const r = await this.client.exec<{ presets: PresetRow[] }>('preset.list', {});
       this.presetCache = r.presets;
+      for (const x of r.presets) this.presetNames.set(x.id, x.name);
     }
     return this.presetCache;
   }
@@ -99,6 +106,12 @@ export class Ctx {
       if (!quiet) toast(e instanceof RpcFailure ? e.message : String(e), 'error');
       return undefined;
     }
+  }
+
+  private stagedName(command: string, p: Record<string, unknown>): string {
+    if (command === 'preset.export') return `${this.presetNames.get(String(p.preset)) ?? 'Preset'}.fepreset`;
+    if (command === 'captions.convert') return `${String(p.path).replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '')}.${CAPTION_EXT[String(p.to)] ?? 'srt'}`;
+    return 'Queue.fequeue';
   }
 
   hasParams(command: string): boolean {
@@ -138,8 +151,25 @@ export class Ctx {
       this.ui.emit('exportSettings', String(p.output));
       return undefined;
     }
-    for (const picker of ask ? [] : PICKERS[command] ?? []) {
+    if (onAndroid() && command === 'queue.addFolder' && p.folder === undefined) {
+      command = 'queue.addSource';
+      ask = false;
+    }
+    const pickers = onAndroid() && command === 'captions.transcribe' ? TRANSCRIBE : PICKERS[command] ?? [];
+    let staged = '';
+    for (const picker of ask && !onAndroid() ? [] : pickers) {
       if (p[picker.key] !== undefined) continue;
+      if (picker.mode === 'save' && bridge()) {
+        try {
+          staged = await stage(picker.name ?? 'file');
+        } catch (e) {
+          toast(e instanceof Error ? e.message : String(e), 'error');
+          return undefined;
+        }
+        p[picker.key] = staged;
+        if (picker.overwrite) p[picker.overwrite] = true;
+        continue;
+      }
       const label = picker.title || this.specs.get(command)?.label?.replace(/\.\.\.$/, '') || command;
       const got = await pickFiles({ title: label, mode: picker.mode, multiple: picker.multiple, extensions: picker.ext, defaultName: picker.name });
       if (!got || !got.length) return undefined;
@@ -154,8 +184,10 @@ export class Ctx {
       Object.assign(p, r);
     }
     try {
+      if (command === 'captions.convert' && bridge() && p.output === undefined) p.output = staged = await stage(this.stagedName(command, p));
       const out = await this.client.exec(command, p);
       if (command.startsWith('preset.')) this.presetCache = null;
+      if (staged) await saveStaged(staged, this.stagedName(command, p));
       if (spec?.query && command !== 'queue.select') this.ui.emit('result', { command, params: p, result: out });
       return out;
     } catch (e) {

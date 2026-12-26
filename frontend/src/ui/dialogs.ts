@@ -20,7 +20,8 @@ export class Dialog {
     this.foot = q(this.scrim, '.cv-dialog-foot');
     setText(this.titleEl, title);
     q(this.scrim, '[data-close]').addEventListener('click', () => this.close());
-    this.scrim.addEventListener('pointerdown', (e) => { if (e.target === this.scrim) this.close(); });
+    this.scrim.addEventListener('pointerdown', (e) => { if (e.target === this.scrim && e.pointerType !== 'touch') this.close(); });
+    this.scrim.addEventListener('click', (e) => { if (e.target === this.scrim && (e as PointerEvent).pointerType === 'touch') this.close(); });
     this.scrim.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); this.close(); }

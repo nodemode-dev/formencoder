@@ -1,5 +1,7 @@
 import type { Ctx } from '../app/ctx';
+import { api } from '../engine/client';
 import { signedUrl } from '../engine/signed-url';
+import { onAndroid, saveFiles, shownPath } from '../ui/android';
 import { presetEntries } from '../ui/choosers';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setHidden, setHtml, setText, setTitle } from '../ui/dom';
@@ -33,6 +35,7 @@ export class MediaPanel implements Panel {
   private readonly list: HTMLElement;
   private path = '';
   private parent: string | null = null;
+  private tops: string[] = [];
   private history: string[] = [];
   private selected = new Set<string>();
   private entries: Entry[] = [];
@@ -85,10 +88,14 @@ export class MediaPanel implements Panel {
   }
 
   private async init(): Promise<void> {
-    const r = await this.ctx.run<{ roots: Array<{ name: string; path: string; volume?: boolean }> }>('media.roots', {}, true);
+    const r = onAndroid()
+      ? await api<{ places: Array<{ name: string; path: string; volume?: boolean }> }>('/api/fs/roots').then((x) => ({ roots: x.places }), () => undefined)
+      : await this.ctx.run<{ roots: Array<{ name: string; path: string; volume?: boolean }> }>('media.roots', {}, true);
+    if (onAndroid()) this.tops = (r?.roots ?? []).map((x) => x.path);
     const sel = q<HTMLSelectElement>(this.el, '.fe-m-roots');
     for (const root of r?.roots ?? []) sel.appendChild(Object.assign(document.createElement('option'), { value: root.path, textContent: root.volume ? `${root.name} (volume)` : root.name }));
-    await this.go(readLocal('formencoder.media.path') || r?.roots?.[0]?.path || '/', false);
+    const last = readLocal('formencoder.media.path');
+    await this.go((last && (!onAndroid() || this.tops.some((x) => `${last}/`.startsWith(`${x}/`))) ? last : '') || r?.roots?.[0]?.path || '/', false);
   }
 
   async go(path: string, push = true): Promise<void> {
@@ -99,11 +106,11 @@ export class MediaPanel implements Panel {
     if (push && this.path && this.path !== r.path) this.history.push(this.path);
     if (this.path !== r.path) this.selected.clear();
     this.path = r.path;
-    this.parent = r.parent;
+    this.parent = this.tops.includes(r.path) ? null : r.parent;
     writeLocal('formencoder.media.path', r.path);
     this.entries = r.entries;
-    setText(q(this.el, '.fe-m-path'), r.path);
-    setTitle(q(this.el, '.fe-m-path'), r.path);
+    setText(q(this.el, '.fe-m-path'), shownPath(r.path));
+    setTitle(q(this.el, '.fe-m-path'), shownPath(r.path));
     const files = r.entries.filter((e) => !e.dir).length;
     setText(q(this.el, '.fe-m-count'), `${files} item${files === 1 ? '' : 's'}${r.entries.length >= 5000 ? ' (first 5000)' : ''}`);
     patchList(this.list, r.entries, {
@@ -153,7 +160,9 @@ export class MediaPanel implements Panel {
         { label: 'Watch This Folder', enabled: picked.length === 1 && picked[0].dir, run: () => void this.ctx.invoke('watch.add', { folder: picked[0].path }) },
         '-',
         { label: 'Media Info', enabled: files.length === 1, run: () => this.ctx.ui.emit('inspect', { path: files[0].path, name: files[0].name }) },
-        { label: 'Copy Path', run: () => void navigator.clipboard?.writeText(paths.join('\n')) },
+        onAndroid()
+          ? { label: 'Save a Copy to This Device...', run: () => void saveFiles(paths) }
+          : { label: 'Copy Path', run: () => void navigator.clipboard?.writeText(paths.join('\n')) },
       ]);
     });
     this.thumbs.observe(n);
@@ -169,7 +178,7 @@ export class MediaPanel implements Panel {
     setClass(n, 'is-dir', e.dir);
     setHtml(q(n, '.fe-m-ic'), icon(e.dir ? (e.card ? 'ingest' : 'folder') : KIND_ICON[e.kind ?? ''] ?? 'file', 18), e.dir ? `d${e.card ?? ''}` : e.kind ?? 'f');
     setText(q(n, '.fe-m-name'), e.name);
-    setTitle(n, e.path);
+    setTitle(n, shownPath(e.path));
     const sub = e.dir ? (e.card ? `Camera card · ${e.card}` : 'Folder') : e.kind === 'sequence' ? `${e.frames} frames` : [fmtDuration(e.duration), e.width ? `${e.width}x${e.height}` : '', fmtBytes(e.size)].filter(Boolean).join(' · ');
     setText(q(n, '.fe-m-sub'), sub);
     n.dataset.thumb = !e.dir && (e.kind === 'video' || e.kind === 'image' || e.kind === 'sequence') ? '1' : '';

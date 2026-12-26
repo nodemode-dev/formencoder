@@ -2,6 +2,19 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## A start that can be tried again, saves through Android's sheets, and settings that stay · 0.19.0 (app/src/main/, ../setup/android_start_check, ../setup/no_telemetry.py)
+
+- The app could not start: FastAPI 0.142 needs `opentelemetry-api`, and Android installs only the packages `requirements_android.txt` lists. No FormEncoder code used it. FastAPI is 0.141.1 everywhere, and `setup/no_telemetry.py` refuses a telemetry package in any requirements file or lockfile, with everything they pull in.
+- `Engine.kt` keeps only a good start. A failed start used to be kept until Android ended the process, so opening the app again showed the same failure. The screen now shows the engine's own reason with Try again. A turn number keeps an old start, stop or watcher from overwriting a newer one, and the engine stops only when the last window has gone.
+- The bridge has `save(token, path, name, mime)` and the new `saveFolder(token, path)`. Each answers the name used, or '' when the person cancelled; on a failure the shell shows its own message first. The save sheet's type follows the name's ending, because Android adds a second ending when the two disagree.
+- `Files.inside` no longer lets the page save or share FormEncoder's own state (`agent.key`, `secrets.sealed`, settings, databases, terminal tabs). Finished encodes can lie in any folder under `filesDir`, so folders stay allowed and state files are named instead.
+- The engine's port can change between starts, and a WebView keeps settings by address. `window_script()` is added before `loadUrl` for each new WebView, so the page finds its settings before its first script runs.
+- `form-resume` is sent in `onResume`: after a pause a WebView's socket can be dead without a close event. A pen or finger screen no longer counts as a mouse.
+- `android.webkit.WebView.MetricsOptOut` is true: Google's WebView sends no usage statistics for this app.
+- `setup/android_start_check` runs in CI and before the APK is built. It imitates Chaquopy, where a package with `__init__.py` is on disk only after it is imported, and starts the engine again after a stop and after a kill with a stale lock.
+- Checked on imitated Android only (the listed packages on Python 3.13, the window in Chrome, the Kotlin compiled), not on a device.
+- Left open: an encode running when the person leaves with Back stops with the engine, and there is no foreground service, so Android may end a long encode in the background. If Android drops the activity while a sheet is open, the answer is lost. Several films cannot be shared to the app at once.
+
 ## The Chaquopy runtime has a second source and a pinned hash · 0.17.2 (../setup/android_wheels.py TARGET_URLS, target, runtime)
 
 - In the first suite release run, 37 Android builds fetched the same Chaquopy runtime zip from Maven Central at once, and Maven Central answered 429 Too Many Requests, so FormEncoder's APK was not built. `target()` now tries Maven Central and then Google's mirror of it, which serves the identical file, and refuses either copy unless its SHA-256 matches the one pinned for Chaquopy's Python 3.13.16-0.

@@ -80,6 +80,17 @@ say "4 of 5: the notices for what the APK carries"
 "$STAGE/venv/bin/python" setup/notices_android.py --site "$STAGE/site" --python "$CHAQUOPY_PYTHON" --ffmpeg "$STAGE/ffmpeg" --out "$STAGE/python/THIRD-PARTY-NOTICES.txt"
 cp LICENSE NOTICE.md "$STAGE/python/"
 
+say "the staged engine starts with only the packages the APK carries (fe-core is built for this computer first)"
+check="${FORMENCODER_ANDROID_CHECK_PYTHON:-}"
+if [ -z "$check" ]; then
+  rm -rf "$STAGE/check" "$STAGE/check-wheels"
+  "$STAGE/venv/bin/python" -m maturin build -q -m native/fencoder-py/Cargo.toml -i python3.13 -o "$STAGE/check-wheels"
+  python3.13 -m venv "$STAGE/check"
+  check="$STAGE/check/bin/python"
+  "$check" -m pip install -q --disable-pip-version-check --find-links "$STAGE/check-wheels" -r backend/requirements_android.txt
+fi
+"$check" -B setup/android_start_check "$STAGE/python" || fail "the engine does not start as it would on Android; the lines above say why"
+
 say "5 of 5: the APK"
 export ANDROID_SDK_ROOT="$SDK" ANDROID_HOME="$SDK"
 mkdir -p "$STAGE/jniLibs"

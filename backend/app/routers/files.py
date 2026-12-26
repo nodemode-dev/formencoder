@@ -27,9 +27,18 @@ def _resolve(raw: str | None) -> Path:
     return p
 
 
+def _android_places() -> list[dict]:
+    """The folders of the app a person may see on Android. The rest of its private storage holds keys and settings."""
+    named = [("Output", config.sub("Output")), ("Imports", config.sub("imports")), ("Inbox", config.sub("Inbox")), ("Renders", workspace.root() / "renders")]
+    named[-1][1].mkdir(parents=True, exist_ok=True)
+    return [{"name": name, "path": str(path)} for name, path in named]
+
+
 @router.get("/api/fs/roots")
 def roots() -> dict:
     data = config.data_dir()
+    if config.on_android():
+        return {"places": _android_places(), "home": str(config.sub("Output")), "sep": os.sep}
     ws = workspace.ensure()
     places = [
         {"name": "Home", "path": str(Path.home())},
@@ -58,6 +67,9 @@ def roots() -> dict:
 @router.get("/api/fs/list")
 def listing(path: str | None = None, hidden: bool = False) -> dict:
     p = _resolve(path)
+    tops = [Path(x["path"]).resolve() for x in _android_places()] if config.on_android() else []
+    if tops and not any(p.resolve().is_relative_to(t) for t in tops):
+        raise HTTPException(403, f"{p.name} is not a folder FormEncoder shows")
     if not p.is_dir():
         raise HTTPException(404, f"not a folder: {p}")
     entries = []
@@ -75,7 +87,7 @@ def listing(path: str | None = None, hidden: bool = False) -> dict:
     except PermissionError:
         raise HTTPException(403, f"cannot read {p}") from None
     entries.sort(key=lambda x: (not x["dir"], x["name"].lower()))
-    parent = str(p.parent) if p.parent != p else None
+    parent = str(p.parent) if p.parent != p and p.resolve() not in tops else None
     return {"path": str(p), "parent": parent, "entries": entries}
 
 

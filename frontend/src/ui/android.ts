@@ -1,8 +1,10 @@
 import type { Ctx } from '../app/ctx';
+import { api } from '../engine/client';
 import { toast } from './toast';
 
 export interface AndroidBridge {
   save(token: string, path: string, name: string, mime: string): void;
+  saveFolder(token: string, path: string): void;
   share(token: string, path: string, name: string, mime: string): void;
   home(token: string): void;
   termuxProbe(token: string): void;
@@ -18,7 +20,7 @@ const waiting = new Map<string, (said: string) => void>();
 let serial = 0;
 
 const MIME: Record<string, string> = {
-  mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', mkv: 'video/x-matroska', webm: 'video/webm', mxf: 'application/mxf', ts: 'video/mp2t',
+  mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', mkv: 'video/x-matroska', webm: 'video/webm', mxf: 'application/mxf',
   mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/opus',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', tif: 'image/tiff', tiff: 'image/tiff', webp: 'image/webp', gif: 'image/gif',
   srt: 'application/x-subrip', vtt: 'text/vtt', fequeue: 'application/x-formencoder-queue', fepreset: 'application/x-formencoder-preset',
@@ -48,11 +50,74 @@ export function ask(start: (token: string) => void): Promise<string> {
 const mimeOf = (path: string): string => MIME[path.toLowerCase().replace(/^.*\./, '')] ?? 'application/octet-stream';
 const nameOf = (path: string): string => path.replace(/^.*[\\/]/, '');
 
-export async function saveToDevice(path: string): Promise<void> {
+interface Ready { path: string; name: string; folder: boolean }
+
+export function shownPath(path: string): string {
+  if (!onAndroid() || !path.startsWith('/')) return path;
+  const home = '/FormEncoder/';
+  const at = path.indexOf(home);
+  return at >= 0 ? path.slice(at + home.length) : nameOf(path);
+}
+
+function reason(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  try {
+    return String((JSON.parse(text) as { detail?: unknown }).detail ?? text);
+  } catch {
+    return text;
+  }
+}
+
+const post = <T>(path: string, body: unknown): Promise<T> => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+async function deliver(b: AndroidBridge, r: Ready): Promise<string> {
+  try {
+    if (!r.folder) {
+      const said = await ask((t) => b.save(t, r.path, r.name, mimeOf(r.name)));
+      if (said) toast(`Saved ${said} to this device.`, 'ok');
+      return said;
+    }
+    const said = await ask((t) => b.saveFolder(t, r.path));
+    if (!said) return '';
+    const got = JSON.parse(said) as { files: number; of: number; name: string };
+    if (got.files < got.of) toast(`Only ${got.files} of ${got.of} files could be saved in ${got.name}.`, 'error');
+    else toast(`Saved ${got.of} files in ${got.name} to this device.`, 'ok');
+    return got.name;
+  } finally {
+    void post('/api/android/outbox/drop', { path: r.path }).catch(() => undefined);
+  }
+}
+
+let gathering = false;
+
+async function saveMany(what: { outputs: string[] } | { paths: string[] }): Promise<void> {
   const b = bridge();
-  if (!b) return;
-  const said = await ask((t) => b.save(t, path, nameOf(path), mimeOf(path)));
-  if (said) toast(`Saved ${said} to this device.`, 'ok');
+  if (!b || gathering) return;
+  gathering = true;
+  const slow = window.setTimeout(() => toast('Making the files ready to save'), 700);
+  let ready: Ready;
+  try {
+    ready = await post<Ready>('/api/android/outbox/gather', what);
+  } catch (e) {
+    toast(reason(e), 'error');
+    return;
+  } finally {
+    gathering = false;
+    window.clearTimeout(slow);
+  }
+  await deliver(b, ready).catch((e) => toast(reason(e), 'error'));
+}
+
+export const saveOutputs = (outputs: string[]): Promise<void> => saveMany({ outputs });
+export const saveFiles = (paths: string[]): Promise<void> => saveMany({ paths });
+
+export async function stage(name: string, body: Blob | null = null): Promise<string> {
+  return (await api<{ path: string }>(`/api/android/outbox?name=${encodeURIComponent(name)}`, { method: 'POST', body })).path;
+}
+
+export async function saveStaged(path: string, name: string): Promise<string> {
+  const b = bridge();
+  return b ? deliver(b, { path, name, folder: false }) : '';
 }
 
 export async function shareFromDevice(path: string): Promise<void> {

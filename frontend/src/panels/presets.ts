@@ -47,6 +47,9 @@ export class PresetsPanel implements Panel {
     ctx.client.events.on('activity', (ev) => {
       if (String(ev.command || '').startsWith('preset.') && this.loaded) void this.load();
     });
+    ctx.client.events.on('open', (h) => {
+      if (h.again && this.loaded) void this.load();
+    });
     ctx.ui.on('presets', () => void this.load());
   }
 

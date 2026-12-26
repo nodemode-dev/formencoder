@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.18.1" src="https://img.shields.io/badge/version-0.18.1-eef0f4?style=flat-square">
+  <img alt="version 0.19.0" src="https://img.shields.io/badge/version-0.19.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-engine-b7410e?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-interface-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux, Android" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Android-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.18.1" src="https://img.shields.io/badge/status-Live%20--%20v0.18.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.19.0" src="https://img.shields.io/badge/status-Live%20--%20v0.19.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -113,7 +113,7 @@ On Linux and Windows FormEncoder draws its own titlebar: the mark, the menus, th
 FormEncoder for Android is the same window and the same engine, for Android 14 (API 34) and newer on arm64 tablets, phones and desktop-mode devices:
 
 - On a wide window with a mouse or touchpad you get the desktop layout; tablets get a touch-sized version of it and phones a single column. The full menu row is at the top on every device and scrolls sideways when the window is narrow.
-- Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets from other apps, or pick them from the device in Add Source. A finished output's menu has Save a Copy to This Device and Share.
+- Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets from other apps, or pick them from the device in Add Source. Save on a finished output opens Android's own sheet, where you pick the place and the name; the output's menu has Share too.
 - FFmpeg ships inside the app (LGPL, as separate programs, with its source offer in the app's notices). H.264 and HEVC use the device's own hardware encoders when MediaCodec offers them through FFmpeg; VP9, Opus, AAC, FLAC, ProRes, DNxHD and the image formats are software encoders.
 - Not on Android: x264 and x265, OpenH264, the delivery tools (so AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text and Content Credentials), the terminal tabs, and starting another Form app's engine. Each says so where you would use it.
 - Agents: the Termux agents tab starts Claude Code, Codex, OpenCode or Grok Build inside Termux when Termux has them, or shows the two steps to set Termux up. Ollama is reached by its address, on the device or on another computer. The Assistant works with any provider.
@@ -126,7 +126,7 @@ FormEncoder loads extensions made to the Form Extension Contract (API 1): FormPo
 
 ## Under the hood
 
-Version 0.18.1 · Apache-2.0 · Rust encoding engine, Python service, TypeScript interface, Tauri 2 shell
+Version 0.19.0 · Apache-2.0 · Rust encoding engine, Python service, TypeScript interface, Tauri 2 shell
 
 - **Engine:** seven `fencoder` Rust crates in `native/`, loaded by the Python service as the `fe_core` extension.
 - **FFmpeg:** a pinned LGPL build, run as a separate program and never linked.

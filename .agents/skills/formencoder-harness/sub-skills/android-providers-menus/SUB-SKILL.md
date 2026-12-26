@@ -7,7 +7,7 @@ description: What formencoder can and cannot do on Android, its Assistant and la
 
 ## On Android
 
-- formencoder for Android is the same window and engine. Sources come in from other apps (Share or Open with) or from the device's picker in Add Source; finished outputs leave through an output's menu, Save a Copy to This Device or Share.
+- formencoder for Android is the same window and engine. Sources come in from other apps (Share or Open with) or from the device's picker in Add Source; finished outputs stay in the app's storage until the person taps Save on the row (Android's sheet asks for the place and name; several files ask for a folder) or uses Share in the output's menu. An agent cannot save outside the app for them.
 - FFmpeg ships inside the app. H.264 and HEVC use the device's own encoders when MediaCodec offers them; `status` and `format.encoders` list the hardware encoders this device has. They have no constant quality mode: set a target bitrate. VP9, Opus, AAC, FLAC, PCM, ProRes (prores_ks), DNxHD and the image formats are software encoders and work everywhere.
 - Not on Android, and the engine says so when asked: x264 and x265, OpenH264, the delivery tools (AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text, Content Credentials), the terminal tabs, and starting another Form app's engine (the person opens that app; its engine is then found).
 - Agents on Android run in Termux: the Termux agents tab of the Terminal panel starts Claude Code, Codex, OpenCode or Grok Build there when Termux has them and allows it, or lists the two setup steps. Other Form apps signed with the same key find formencoder's engine and MCP path through its engine provider.
