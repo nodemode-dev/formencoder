@@ -1,6 +1,6 @@
 # Android
 
-FormEncoder for Android is the desktop app's window and engine in a small Kotlin shell, built the way FormPDF's is. Chaquopy (Python 3.13) runs the engine service (`backend/app`, started by `backend/formencoder_android.py`) inside the app on `127.0.0.1`, with formencoder's own encoding engine (`native/fencoder-py`, imported as `fe_core`) built for `aarch64-linux-android`. An Android WebView shows the window. It needs Android 14 (API 34) or later, `arm64-v8a`. The app is **in testing**: new in v0.17.0, first carrying FFmpeg in v0.17.1, with its build fixed in v0.17.2, and its start, saving and touch layout in v0.19.0.
+FormEncoder for Android is the desktop app's window and engine in a small Kotlin shell, built the way FormPDF's is. Chaquopy (Python 3.13) runs the engine service (`backend/app`, started by `backend/formencoder_android.py`) inside the app on `127.0.0.1`, with formencoder's own encoding engine (`native/fencoder-py`, imported as `fe_core`) built for `aarch64-linux-android`. An Android WebView shows the window. It needs Android 14 (API 34) or later, `arm64-v8a`. The app is **in testing**: new in v0.17.0, with its start, saving and touch layout fixed in v0.19.0 and its build in v0.19.1.
 
 ## Layout
 

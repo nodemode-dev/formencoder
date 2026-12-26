@@ -4,7 +4,7 @@ FormEncoder on Android tablets, phones and desktop-mode devices. Part of the [[U
 
 ## Installing
 
-Download `formencoder-<version>-android-arm64.apk` from the release and open it. It needs Android 14 or newer on a 64-bit Arm device. Use v0.19.0 or later: earlier versions could stop at their start with an error about `opentelemetry`.
+Download `formencoder-<version>-android-arm64.apk` from the release and open it. It needs Android 14 or newer on a 64-bit Arm device. Use v0.19.1 or later: the build of earlier versions could stop before it made this file.
 
 ## What you get
 

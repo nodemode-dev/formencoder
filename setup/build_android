@@ -73,7 +73,7 @@ tar -C .claude/skills -cf - . | tar -C "$STAGE/python/skills" -xf -
 
 say "4 of 5: the notices for what the APK carries"
 "$STAGE/venv/bin/python" -m pip install -q --target "$STAGE/site" --no-compile --no-deps \
-  --platform android_24_arm64_v8a --platform android_23_arm64_v8a --platform android_21_arm64_v8a \
+  --platform android_34_arm64_v8a --platform android_24_arm64_v8a --platform android_23_arm64_v8a --platform android_21_arm64_v8a \
   --python-version 3.13 --implementation cp --abi cp313 --abi abi3 --only-binary=:all: \
   --find-links "$STAGE/wheels" --extra-index-url https://chaquo.com/pypi-13.1 \
   -r backend/requirements_android.txt

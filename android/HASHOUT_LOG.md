@@ -2,6 +2,12 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## The notices step takes the wheels this build makes · 0.19.1 (../setup/build_android)
+
+- `setup/android_wheels.py` builds `fe_core` and pydantic-core against API 34 (`API`), so maturin names them `android_34_arm64_v8a`. The pip call that collects the packages for the notices accepted only android_24, 23 and 21, and pip takes a given platform by its exact name, so it answered "No matching distribution found for fe-core" right after building it, and no APK was made. The call names android_34 too. The lower names stay, for Chaquopy's own wheels.
+- Both lines are from 0.17.0. None of the releases 0.17.0 to 0.18.1 has an APK at the address the other Form apps use. The other apps build against API 24, so their names match.
+- `setup/build_android` was run from start to end on a computer and made the APK: signed with the debug key, arm64 only, fit for 16 KB pages, with fe_core, pydantic-core, FFmpeg and the window inside. It was not run on a device.
+
 ## A start that can be tried again, saves through Android's sheets, and settings that stay · 0.19.0 (app/src/main/, ../setup/android_start_check, ../setup/no_telemetry.py)
 
 - The app could not start: FastAPI 0.142 needs `opentelemetry-api`, and Android installs only the packages `requirements_android.txt` lists. No FormEncoder code used it. FastAPI is 0.141.1 everywhere, and `setup/no_telemetry.py` refuses a telemetry package in any requirements file or lockfile, with everything they pull in.
