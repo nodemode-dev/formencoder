@@ -59,14 +59,20 @@ export class MenuBar {
         }
       };
       menu.onSide = (step) => this.show(ORDER[(ORDER.indexOf(t) + step + ORDER.length) % ORDER.length], true);
-      btn.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
+      const press = (): void => {
         if (this.open === t) this.close();
         else this.show(t);
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.pointerType === 'touch') return;
+        e.preventDefault();
+        press();
       });
-      btn.addEventListener('pointerenter', () => {
-        if (this.open && this.open !== t) this.show(t);
+      btn.addEventListener('click', (e) => {
+        if ((e as PointerEvent).pointerType === 'touch') press();
+      });
+      btn.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch' && this.open && this.open !== t) this.show(t);
       });
       this.el.appendChild(btn);
       this.menus.set(t, { btn, menu });

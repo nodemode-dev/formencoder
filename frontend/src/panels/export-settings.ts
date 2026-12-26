@@ -14,6 +14,8 @@ import { toast } from '../ui/toast';
 type Tab = 'effects' | 'video' | 'audio' | 'multiplexer' | 'captions' | 'publish' | 'metadata';
 type View = 'source' | 'output' | 'compare';
 
+const FINGER_REACH = 22;
+
 const POS = POSITIONS.map(([v, l]) => [v, l] as [unknown, string]);
 const f = (key: string, label: string, type: FieldSpec['type'], extra: Partial<FieldSpec> = {}): FieldSpec => ({ key, label, type, ...extra });
 const overlayCommon = (k: string): FieldSpec[] => [
@@ -530,8 +532,19 @@ export class ExportSettings {
 
   private bindCropBox(): void {
     const box = q(this.scrim, '.fe-es-cropbox');
+    const near = (e: PointerEvent): string => {
+      const far = (r: DOMRect): number => Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+      const b = box.getBoundingClientRect();
+      let best = 'move';
+      let at = Math.min(FINGER_REACH, Math.hypot(b.left + b.width / 2 - e.clientX, b.top + b.height / 2 - e.clientY));
+      for (const h of Array.from(box.querySelectorAll<HTMLElement>('.fe-cb-h'))) {
+        const d = far(h.getBoundingClientRect());
+        if (d < at) { best = h.dataset.h as string; at = d; }
+      }
+      return best;
+    };
     box.addEventListener('pointerdown', (e) => {
-      const handle = (e.target as HTMLElement).dataset.h;
+      const handle = e.pointerType === 'touch' ? near(e) : (e.target as HTMLElement).dataset.h;
       const src = this.sourceSize();
       const rect = this.imageRect();
       const crop = this.effectiveCrop();

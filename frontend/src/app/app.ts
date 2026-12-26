@@ -34,6 +34,7 @@ import { ShortcutEditor } from '../ui/shortcuts';
 import { applyTheme } from '../ui/themes';
 import { thirdPartyNotices } from '../ui/notices';
 import { toast } from '../ui/toast';
+import { startTyping } from '../ui/typing';
 import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import { VERSION } from '../version';
 import { ctx } from './ctx';
@@ -148,6 +149,7 @@ class App {
     this.bindEngine();
     this.bindNativeDrop();
     startAndroid(ctx);
+    startTyping();
     ctx.ui.on('showPanel', (id) => this.dock.show(id));
     ctx.ui.on('focusPanel', (id) => this.dock.focus(id));
     ctx.ui.on('exportSettings', (id) => void this.exportSettings.open(id));

@@ -1,5 +1,6 @@
 import { el, q, setClass, setDisabled, setText } from './dom';
 import { icon } from './icons';
+import { onWindowResize } from './typing';
 
 export interface PopupItem {
   label: string;
@@ -34,6 +35,7 @@ export function closeAllMenus(): void {
 }
 
 export class PopupMenu {
+  private top = 0;
   readonly panel: HTMLElement;
   private readonly list: HTMLElement;
   private openSub: PopupMenu | null = null;
@@ -157,9 +159,20 @@ export class PopupMenu {
     const top = Math.max(this.floor, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
     this.panel.style.left = `${Math.round(left)}px`;
     this.panel.style.top = `${Math.round(top)}px`;
+    this.top = top;
     this.showMore(true);
     this.panel.style.visibility = '';
     this.takeFocus();
+  }
+
+  /** Back to its place after the keyboard changed the height of the page. */
+  refit(): void {
+    if (this.panel.hidden) return;
+    const floor = this.root().floor ?? MENU_PAD;
+    this.panel.style.maxHeight = `${menuCap(floor)}px`;
+    this.panel.style.top = `${Math.round(Math.max(floor, Math.min(this.top, window.innerHeight - this.panel.offsetHeight - 4)))}px`;
+    this.showMore(true);
+    this.openSub?.refit();
   }
 
   private takeFocus(): void {
@@ -172,6 +185,7 @@ export class PopupMenu {
 
   openUnder(x: number, y: number): void {
     this.floor = y;
+    this.top = y;
     this.panel.style.visibility = 'hidden';
     this.panel.hidden = false;
     this.panel.style.maxHeight = `${menuCap(y)}px`;
@@ -196,6 +210,7 @@ export class PopupMenu {
     const right = row.right - 2;
     const x = right + w <= window.innerWidth - 4 ? right : Math.max(4, row.left - w + 2);
     const y = Math.max(floor ?? MENU_PAD, Math.min(row.top - 4, window.innerHeight - h - 4));
+    this.top = y;
     this.panel.style.left = `${Math.round(x)}px`;
     this.panel.style.top = `${Math.round(y)}px`;
     this.showMore(true);
@@ -292,4 +307,4 @@ document.addEventListener(
   true,
 );
 window.addEventListener('blur', () => closeAllMenus());
-window.addEventListener('resize', () => closeAllMenus());
+onWindowResize(closeAllMenus, () => { for (const m of openRoots) m.refit(); });
