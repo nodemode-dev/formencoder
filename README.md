@@ -113,7 +113,7 @@ On Linux and Windows FormEncoder draws its own titlebar: the mark, the menus, th
 FormEncoder for Android is the same window and the same engine, for Android 14 (API 34) and newer on arm64 tablets, phones and desktop-mode devices:
 
 - On a wide window with a mouse or touchpad you get the desktop layout; tablets get a touch-sized version of it and phones a single column. The full menu row is at the top on every device and scrolls sideways when the window is narrow.
-- Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets from other apps, or pick them from the device in Add Source. A finished output's menu has Save a Copy to This Device and Share.
+- Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets from other apps, or pick them from the device in Add Source. Save on a finished output opens Android's own sheet, where you pick the place and the name; the output's menu has Share too.
 - FFmpeg ships inside the app (LGPL, as separate programs, with its source offer in the app's notices). H.264 and HEVC use the device's own hardware encoders when MediaCodec offers them through FFmpeg; VP9, Opus, AAC, FLAC, ProRes, DNxHD and the image formats are software encoders.
 - Not on Android: x264 and x265, OpenH264, the delivery tools (so AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text and Content Credentials), the terminal tabs, and starting another Form app's engine. Each says so where you would use it.
 - Agents: the Termux agents tab starts Claude Code, Codex, OpenCode or Grok Build inside Termux when Termux has them, or shows the two steps to set Termux up. Ollama is reached by its address, on the device or on another computer. The Assistant works with any provider.

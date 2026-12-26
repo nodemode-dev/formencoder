@@ -4,7 +4,7 @@ FormEncoder on Android tablets, phones and desktop-mode devices. Part of the [[U
 
 ## Installing
 
-Download `formencoder-<version>-android-arm64.apk` from the release and open it. It needs Android 14 or newer on a 64-bit Arm device. Use v0.17.1 or later: it is the first build that carries FFmpeg, so encoding works on the device.
+Download `formencoder-<version>-android-arm64.apk` from the release and open it. It needs Android 14 or newer on a 64-bit Arm device. Use v0.19.0 or later: earlier versions could stop at their start with an error about `opentelemetry`.
 
 ## What you get
 
@@ -18,10 +18,20 @@ Share or open movies, audio, images, `.fequeue` queues and `.fepreset` presets f
 
 ## Saving and sharing outputs
 
-A finished output's menu has:
+Finished files stay inside the app until you save them:
 
-- **Save a Copy to This Device**: Android's save sheet (`ACTION_CREATE_DOCUMENT`) opens, and you pick the folder and the name.
-- **Share**: hands the file to another app.
+- **Save** on a finished row opens Android's save sheet (`ACTION_CREATE_DOCUMENT`), and you pick the folder and the name. An output with several files, such as an image sequence or a film with its captions, asks for a folder instead.
+- The save button in the queue's bar saves the finished outputs you selected, or all of them, into one folder.
+- Hold a finished row for its menu: **Save a Copy to This Device**, and **Share**, which hands the file to another app.
+- **Save a Copy** in the Media Browser saves files from earlier sessions.
+
+Save Queue, Export Preset and Convert Captions open the same sheet.
+
+An encode stops when you leave the app with Back, and Android may stop a long one while another app is in front. Keep FormEncoder open while it encodes.
+
+## Your settings
+
+The theme, the panel sizes and the workspace stay as you left them after you close the app.
 
 ## Agents
 
