@@ -5,4 +5,8 @@
     <string name="webview_old">FormEncoder needs a newer Android System WebView. Update it from the Play Store, then open FormEncoder again.</string>
     <string name="open_failed">FormEncoder could not read that file. It opens movies, audio, images, .fequeue queues and .fepreset presets shared from other apps.</string>
     <string name="share_title">Share</string>
+    <string name="save_failed">The file was not saved.</string>
+    <string name="share_failed">The file could not be shared.</string>
+    <string name="download_unhandled">This download cannot be saved on Android yet.</string>
+    <string name="try_again">Try again</string>
 </resources>

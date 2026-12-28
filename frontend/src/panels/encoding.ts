@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import type { Output, UiState } from '../engine/types';
+import { shownPath } from '../ui/android';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setHidden, setStyleVar, setText, setTitle, swapMedia } from '../ui/dom';
 import { basename, fmtClock, STATUS_LABEL } from '../ui/format';
@@ -93,7 +94,7 @@ export class EncodingPanel implements Panel {
     const o = r.output;
     const pct = Math.max(0, Math.min(1, Number(o.progress) || 0));
     setText(q(n, '.fe-enc-out'), basename(o.path || ''));
-    setTitle(q(n, '.fe-enc-out'), o.path || '');
+    setTitle(q(n, '.fe-enc-out'), shownPath(o.path || ''));
     setText(q(n, '.fe-enc-preset'), `${o.formatLabel} · ${o.presetName}`);
     setStyleVar(q(n, '.fe-bar-fill'), '--p', String(o.status === 'preparing' ? Number(o.fetch) || 0 : pct));
     setText(q(n, '.fe-enc-pct'), o.status === 'encoding' ? `${(pct * 100).toFixed(1)}%` : STATUS_LABEL[o.status] ?? o.status);

@@ -22,7 +22,7 @@ def notices():
 def test_the_engine_serves_the_third_party_notices(client):
     res = client.get("/api/notices")
     assert res.status_code == 200 and res.headers["content-type"].startswith("text/plain")
-    for line in ("python: fastapi 0.142.3", "npm: @xterm/xterm 6.0.0", "crate: tauri ", "crate: pyo3 ", "binary: ffmpeg ",
+    for line in ("python: fastapi 0.141.1", "npm: @xterm/xterm 6.0.0", "crate: tauri ", "crate: pyo3 ", "binary: ffmpeg ",
                  "binary: openh264 ", "tool: c2patool ", "font: inter-medium "):
         assert line in res.text
     assert "libopus" in res.text and "GNU LESSER GENERAL PUBLIC LICENSE" in res.text

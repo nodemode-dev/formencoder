@@ -1,7 +1,7 @@
 import type { Ctx } from '../app/ctx';
 import { api } from '../engine/client';
 import type { Item, Output, UiState } from '../engine/types';
-import { onAndroid, saveToDevice, shareFromDevice } from '../ui/android';
+import { onAndroid, saveOutputs, shareFromDevice, shownPath } from '../ui/android';
 import { formatEntries, presetEntries } from '../ui/choosers';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setDisabled, setHidden, setHtml, setStyleVar, setText, setTitle } from '../ui/dom';
@@ -35,6 +35,7 @@ export class QueuePanel implements Panel {
         <button class="cv-icon-btn" type="button" data-a="remove" title="Remove (Delete)">${icon('trash', 16)}</button>
         <span class="cv-sep"></span>
         <button class="cv-icon-btn" type="button" data-a="settings" title="Export Settings (Cmd+E)">${icon('sliders', 16)}</button>
+        ${onAndroid() ? `<button class="cv-icon-btn" type="button" data-a="save" title="Save finished files to this device" aria-label="Save finished files to this device" disabled>${icon('download', 16)}</button>` : ''}
         <span class="fx-flex"></span>
         <label class="fe-check-label" title="Encode whatever lands in an active watch folder, without starting the queue"><input type="checkbox" class="fx-check" data-a="autoWatch"><span>Auto-Encode Watch Folders</span></label>
         <span class="fe-q-auto"></span>
@@ -118,6 +119,11 @@ export class QueuePanel implements Panel {
       case 'settings':
         void this.ctx.invoke('ui.exportSettings');
         return;
+      case 'save': {
+        const chosen = this.finished(sel.outputs);
+        void saveOutputs(chosen.length ? chosen : this.finished());
+        return;
+      }
       case 'start':
         void this.ctx.run('queue.start');
         return;
@@ -129,7 +135,13 @@ export class QueuePanel implements Panel {
     }
   }
 
+  private finished(of?: string[]): string[] {
+    return (this.ctx.store.state?.items ?? []).flatMap((i) => i.outputs).filter((o) => o.status === 'done' && !!o.path && (!of || of.includes(o.id))).map((o) => o.id);
+  }
+
   private renderRun(st: UiState): void {
+    const save = this.el.querySelector<HTMLButtonElement>('[data-a="save"]');
+    if (save) setDisabled(save, !this.finished().length);
     const start = q<HTMLButtonElement>(this.el, '[data-a="start"]');
     setClass(start, 'is-running', st.running && !st.paused);
     setText(q(start, '.fe-run-label'), st.running && !st.paused ? 'Encoding' : st.paused ? 'Resume' : 'Start');
@@ -201,7 +213,7 @@ export class QueuePanel implements Panel {
     setClass(n, 'is-collapsed', this.collapsed.has(it.id));
     setHtml(q(n, '.fe-q-kind'), icon(KIND_ICON[it.kind] ?? (it.video ? 'film' : 'audio'), 15), it.kind + (it.video ? 'v' : 'a'));
     setText(q(n, '.fe-q-name'), it.name);
-    setTitle(q(n, '.fe-q-src'), it.path);
+    setTitle(q(n, '.fe-q-src'), shownPath(it.path));
     const meta = [it.video, it.audio, fmtDuration(it.duration)].filter(Boolean).join(' · ');
     setText(q(n, '.fe-q-meta'), meta);
     const badge = q(n, '.fe-badge');
@@ -221,11 +233,15 @@ export class QueuePanel implements Panel {
       <span class="fe-q-cell"><button class="fe-link fe-q-format" type="button" data-c="format"></button></span>
       <span class="fe-q-cell"><button class="fe-link fe-q-preset" type="button" data-c="preset"></button><button class="fe-chev" type="button" data-c="presetMenu" tabindex="-1">${icon('chevronDown', 11)}</button></span>
       <span class="fe-q-cell"><button class="fe-link fe-q-file" type="button" data-c="file"></button></span>
-      <span class="fe-q-status"><span class="fe-st-text"></span><span class="fe-bar-track"><span class="fe-bar-fill"></span></span></span>
+      <span class="fe-q-status"><span class="fe-st-text"></span><span class="fe-bar-track"><span class="fe-bar-fill"></span></span>${onAndroid() ? '<button class="fe-q-save" type="button" data-c="save" title="Save a Copy to This Device" hidden>Save</button>' : ''}</span>
     </div>`);
     row.addEventListener('click', (e) => {
       const c = (e.target as HTMLElement).closest<HTMLElement>('[data-c]')?.dataset.c;
       const id = row.dataset.key as string;
+      if (c === 'save') {
+        void saveOutputs([id]);
+        return;
+      }
       if (c === 'format') {
         this.ctx.store.select([], [id]);
         const r = (e.target as HTMLElement).getBoundingClientRect();
@@ -283,7 +299,7 @@ export class QueuePanel implements Panel {
     setText(q(row, '.fe-q-preset'), o.presetName || 'Custom');
     setTitle(q(row, '.fe-q-preset'), [o.summary?.video, o.summary?.audio, o.effects?.length ? `Effects: ${o.effects.join(', ')}` : ''].filter(Boolean).join('\n'));
     setText(q(row, '.fe-q-file'), basename(o.path || ''));
-    setTitle(q(row, '.fe-q-file'), o.path || '');
+    setTitle(q(row, '.fe-q-file'), shownPath(o.path || ''));
     setHidden(q(row, '[data-c="presetMenu"]'), o.kind !== 'encode');
     setClass(row, 'is-skip', o.skip);
     this.updateStatus(row, o);
@@ -293,6 +309,8 @@ export class QueuePanel implements Panel {
     const s = o.skip && o.status === 'ready' ? 'skipped' : o.status;
     const pct = Math.max(0, Math.min(1, Number(o.progress) || 0));
     row.dataset.status = s;
+    const save = row.querySelector<HTMLElement>('.fe-q-save');
+    if (save) setHidden(save, s !== 'done');
     let text = STATUS_LABEL[s] ?? s;
     if (s === 'encoding') text = `${Math.round(pct * 100)}%`;
     if (s === 'preparing' && typeof o.fetch === 'number') text = `Fetching ${Math.round(o.fetch * 100)}%`;
@@ -338,7 +356,7 @@ export class QueuePanel implements Panel {
   private async setFile(id: string): Promise<void> {
     const o = this.ctx.store.output(id);
     if (!o) return;
-    const got = await pickFiles({ title: 'Output File', mode: 'save', defaultName: basename(o.path || 'output') });
+    const got = await pickFiles({ title: 'Output File', mode: 'save', defaultName: basename(o.path || 'output'), near: o.path });
     if (got?.length) void this.ctx.run('queue.setOutput', { refs: [id], path: got[0] });
   }
 
@@ -378,11 +396,12 @@ export class QueuePanel implements Panel {
       { label: 'Estimated File Size', run: () => void this.estimate(id) },
       { label: 'Show FFmpeg Command', run: () => void this.showCommand(id) },
       { label: 'Verify Output', enabled: done, run: () => void this.verify(id) },
-      { label: 'Copy Output Path', enabled: !!o?.path, run: () => void navigator.clipboard?.writeText(o?.path ?? '').then(() => toast('Path copied')) },
       ...(onAndroid() ? [
-        { label: 'Save a Copy to This Device...', enabled: done && !!o?.path, run: () => void saveToDevice(o?.path ?? '') },
-        { label: 'Share...', enabled: done && !!o?.path, run: () => void shareFromDevice(o?.path ?? '') },
-      ] : []),
+        { label: 'Save a Copy to This Device...', enabled: done && !!o?.path, run: () => void saveOutputs(this.finished(this.refs(id))) },
+        { label: 'Share...', enabled: done && !!o?.path && !o.path.includes('%0') && o.kind !== 'copy', run: () => void shareFromDevice(o?.path ?? '') },
+      ] : [
+        { label: 'Copy Output Path', enabled: !!o?.path, run: () => void navigator.clipboard?.writeText(o?.path ?? '').then(() => toast('Path copied')) },
+      ]),
       { label: 'Send to formcut', enabled: done && !!o?.path, run: () => void this.send('formcut', o?.path ?? '') },
       { label: 'Send to formvfx', enabled: done && !!o?.path, run: () => void this.send('formvfx', o?.path ?? '') },
       { label: 'Save Settings As Preset...', run: () => void this.ctx.invoke('preset.create', { fromOutput: id }) },

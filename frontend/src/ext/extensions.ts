@@ -2,6 +2,7 @@ import type { Ctx } from '../app/ctx';
 import { api, LOCAL_HEADERS, RpcFailure, type ServerEvent } from '../engine/client';
 import { Emitter } from '../engine/events';
 import type { UiState } from '../engine/types';
+import { bridge, saveStaged, stage } from '../ui/android';
 import { confirmAction, Dialog } from '../ui/dialogs';
 import type { Dock, Panel } from '../ui/dock';
 import { el, escapeHtml, q, setText } from '../ui/dom';
@@ -564,6 +565,12 @@ export class Extensions {
 
   private async saveFile(ext: ExtensionRecord, name: string, _type: string, data: string): Promise<{ saved: boolean; name: string }> {
     const safe = name.split(/[\\/]/).pop() || 'file';
+    if (bridge()) {
+      const path = await stage(safe, await (await fetch(`data:application/octet-stream;base64,${data}`)).blob()).catch((e: Error) => { throw new HostError(ERR.REFUSED, e.message); });
+      const saved = await saveStaged(path, safe);
+      if (!saved) throw new HostError(ERR.CANCELLED, 'the file was not saved');
+      return { saved: true, name: saved };
+    }
     const dot = safe.lastIndexOf('.');
     const suffix = dot > 0 ? safe.slice(dot + 1).toLowerCase() : '';
     const paths = await pickFiles({ title: `${ext.name}: Save`, mode: 'save', defaultName: safe, extensions: /^[a-z0-9]+$/.test(suffix) ? [suffix] : undefined });

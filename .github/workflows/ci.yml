@@ -178,6 +178,34 @@ jobs:
         run: venv/bin/python -m pytest tests -q -p no:cacheprovider
       - name: Third-party notices cover what ships
         run: backend/venv/bin/python setup/notices.py --check
+      - name: No telemetry package in anything that ships or builds
+        run: python setup/no_telemetry.py
+
+  android-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements_android.txt
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: The encoding engine for this computer (dev profile)
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/python" -m pip install maturin==1.16.0
+          "$RUNNER_TEMP/build/bin/python" -m maturin build -m native/fencoder-py/Cargo.toml -i python3.13 -o "$RUNNER_TEMP/wheels"
+      - name: Android's packages and nothing else
+        run: |
+          python -m venv "$RUNNER_TEMP/android"
+          "$RUNNER_TEMP/android/bin/python" -m pip install --find-links "$RUNNER_TEMP/wheels" -r backend/requirements_android.txt
+      - name: Start the engine twice, the second time after a kill
+        run: '"$RUNNER_TEMP/android/bin/python" -B setup/android_start_check'
 
   window:
     runs-on: ubuntu-latest
@@ -227,7 +255,7 @@ jobs:
       - name: Shell syntax
         run: |
           for f in formencoder formencoder_oc_install backend/oc_install backend/boot_backend frontend/oc_install frontend/boot_frontend setup/*; do
-            case "$f" in *.bat|*.py|*.sh) continue ;; esac
+            case "$f" in *.bat|*.py|*.sh|setup/android_start_check) continue ;; esac
             bash -n "$f"
           done
           bash -n setup/lib.sh

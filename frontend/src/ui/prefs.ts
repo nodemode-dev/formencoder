@@ -1,6 +1,7 @@
 import type { Ctx } from '../app/ctx';
 import { dockTourAgain } from '../dock-tour';
 import type { FieldSpec } from '../engine/types';
+import { onAndroid, shownPath } from './android';
 import { formats } from './choosers';
 import { entryKnown, setEntry } from './desktop-entry';
 import { Dialog } from './dialogs';
@@ -52,7 +53,9 @@ const PAGES: Page[] = [
   { id: 'appearance', label: 'Appearance', fields: [] },
 ];
 
-const ICON_OF: Record<string, string> = {
+const COMPUTER_ONLY = new Set(['outputFolder', 'outputBesideSource', 'ffmpegDir', 'cacheFolder', 'logFolder']);
+
+const ICON_OF:Record<string, string> = {
   general: 'sliders', output: 'folder', watch: 'watch', notify: 'info', media: 'cpu', cache: 'layers', tools: 'ingest', providers: 'link', agents: 'agent', logs: 'log', appearance: 'eye',
 };
 
@@ -76,7 +79,7 @@ export class Preferences {
     if (!r) return;
     if (!this.dialog) await this.build(r.describe);
     for (const [k, c] of this.controls) c.set(r.prefs[k]);
-    setText(q(this.dialog!.body, '.fe-prefs-data'), `Data folder: ${r.dataDir}`);
+    setText(q(this.dialog!.body, '.fe-prefs-data'), onAndroid() ? '' : `Data folder: ${r.dataDir}`);
     const entry = entryKnown();
     const entryRow = q(this.dialog!.body, '.fe-prefs-entry');
     entryRow.hidden = !entry?.appimage;
@@ -95,8 +98,10 @@ export class Preferences {
     this.shell = shell;
     const presets = (await this.ctx.presets().catch(() => [])).filter((p) => p.kind === 'encode');
     for (const pg of PAGES) {
+      if (onAndroid() && pg.id === 'logs') continue;
       const pane = el(`<div class="fx-prefs-pane" data-page="${pg.id}"></div>`);
       for (const [key, type, extra] of pg.fields) {
+        if (onAndroid() && COMPUTER_ONLY.has(key)) continue;
         const spec: FieldSpec = { key, label: describe[key] ?? key, type, ...(extra ?? {}) };
         if (key === 'defaultPreset') spec.options = presets.map((p) => [p.id, `${p.category} · ${p.name}`]);
         const c = fieldControl(spec, (k, v) => void this.save(k, v));
@@ -172,7 +177,7 @@ export class Preferences {
     const node = this.dialog?.body.querySelector<HTMLElement>('.fe-prefs-cacheinfo');
     if (!r || !node) return;
     const mem = r.availableMemory ? ` · ${(r.availableMemory / 1024 ** 3).toFixed(1)} GB memory free now` : '';
-    setText(node, `${(r.bytes / 1024 ** 2).toFixed(1)} MB in ${r.files} files at ${r.folder}${mem}`);
+    setText(node, `${(r.bytes / 1024 ** 2).toFixed(1)} MB in ${r.files} files${onAndroid() ? '' : ` at ${r.folder}`}${mem}`);
   }
 
   private async toolRows(pane: HTMLElement): Promise<void> {
@@ -285,7 +290,7 @@ export class Preferences {
       setClass(row, 'is-installed', t.installed);
       const use = row.querySelector<HTMLInputElement>('.fe-tool-switch input');
       if (use) setChecked(use, t.enabled !== false);
-      const found = t.programs.map((p) => p.path).filter(Boolean).join(' · ');
+      const found = t.programs.map((p) => shownPath(p.path ?? '')).filter(Boolean).join(' · ');
       setText(q(row, '.fe-tool-path'), found || ' ');
       const get = row.querySelector<HTMLButtonElement>('.fe-tool-get');
       if (get) get.textContent = t.installed ? 'Download Again' : 'Download from Cisco';
@@ -365,6 +370,6 @@ export class Preferences {
     const r = await this.ctx.run<{ ffmpeg: { path?: string; version?: string; licence?: string; origin?: string }; hardware: string[] }>('format.encoders', {}, true);
     if (!r) return;
     const fmts = await formats(this.ctx).catch(() => []);
-    setText(box, `FFmpeg ${r.ffmpeg?.version ?? 'not found'} (${r.ffmpeg?.licence ?? '?'}) from ${r.ffmpeg?.origin ?? '?'}: ${r.ffmpeg?.path ?? ''}. Hardware encoders: ${r.hardware?.length ? r.hardware.join(', ') : 'none found'}. ${fmts.length} formats.`);
+    setText(box, `FFmpeg ${r.ffmpeg?.version ?? 'not found'} (${r.ffmpeg?.licence ?? '?'}) from ${r.ffmpeg?.origin ?? '?'}: ${shownPath(r.ffmpeg?.path ?? '')}. Hardware encoders: ${r.hardware?.length ? r.hardware.join(', ') : 'none found'}. ${fmts.length} formats.`);
   }
 }

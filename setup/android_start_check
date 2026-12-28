@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Starts the Android engine twice, the way the app does, and fails when it does not start or answers with an error.
+
+  python3.13 setup/android_start_check [FOLDER]
+
+FOLDER is the Python folder setup/build_android staged for the APK; without it the same layout is made from the tree. The
+Python that runs this has the packages of backend/requirements_android.txt and no others, with fe-core built for this
+computer: a package that only came along with another one is a fault, because the APK is built from the list alone.
+FOLDER is not on the path. Its packages appear on disk as Chaquopy makes them appear: a package when it is first
+imported, a folder without __init__.py at the start. The first engine is stopped and started again in the same process,
+as closing and reopening the window does, then killed; the lock it leaves is pointed at a process that is alive.
+"""
+
+import importlib.metadata
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LISTED = ROOT / "backend" / "requirements_android.txt"
+TOOLS = {"pip", "setuptools", "wheel"}
+LIMIT = 240
+MARK = "start-check-0000"
+
+
+def packages() -> list[str]:
+    sys.path.insert(0, str(ROOT / "setup"))
+    import no_telemetry
+
+    want = {}
+    for line in LISTED.read_text(encoding="utf-8").splitlines():
+        name, _, version = line.split("#", 1)[0].strip().partition("==")
+        if name:
+            want[no_telemetry.plain(name)] = version
+    have = {no_telemetry.plain(d.metadata["Name"]): d.version for d in importlib.metadata.distributions()}
+    wrong = [f"{name} is a package that reports about people or their use" for name in no_telemetry.reporting([*want, *have])]
+    for name, version in sorted(have.items()):
+        if name not in want and name not in TOOLS:
+            wrong.append(f"{name} {version} is installed but {LISTED.name} does not list it, so the APK would not carry it")
+    for name, version in sorted(want.items()):
+        if have.get(name) != version:
+            wrong.append(f"{LISTED.name} lists {name} {version}, but this Python has {have.get(name) or 'none'}")
+    return wrong
+
+
+def staged(folder: Path) -> None:
+    hidden = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(ROOT / "backend" / "app", folder / "app", ignore=hidden)
+    shutil.copy(ROOT / "backend" / "formencoder_android.py", folder)
+    shutil.copytree(ROOT / ".claude" / "skills", folder / "skills")
+    shutil.copy(ROOT / "THIRD-PARTY-NOTICES.txt", folder)
+    window = folder / "formencoder_dist"
+    if (ROOT / "frontend" / "dist" / "index.html").is_file():
+        shutil.copytree(ROOT / "frontend" / "dist", window)
+    else:
+        window.mkdir()
+        (window / "index.html").write_text("<!doctype html><title>formencoder</title>", encoding="utf-8")
+    (window / "__init__.py").touch()
+
+
+def unpacking(folder: Path, disk: Path):
+    import importlib.abc
+    import importlib.machinery
+
+    for item in folder.iterdir():
+        if item.is_dir() and not (item / "__init__.py").is_file():
+            shutil.copytree(item, disk / item.name, dirs_exist_ok=True)
+        elif item.is_file() and item.suffix != ".py":
+            shutil.copy(item, disk)
+
+    class Unpacking(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path=None, target=None):
+            if path is not None:
+                return None
+            if (folder / name / "__init__.py").is_file():
+                shutil.copytree(folder / name, disk / name, dirs_exist_ok=True)
+            elif (folder / f"{name}.py").is_file():
+                shutil.copy(folder / f"{name}.py", disk)
+            else:
+                return None
+            importlib.invalidate_caches()
+            return importlib.machinery.PathFinder.find_spec(name, [str(disk)])
+
+    return Unpacking()
+
+
+def engine(folder: str, disk: str, home: str, turn: str) -> None:
+    import platform
+    import sysconfig
+
+    sysconfig.get_config_vars()
+    platform.uname()
+
+    def refused(*_args, **_named):
+        raise PermissionError(13, "Permission denied")
+
+    class NoProgram(subprocess.Popen):
+        def __init__(self, args, *_args, **_named):
+            raise FileNotFoundError(2, "No such file or directory", str(args))
+
+    sys.meta_path.insert(0, unpacking(Path(folder), Path(disk)))
+    sys.platform = "android"
+    sys.executable = None
+    os.link = refused
+    shutil.which = lambda *_args, **_named: None
+    subprocess.Popen = NoProgram
+    import formencoder_android
+
+    wrong: list[str] = []
+    here = {}
+
+    def start() -> None:
+        here["address"], here["key"], _mcp = formencoder_android.start(home, "", b"k" * 32).split("\n")
+
+    def ask(method: str, path: str, body: dict | None = None, want: int | None = 200):
+        request = urllib.request.Request(here["address"] + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                                         headers={"x-formencoder-window-key": here["key"], "x-formencoder-local": "1", "content-type": "application/json"})
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=60) as reply:
+                status, raw, kind = reply.status, reply.read(), reply.headers.get("content-type", "")
+        except urllib.error.HTTPError as error:
+            status, raw, kind = error.code, error.read(), error.headers.get("content-type", "")
+        except OSError as error:
+            wrong.append(f"{method} {path} gave no answer: {error}")
+            return {}
+        if status >= 500 or (want is not None and status != want):
+            wrong.append(f"{method} {path} answered {status}: {raw[:300].decode('utf-8', 'replace')}")
+        return json.loads(raw) if "json" in kind and raw else {"text": raw.decode("utf-8", "replace")}
+
+    def command(name: str, part: str) -> None:
+        said = ask("POST", "/api/rpc", {"jsonrpc": "2.0", "id": 1, "method": "command.execute", "params": {"command": name, "params": {}}})
+        if not (said.get("result") or {}).get(part):
+            wrong.append(f"the command {name} gave no {part}: {json.dumps(said)[:300]}")
+
+    start()
+    from app.core import config
+    from app.main import app
+
+    plain = [path for path, ways in app.openapi()["paths"].items() if "get" in ways and "{" not in path]
+    for path in plain:
+        ask("GET", path, want=None)
+    for again in (False, True) if turn == "1" else (False,):
+        if again:
+            formencoder_android.stop()
+            start()
+        health = ask("GET", "/api/health")
+        if not health.get("core"):
+            wrong.append(f"the encoding engine did not load: {health.get('error')}")
+            break
+        for path in ("/api/system", "/api/providers", "/api/notices", "/api/terminal/status", "/api/extensions"):
+            ask("GET", path)
+        for name, part in (("preset.list", "presets"), ("format.list", "formats"), ("lut.list", "luts"), ("app.status", "counts")):
+            command(name, part)
+    if "<" not in ask("GET", "/").get("text", ""):
+        wrong.append("the engine does not serve the window")
+    if config.skills_source() is None:
+        wrong.append("the engine does not find the skills")
+    if turn == "1":
+        ask("POST", "/api/providers/key", {"id": "openai", "key": MARK})
+    elif MARK[-4:] not in json.dumps(ask("GET", "/api/providers").get("keys")):
+        wrong.append("the key saved in the first start is gone")
+    print("RESULT " + json.dumps({"plain": len(plain), "wrong": wrong}), flush=True)
+    time.sleep(LIMIT)
+
+
+def once(turn: str, folder: Path, disk: Path, home: Path, scratch: Path) -> list[str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("FORMENCODER_", "FORM_", "XDG_", "PYTHON"))}
+    env.update(PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(scratch))
+    said = scratch / f"start-{turn}.log"
+    with open(said, "wb") as log:
+        child = subprocess.Popen([sys.executable, __file__, "--engine", str(folder), str(disk), str(home), turn], stdout=subprocess.PIPE, stderr=log,
+                                 stdin=subprocess.DEVNULL, env=env, cwd=home)
+        stop = threading.Timer(LIMIT, child.kill)
+        stop.start()
+        try:
+            found = next((line for line in child.stdout if line.startswith(b"RESULT ")), None)
+        finally:
+            stop.cancel()
+            child.kill()
+            child.wait()
+            child.stdout.close()
+    lines = said.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    if found is None:
+        return ["the engine did not start or did not finish", *lines[-25:]]
+    result = json.loads(found[7:])
+    if result["wrong"] or any(re.match(r"Traceback ", line) for line in lines):
+        return [*(result["wrong"] or ["the engine logged an error"]), *lines[-25:]]
+    print(f"start {turn}: {result['plain']} plain routes, the window and the encoding engine, no fault", flush=True)
+    return []
+
+
+def main() -> int:
+    wrong = packages()
+    with tempfile.TemporaryDirectory(prefix="formencoder-start-") as made:
+        scratch = Path(made)
+        home, disk, folder = scratch / "files", scratch / "disk", scratch / "staged"
+        for each in (home, disk, folder):
+            each.mkdir()
+        if len(sys.argv) > 1:
+            folder = Path(sys.argv[1]).resolve()
+        elif not wrong:
+            staged(folder)
+        for turn in ("1", "2"):
+            if wrong:
+                break
+            wrong = [f"start {turn}: {line}" for line in once(turn, folder, disk, home, scratch)]
+            lock = home / "FormEncoder" / "engine.lock"
+            if turn == "1" and not wrong:
+                if not lock.is_file():
+                    wrong = ["the first engine left no lock, so the second start would prove nothing"]
+                    break
+                sys.path.insert(0, str(disk))
+                from app.core import startup
+
+                me = {"pid": os.getpid(), "born": startup.created(os.getpid())}
+                lock.write_text(json.dumps({**me, "started": int(time.time()), "shell": me["pid"], "shellBorn": me["born"]}), encoding="utf-8")
+    if wrong:
+        print("\n".join(["The Android engine does not start as it should.", *wrong]), file=sys.stderr)
+        return 1
+    print("The Android engine starts, also after a kill.")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--engine"]:
+        engine(*sys.argv[2:6])
+    else:
+        sys.exit(main())

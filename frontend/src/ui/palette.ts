@@ -48,7 +48,10 @@ export class Palette {
     }
     document.getElementById('overlay-root')?.appendChild(this.root);
     this.root.addEventListener('pointerdown', (e) => {
-      if (e.target === this.root) this.close();
+      if (e.target === this.root && e.pointerType !== 'touch') this.close();
+    });
+    this.root.addEventListener('click', (e) => {
+      if (e.target === this.root && (e as PointerEvent).pointerType === 'touch') this.close();
     });
     this.input.addEventListener('input', () => {
       this.picked = 0;
@@ -139,13 +142,15 @@ export class Palette {
       key: (e) => `${e.kind}:${e.id}`,
       create: (e) => {
         const n = el('<div class="cv-search-item fx-palette-item" role="option"><span class="fx-pal-label"></span><span class="fx-pal-path"></span><span class="cv-search-keys"></span></div>');
-        n.addEventListener('pointerdown', (ev) => {
+        const choose = (ev: MouseEvent): void => {
           ev.preventDefault();
           this.close();
           const cur = this.shown.find((x) => `${x.kind}:${x.id}` === n.dataset.key) ?? e;
           if (ev.altKey && cur.ask) cur.ask();
           else cur.run();
-        });
+        };
+        n.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') choose(ev); });
+        n.addEventListener('click', (ev) => { if ((ev as PointerEvent).pointerType === 'touch') choose(ev); });
         return n;
       },
       update: (n, e) => {

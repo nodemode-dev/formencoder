@@ -1,6 +1,8 @@
+import { onAndroid } from './android';
 import type { Dialog } from './dialogs';
 import { el, q, setClass, setText } from './dom';
 import { icon } from './icons';
+import { typingIn } from './typing';
 
 const FOLD_KEY = 'formencoder.prefsRailCollapsed';
 const SPOT_KEY = 'formencoder.dialogSpots';
@@ -43,7 +45,10 @@ export class PrefsShell {
     dialog.onClose = () => this.expanded(false);
     this.pages.addEventListener('scroll', () => this.queueSpy(), { passive: true });
     new ResizeObserver(() => this.queueWire()).observe(this.frame);
-    window.addEventListener('resize', () => this.queueWire());
+    window.addEventListener('resize', () => {
+      if (onAndroid()) this.frame.style.translate = typingIn(this.frame) || !(this.offset.x || this.offset.y) ? '' : `${this.offset.x}px ${this.offset.y}px`;
+      this.queueWire();
+    });
     this.bindMove();
   }
 
@@ -171,6 +176,10 @@ export class PrefsShell {
     let T = tab.getBoundingClientRect();
     if (T.top < N.top || T.bottom > N.bottom) {
       this.nav.scrollTop += T.top < N.top ? T.top - N.top - 6 : T.bottom - N.bottom + 6;
+      T = tab.getBoundingClientRect();
+    }
+    if (T.left < N.left || T.right > N.right) {
+      this.nav.scrollLeft += T.left < N.left ? T.left - N.left - 6 : T.right - N.right + 6;
       T = tab.getBoundingClientRect();
     }
     const portY = Math.round(this.head.getBoundingClientRect().bottom - F.top);

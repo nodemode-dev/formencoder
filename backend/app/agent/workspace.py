@@ -38,7 +38,7 @@ def launcher() -> tuple[list[str], str]:
     if repo:
         script = repo / ("formencoder.bat" if os.name == "nt" else "formencoder")
         return [str(script)], "repo"
-    return [sys.executable, "-m", "app.agent.cli"], "module"
+    return [sys.executable or "python3", "-m", "app.agent.cli"], "module"
 
 
 def mcp_command() -> tuple[str, list[str]]:

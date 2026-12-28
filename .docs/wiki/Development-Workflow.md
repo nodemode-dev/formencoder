@@ -22,7 +22,8 @@ Encoding engine: `native/` (Rust, PyO3) loaded by `backend/` (FastAPI, Python 3.
 | `interface` | `npm ci`, `npm audit --audit-level=low`, `npm run build` in `frontend/` |
 | `engine-hosts` | `cargo check --workspace --locked` of the encoding engine on Ubuntu, macOS and Windows |
 | `engine` | the engine venv and a dev build of the encoding engine, `python -m compileall`, `python formencoder_engine.py --selfcheck`, `./formencoder agents sync --check`, then boots the engine, encodes a test clip over MCP and verifies it |
-| `test` | `python -m pytest tests` in `backend/` with the runner's FFmpeg, then `setup/notices.py --check` |
+| `test` | `python -m pytest tests` in `backend/` with the runner's FFmpeg, then `setup/notices.py --check` and `setup/no_telemetry.py` |
+| `android-start` | `setup/android_start_check` on Python 3.13 with only the packages of `backend/requirements_android.txt` |
 | `window` | builds the interface and runs the Playwright smoke test in `frontend/tests/window` |
 | `scripts` | `bash -n` on the launchers and setup scripts, `setup/lint_text.py` (no pictographs or em dashes), `py_compile` of `setup/*.py`, and `setup/check_freeze_bat.py` (the Windows freeze command parses as PyInstaller reads it) |
 | `desktop-shell` | `cargo check` of the Tauri shell with placeholder files |

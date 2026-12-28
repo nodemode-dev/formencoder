@@ -1,5 +1,6 @@
 import type { Ctx } from '../app/ctx';
 import type { UiState, Watch } from '../engine/types';
+import { onAndroid, shownPath } from '../ui/android';
 import { presetEntries } from '../ui/choosers';
 import type { Panel } from '../ui/dock';
 import { el, patchList, q, setClass, setHidden, setText, setTitle } from '../ui/dom';
@@ -83,7 +84,7 @@ export class WatchPanel implements Panel {
           const w = this.ctx.store.state?.watch.find((x) => x.id === n.dataset.key);
           contextMenu(r.left, r.bottom + 2, [
             { label: 'Scan Now', run: () => void this.ctx.run('watch.scan') },
-            { label: 'Copy Folder Path', run: () => void navigator.clipboard?.writeText(w?.folder ?? '') },
+            ...(onAndroid() ? [] : [{ label: 'Copy Folder Path', run: () => void navigator.clipboard?.writeText(w?.folder ?? '') }]),
             {
               label: 'Chain Outputs Into',
               children: () => [
@@ -117,7 +118,7 @@ export class WatchPanel implements Panel {
         setText(q(n, '.fe-w-name'), basename(w.folder));
         const chained = w.chainTo ? this.ctx.store.state?.watch.find((x) => x.id === w.chainTo) : undefined;
         setClass(n, 'is-offline', w.online === false);
-        setText(q(n, '.fe-w-path'), [w.folder, w.kind === 'analysis' ? 'analysis' : '', chained ? `feeds ${basename(chained.folder)}` : '', w.online === false ? 'cannot be reached' : ''].filter(Boolean).join(' · '));
+        setText(q(n, '.fe-w-path'), [shownPath(w.folder), w.kind === 'analysis' ? 'analysis' : '', chained ? `feeds ${basename(chained.folder)}` : '', w.online === false ? 'cannot be reached' : ''].filter(Boolean).join(' · '));
         setTitle(q(n, '.fe-w-path'), w.lastScan ? `Last scan ${new Date(w.lastScan * 1000).toLocaleTimeString()}` : 'Not scanned yet');
         patchList(q(n, '.fe-w-outs'), w.outputs, {
           key: (o) => o.id,
@@ -137,8 +138,8 @@ export class WatchPanel implements Panel {
           update: (r, o) => {
             setText(q(r, '.fe-w-fmt'), o.formatLabel);
             setText(q(r, '.fe-w-preset'), o.presetName || 'Custom');
-            setText(q(r, '.fe-w-dest'), o.folder);
-            setTitle(q(r, '.fe-w-dest'), `${o.folder} (click to change)`);
+            setText(q(r, '.fe-w-dest'), shownPath(o.folder));
+            setTitle(q(r, '.fe-w-dest'), `${shownPath(o.folder)} (click to change)`);
           },
         });
       },
