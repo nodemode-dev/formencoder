@@ -15,7 +15,7 @@ The encoding itself is done by formencoder's Rust engine (`fe_core`), which plan
 - An item has one or more **outputs**. Each output is a file to make, with its own **export settings** (format, video, audio, multiplexer, range, crop, scaling, effects, captions, metadata, publish) and an output path. Outputs of one source encode in parallel.
 - A **preset** is a named settings object: 93 system presets, 5 Ingest presets, and the person's own. Settings on an output are a copy; changing a preset later does not touch queued outputs.
 - **Watch folders** turn files that land in a folder into queue items with the folder's outputs.
-- Every action is a **command** (96 of them).
+- Every action is a **command** (94 of them).
 - Some deliverables go through a **separate tool** after FFmpeg: bmx for AS-10, AS-11 and P2, asdcplib and OpenJPEG for DCP, OpenH264, Kvazaar and LAME for software H.264, HEVC and MP3, whisper.cpp for speech to text, c2patool for Content Credentials. `execute tools.list` says which are installed. Commands that change the queue are undoable; `batch` makes several one step.
 
 `references/concepts.md` has the details that save the most time: refs, the settings object and how patches merge, time, the result each kind of command returns, and how errors read.

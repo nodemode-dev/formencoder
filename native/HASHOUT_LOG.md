@@ -67,7 +67,8 @@ FFmpeg is a separate program, never linked. The engine builds argument lists and
 
 - `runner::start` spawns a worker per output. Stop kills the child; pause suspends it (SIGSTOP and SIGCONT on unix, thread suspension through the toolhelp snapshot on Windows).
 - Progress is read from `-progress pipe:1`; speed, fps, ETA and out time go into the runtime. The stderr tail is kept for the log.
-- After the encode: max file size is checked, sidecars and XMP written, the loudness report measured, then `publishRequest` if the output publishes.
+- Before the encode `cap_bitrate` lowers the target bitrate to fit Max File Size; the size of the finished file is not checked.
+- After the encode: sidecars and XMP written, the loudness report measured, then `publishRequest` if the output publishes.
 - Copy outputs (Ingest) verify by size, MD5 or a full byte compare.
 
 ## Packaged deliverables (`wrap.rs`, `tools.rs`)
@@ -204,4 +205,112 @@ Refers to `fencoder-core/src/paths.rs` `has_scheme`, `local_input`, `local_outpu
 - `fencoder-io/src/tools.rs`: on Android a missing delivery tool says the Android app does not carry it, instead of pointing at `install-tools`.
 - `fencoder-core/src/util.rs`: `available_memory` reads `/proc/meminfo` on Android as on Linux, so the memory reserve works there.
 - Checked: `cargo check --locked --target aarch64-linux-android -p fencoder-commands` and `cargo check --locked` for the host, both clean; `maturin develop` and the backend suite (553 tests) pass on the host.
+
+## An output never lands on a source, and only a frame number makes a sequence (0.19.2)
+
+Refers to `fencoder-core/src/paths.rs` `frames`, `Frames`; `fencoder-run/src/runner.rs` `inputs`, `lands_on`, `free_path`, `file_id`; `fencoder-engine/src/engine.rs` `dispatch`, `planned_output`; `fencoder-plan/src/settings.rs` `writes_sequence` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A PNG sequence exported to PNG beside itself resolves to its own pattern (`source_stem` cuts `_%06d` off and `output_name` puts it back), and every guard skipped a path holding `%0`, so FFmpeg wrote over the frames it was reading. `free_path` now picks the name for `dispatch` (with the names running jobs hold) and again in `runner::encode`. A name is taken when a running job holds it or something is on disk there; for a sequence that means any frame of its pattern. The number goes before the frame number (`shot_1_%06d.png`), so `_1` can never join the digits.
+- With `incrementNames` off an existing file is still replaced, except when it is a source: the job's own inputs (`inputs`: path, stitched parts, overlay image, caption file) or the path of any item in the queue. Then the output takes the next free name and a toast says so. `dispatch` hands that list to the job (`Ctx::sources`), so sidecars and the sound beside a raw stream keep off the queue's sources too. A source at the very same path counts even when its id cannot be read (on Windows, while another program holds it open). Otherwise sources are compared by file id, so another spelling, a symbolic link or a hard link of a source counts as that source. Ids are read only when something is already at the planned name.
+- Whether an output is a sequence comes from its settings (`writes_sequence`), and whether an input is one from a real `%0Nd` in the file name (`paths::frames`), not from the characters `%0` anywhere in the path. A file named `promo %02 final.mov`, or any file in a folder with `%0` in its name, was read as a frame pattern and could not be added, and an output there had no part file and replaced what it found.
+- A finished sequence lists only the frames it wrote (see "finished before they appear" below); the old prefix match counted `clip_1_000000.png` as a frame of `clip_%06d.png`.
+- Known limit: FFmpeg reads the whole path of an image sequence as a pattern, so a sequence read from or written to a folder with `%` in its name still fails with FFmpeg's own message.
+
+## The out point of a range ends an image sequence (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `input_args`; `fencoder-io/src/ffmpeg.rs` `probe` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The sequence branch of `input_args` wrote `-ss` and returned before `-t`, so a trimmed sequence, a decoded camera raw source and a family's frames all ran to their last frame while the progress counted the trimmed length. It now has the same input `-t` as the video branch, left out only when the length is unknown. The two-pass loudness measurement takes its inputs from the same function.
+- `probe` divided a sequence's frame count by at least 1 fps, so a sequence slower than one frame a second was listed too short; with the out point honoured that would have cut it.
+- Checked with FFmpeg 6.1 at 0.5, 10, 23.976, 25, 29.97 and 120 fps: the full length keeps every frame, and frames 3 to 5 of ten come out as three.
+
+## Sidecars take a free name (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `claim`, `encode`; `fencoder-plan/src/sidecars.rs` `write_xmp`, `write_loudness_report` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A caption sidecar is the output path with another extension, so `clip.mp4` beside `clip.mov` wrote its captions onto `clip.srt`, the file they were read from; the XMP file and the loudness report replaced files the same way. All three now go through `claim`, which asks `free_path` for the name and creates the file at once (`create_new`), so two outputs that finish together cannot take one name. With `incrementNames` off an existing sidecar is still replaced, but not a file the job reads.
+- The output's notes name the caption file when it was numbered, and `sidecars` and `loudnessReport` hold the names really written.
+- The captions of an AS-10, AS-11, P2 or DCP output were planned beside the essence in the job folder and deleted with it; the runner now puts them beside the package.
+
+## Stop reaches every program a job runs (0.19.2)
+
+Refers to `fencoder-core/src/util.rs` `watch_children`, `child`, `child_output`; `fencoder-run/src/runner.rs` `track`, `run`; `fencoder-io/src/wrap.rs` `dcp`, `sha1_b64`; `fencoder-engine/src/engine.rs` `shutdown` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- Only the encoding passes stored their pid, so Stop did nothing during the loudness and Fit Tuning measurements, bmx, asdcp-wrap, LAME, c2patool, speech to text, camera raw decoding, analysis and plug-ins until that program ended by itself, and quitting on macOS or Linux left it running. This closes the point left open under "Stop just before FFmpeg starts (0.8.2)".
+- A job owns one thread, so the hook is a thread local instead of a parameter through four crates: `run` calls `util::watch_children` once, and whatever starts a program on that thread uses `util::child_output`, or `util::child(Some(pid))` and `child(None)` around its own wait. On any other thread (Verify, previews, the media report) there is no hook and nothing changes. A new helper that waits for a program should do the same.
+- `track` stores the pid under the lock that holds `stop` and `paused`, so a program that starts after Stop is ended at once and one that starts while the queue is paused is held.
+- A stopped DCP removes the track files it had written and its folder when that is empty; hashing checks for Stop between blocks. A job stopped during the last loudness measurement ends as stopped before any publish step, with its file in place.
+- `shutdown` waits up to 3 seconds for the stopped jobs to end, so their programs are gone and their part files removed before the process exits (`host.stop` gives the engine thread 8 seconds).
+
+## A stop at a decode error is a failure with its reason (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `stop_at_fault`, `run`, `run_pass`, `run_pass_external` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- With `stopOnDecodeErrors` on, the watcher set the same `stop` flag as the Stop button, so a damaged source ended as "stopped by the user" with FFmpeg's lines dropped. It now leaves its line in `Shared::fault`, and `run` reports the output as failed with that line and the tail. A Stop pressed first keeps its own words.
+- `run_pass_external` (OpenH264, Kvazaar) never looked at the preference; it uses the same check now.
+
+## The command count in the documents (0.19.2)
+
+Refers to `fencoder-commands/src/commands.rs` `all` · kind: docs · logged: v0.19.2 · 2026-12-25
+
+- The registry has 94 commands, and `app.capabilities` and the self check print 94. README, the Architecture wiki page, the verification sub-skill and the harness skill still said 96, so a correct build looked broken against the verification table. The number is written by hand in those five files (`./formencoder agents sync` writes it only in `references/commands.md`): change them with the registry.
+
+## A pause stops the clock (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `Shared::held`, `Ctx::worked`, `Job::pause` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- `Ctx.paused_for` was subtracted from the elapsed time but never written, so a pause counted as encoding: the time left jumped after a resume and the Encoding log held the pause. The pause now lives in `Shared` (`paused_at`, `paused_for`), which `Job::pause` writes, and `worked` is the one clock for the progress, the final elapsed time and the frame rate of the OpenH264 and Kvazaar path. FFmpeg's own `fps` and `speed` still come from its own clock, which runs on through a pause.
+- Checked with the built engine: a ProRes encode paused for 8 s ends with an elapsed time 8.7 s under the wall clock, and the time left goes on from 196 s to 192 s. Before it was 0.4 s under, and the time left went from 399 s to 482 s.
+
+## Max File Size says what it did (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `cap_bitrate`; `fencoder-run/src/runner.rs` `encode`; `fencoder-commands/src/commands/encode_cmds.rs` `estimate`, `command_line`; `commands/queue_cmds.rs` `apply_settings` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The field is offered for every format but only lowers a VBR or CBR target. Constant quality, codecs with a fixed or no bitrate (XDCAM's only rate control is `cbr` at a fixed 35 or 50 Mb/s, hence the test for a `vbr` mode in the codec's list), an audio-only output, an unknown length and a limit below the audio alone were passed over without a word. `cap_bitrate` now reads the field itself and returns a note for each of these, and one that names the old and new target when it acts.
+- The estimate, `settings.apply` and Show FFmpeg Command cap a copy of the settings first, so they show what the encode will use; the settings handed back keep the person's own bitrate.
+- Not changed: the arithmetic, and the peak at up to 1.2 times the target, so a VBR file can still end a little over the limit.
+- Checked with the built engine: 2 MB on a 30 s WebM at 10 Mb/s gives a 1.8 MB file, an estimate of 1.98 MB (38.7 MB before) and the note; constant quality, ProRes and WAV each give their own note; no note without a limit or when the output already fits.
+
+## Colour tags that do not match the picture are said (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `build` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- The `colorspace` filter converts between Rec. 709, Rec. 601 and Rec. 2020 only (`colour::colorspace_name`), while `tag_args` always writes the tags of the chosen space. An SDR source set to PQ, HLG or P3, an HDR source left at Rec. 709 without SDR Conform, and SDR Conform with Colour Space at Same as source or Rec. 2020 were therefore marked as something they are not, without a word. `build` now follows the space the picture is really in and adds a note when the mark differs; for HDR to Rec. 709 the note names SDR Conform, and with a LUT on it leaves room for a LUT that converts.
+- The picture and the tags are unchanged: a real conversion to PQ, HLG or P3 would be a feature (the bundled FFmpeg has no `zscale`).
+- Checked with the built engine on PQ, Rec. 709 and untagged clips to ProRes: a note in each of the four mismatched cases, none in the five that match or are converted.
+
+## Every source track gets the audio filters (0.19.2)
+
+Refers to `fencoder-plan/src/pipeline.rs` `build`, `loudness_measure_inputs`, `measure_loudness`, `loudnorm` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- With `audio.channels` at `tracks` the source tracks were mapped straight through and the filter chain built above was dropped: no Fit Tuning (sound longer than picture), no loudness, no limiter, no sample rate, while the loudness report was written as if it had run. Each track now has its own `-filter:a:N`. A simple filter and not a branch of the graph, because a stream mapped from the input keeps its language, title and disposition. With an empty chain the plain `-map 0:a:N` stays.
+- Loudness is measured for every track, in one FFmpeg run (`loudnorm@tN` names the instance, since the results are printed in no fixed order), and `Measured.loudness` is a list. The values of the first track cannot serve the others: `loudnorm` applies them as one linear gain with no limiter, and a quiet first track (-40 LUFS) drove a loud second one to -1.2 LUFS and into clipping in a trial. The tracks are thus normalised apart from each other, so the balance between stems is not kept; the notes say so. The report and Verify still look at the first track.
+- A track that measures outside `loudnorm`'s range (a silent one prints `-inf`) counts as not measured and goes through the one-pass filter. Before, any silent first track with two-pass loudness made the encode fail with "Numerical result out of range".
+- Checked with the built engine: three tracks (quiet, loud, silent) with Fit Tuning -5 percent, 44.1 kHz and EBU R128 give -23.2 LUFS on both sounding tracks, picture and sound of 28.5 s, the languages kept, and Verify passes; before, -39.7 and -10.2 LUFS and 30 s of sound. Stereo loudness and a two-pass video encode with tracks still work.
+
+## Image sequences and separate sound files are finished before they appear (0.19.2)
+
+Refers to `fencoder-run/src/runner.rs` `encode`, `part_name`, `place_frames`, `run` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A sequence was written frame by frame under its final name, and the result listed every file in the folder with the same start of the name. A stopped export left its frames, and the next, shorter run counted and published them as its own. FFmpeg now writes the frames into `.<oid>.fe-part`, a folder beside them, and `place_frames` renames them into place after a successful encode; the list is what that folder held. A stop or a failure removes the folder, so an earlier sequence under the same names stays whole, as single files already did. While it encodes, a sequence that replaces an older one needs the room for both. Frames of an earlier, longer run stay in the folder: they are the person's.
+- Moving thousands of new files can meet one that a virus scanner or an indexer holds open for a moment (Windows), so each frame is tried again for up to two seconds. A frame that still cannot be moved ends the output as failed; the rest stay in the part folder, and the error names it.
+- `plan.extra_outputs` (the sound beside a raw H.264, HEVC or MPEG-2 stream) had no part file and was written straight over a file of that name: `clip.wav` recorded beside `clip.mov` was lost to a raw export with PCM sound. It now has a part file and takes its name from `free_path`: the next free number when Add a number is on, and never a source's name.
+- A failed or stopped job clears its folder in the cache (`jobs/<oid>`), which held the unfinished essence and sound of a DCP until the same output ran again.
+- Checked with the built engine: 25 frames, then a stopped 1000 frame run into the same names leaves the 25 untouched and no part folder; a third run of 10 frames reports 10 files and their bytes. A stopped raw H.264 export leaves nothing. The four formats with separate streams encode and verify, and a `clip.wav` that was there is unchanged.
+
+## A watch folder never takes in its own outputs (0.19.2)
+
+Refers to `fencoder-commands/src/commands/watch_cmds.rs` `feeds`, `refuse_loop` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- `watch.chain` refused a loop of chains, but an output folder set to the watched folder was accepted, and each encode then became the next source until the disk was full. The same loop could be built from an output folder and a chain, or from a folder publish step. `refuse_loop` follows where each output of a watch folder really goes (path, folder, chain or `Output`, and enabled folder publish steps; canonical paths, so links count) and refuses what comes back to its start. `watch.add`, `watch.addOutput`, `watch.setOutput` and `watch.chain` ask it before they change anything.
+- An output folder that another watch folder watches stays allowed when it leads nowhere back: it is a chain for one output only.
+- The check sits on the commands. A saved queue with such a loop loads as before, and the next change to that output is refused until its folder is changed.
+- Checked with the built engine: own folder, own folder through a symbolic link, A to B to A by folder and by chain, a publish step back, and a new watch folder that points at itself are refused and leave the list unchanged; `Output`, another folder and a plain chain are accepted.
+
+## A failed batch names what undo does not cover (0.19.2)
+
+Refers to `fencoder-commands/src/execute.rs` `batch` · kind: fix · logged: v0.19.2 · 2026-12-25
+
+- A failed atomic batch restores the document only, but said "the batch was undone" after steps that live elsewhere: a changed preference, a written preset, a started queue (which then encodes what else is ready). The sentence now lists the steps before the failure that are not undoable and not queries, and `queue.start` when a `start: true` parameter set the queue going. Nothing more is rolled back: a stopped job or an overwritten preset cannot be.
+- Checked with the built engine (`queue.addSource` with `start`, `prefs.set`, then a failing step) and the crate's six unit tests.
 

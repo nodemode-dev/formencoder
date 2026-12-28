@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 
 use crate::util::Res;
-use crate::{prefs, tools};
+use crate::{paths, prefs, tools};
 
 pub const VENDOR: &[(&str, &str, &[&str])] = &[
     ("REDline", "RED R3D", &["REDline", "redline"]),
@@ -92,6 +92,7 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| format!("the raw decoder {program} could not start: {e}"))?;
+    crate::util::child(Some(child.id()));
     let mut tail: Vec<String> = Vec::new();
     if let Some(err) = child.stderr.take() {
         for line in BufReader::new(err).lines().map_while(Result::ok) {
@@ -106,6 +107,7 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    crate::util::child(None);
     if stopped() {
         return Err("stopped".into());
     }
@@ -113,9 +115,8 @@ pub fn decode(path: &str, hook: &Value, work: &Path, report: &dyn Fn(f64, &str),
         return Err(format!("the raw decoder failed ({}): {}", status.code().unwrap_or(-1), tail.last().cloned().unwrap_or_default()));
     }
     let out = fill(hook["output"].as_str().unwrap_or("{folder}/{name}_%06d.exr"), path, &folder, &name);
-    let ok = if out.contains("%0") {
-        let head = Path::new(&out).file_name().map(|n| n.to_string_lossy().split("%0").next().unwrap_or("").to_string()).unwrap_or_default();
-        fs::read_dir(Path::new(&out).parent().unwrap_or(&folder)).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&head))).unwrap_or(false)
+    let ok = if let Some(frames) = paths::frames(&out) {
+        fs::read_dir(&frames.folder).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&frames.head))).unwrap_or(false)
     } else {
         Path::new(&out).is_file()
     };

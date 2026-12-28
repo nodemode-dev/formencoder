@@ -366,7 +366,7 @@ fn pattern_first(pattern: &str) -> Option<i64> {
 pub fn probe(path: &str, frame_rate: Option<f64>) -> Value {
     let p = Path::new(path);
     let mut seq: Option<Value> = None;
-    if path.contains("%0") {
+    if paths::frames(path).is_some() {
         seq = Some(json!({"pattern": path, "first": pattern_first(path).unwrap_or(0)}));
     } else if kind_of(path) == "image" && frame_rate.is_some() {
         seq = sequence_of(path);
@@ -462,7 +462,7 @@ pub fn probe(path: &str, frame_rate: Option<f64>) -> Value {
             if let Some(sq) = &seq {
                 if let Some(c) = sq.get("count").and_then(Value::as_i64) {
                     frames = c;
-                    duration = c as f64 / fps.max(1.0);
+                    duration = c as f64 / if fps > 0.0 { fps } else { 1.0 };
                 }
             } else if frames == 0 && duration > 0.0 && fps > 0.0 {
                 frames = (duration * fps).round() as i64;
@@ -581,7 +581,7 @@ pub fn light(info: &Value) -> Value {
 
 pub fn thumbnail(path: &str, at: f64, width: u32, frame_rate: Option<f64>) -> Option<Vec<u8>> {
     let mut args: Vec<String> = vec!["-v".into(), "error".into(), "-hide_banner".into()];
-    if path.contains("%0") {
+    if paths::frames(path).is_some() {
         args.extend(["-f".into(), "image2".into(), "-framerate".into(), rate_str(frame_rate.unwrap_or(25.0))]);
     } else if kind_of(path) != "image" {
         args.extend(["-ss".into(), format!("{:.3}", at.max(0.0))]);

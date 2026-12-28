@@ -113,6 +113,7 @@ pub fn run(m: &Value, event: &str, mut payload: Value, report: &dyn Fn(f64, &str
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| format!("the plug-in {} could not start {program}: {e}", m["id"].as_str().unwrap_or("")))?;
+    crate::util::child(Some(child.id()));
     if let Some(mut stdin) = child.stdin.take() {
         let text = serde_json::to_string(&payload).unwrap_or_default();
         thread::spawn(move || {
@@ -149,6 +150,7 @@ pub fn run(m: &Value, event: &str, mut payload: Value, report: &dyn Fn(f64, &str
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    crate::util::child(None);
     let stderr = err_thread.join().unwrap_or_default();
     if stopped() {
         return Err("stopped".into());

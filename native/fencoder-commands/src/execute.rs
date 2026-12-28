@@ -65,6 +65,7 @@ impl Execute for Engine {
             }
         }
         let before = self.doc.clone();
+        let running = self.running;
         let mut results: Vec<Value> = Vec::new();
         for (n, step) in steps.iter().enumerate() {
             let cid = step["command"].as_str().unwrap_or("");
@@ -76,7 +77,13 @@ impl Execute for Engine {
                     if atomic {
                         self.doc = before;
                         self.changed(true, source);
-                        return Err(format!("step {} ({cid}) failed: {e}; the batch was undone", n + 1));
+                        let mut kept: Vec<&str> = steps[..n].iter().filter_map(|x| commands::get_as(x["command"].as_str()?, source).ok()).filter(|c| !c.undoable && !c.query).map(|c| c.id).collect();
+                        if self.running && !running && !kept.contains(&"queue.start") {
+                            kept.push("queue.start");
+                        }
+                        kept.dedup();
+                        let but = if kept.is_empty() { String::new() } else { format!(", except what undo does not cover: {}", kept.join(", ")) };
+                        return Err(format!("step {} ({cid}) failed: {e}; the batch was undone{but}", n + 1));
                     }
                     results.push(json!({"error": e}));
                 }

@@ -80,7 +80,7 @@ Items carry `kind` (`file`, `sequence`, `stitch`, `family`), `origin` (the watch
 
 ## Changing the document
 
-`document.apply {label, ops}` runs the ops as one step in FormEncoder's History, labelled `label`, with `command.batch` (the same call the MCP `batch` tool and `./formencoder batch` use). If one op fails, the whole step is undone and the call fails with -32004 and the engine's sentence. The result is `{ "applied": n, "results": [...] }`, one result per op.
+`document.apply {label, ops}` runs the ops as one step in FormEncoder's History, labelled `label`, with `command.batch` (the same call the MCP `batch` tool and `./formencoder batch` use). If one op fails, the whole step is undone and the call fails with -32004 and the engine's sentence, which names any op that undo does not cover (a started queue, a changed preference). The result is `{ "applied": n, "results": [...] }`, one result per op.
 
 `app.run {command, args}` runs one command (an undoable command is its own History step) and returns its result; `app.commands` lists every command with its JSON Schema as `args`, its `query` flag (true for commands that change nothing) and whether it is `undoable`.
 

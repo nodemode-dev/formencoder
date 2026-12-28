@@ -7,7 +7,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::ffmpeg;
-use crate::util::Res;
+use crate::util::{Res, child_output};
 
 #[derive(Clone, Debug)]
 pub struct Cue {
@@ -380,7 +380,7 @@ pub fn sidecar_for(source: &str) -> Option<PathBuf> {
 pub fn extract_embedded(source: &str, info: &Value) -> Vec<Cue> {
     let Some(first) = info["subtitles"].as_array().and_then(|a| a.first()) else { return Vec::new() };
     let index = first["index"].as_i64().unwrap_or(0);
-    let out = ffmpeg::ff().args(["-v", "error", "-i", source, "-map", &format!("0:{index}"), "-f", "srt", "-"]).stdin(Stdio::null()).output();
+    let out = child_output(ffmpeg::ff().args(["-v", "error", "-i", source, "-map", &format!("0:{index}"), "-f", "srt", "-"]).stdin(Stdio::null()));
     match out {
         Ok(o) if o.status.success() => parse(&String::from_utf8_lossy(&o.stdout)),
         _ => Vec::new(),

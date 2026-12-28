@@ -9,7 +9,7 @@ use crate::captions::{self, Cue};
 use crate::formats::{self, acodec, vcodec};
 use crate::settings::{self, loudness_standards};
 use crate::text::{self, Rgba, Timecode};
-use crate::util::{Res, rate_str};
+use crate::util::{Res, child_output, rate_str};
 use crate::{colour, encoders, ffmpeg, metadata, paths};
 
 #[derive(Clone, Default)]
@@ -24,7 +24,7 @@ pub struct Source {
 
 #[derive(Clone, Default)]
 pub struct Measured {
-    pub loudness: Option<Value>,
+    pub loudness: Vec<Option<Value>>,
     pub tuner_frames: Vec<i64>,
 }
 
@@ -671,6 +671,9 @@ pub fn input_args(src_path: &str, info: &Value, interp: &Value, a: f64, dur: f64
         if a > 0.0 {
             args.extend(sv(&["-ss", &format!("{a:.6}")]));
         }
+        if dur > 0.0 {
+            args.extend(sv(&["-t", &format!("{dur:.6}")]));
+        }
         args.extend(sv(&["-i", seq["pattern"].as_str().unwrap_or(src_path)]));
         return args;
     }
@@ -687,22 +690,35 @@ pub fn input_args(src_path: &str, info: &Value, interp: &Value, a: f64, dur: f64
     args
 }
 
-pub fn measure_loudness(inputs: &[String], afilter: &str) -> Option<Value> {
+pub fn measure_loudness(inputs: &[String], filters: &[String]) -> Vec<Option<Value>> {
+    let mut found: Vec<Option<Value>> = vec![None; filters.len()];
     let mut args = sv(&["-hide_banner", "-nostats"]);
     args.extend_from_slice(inputs);
-    args.extend(sv(&["-filter_complex", afilter, "-map", "[aout]", "-f", "null", "-"]));
-    let out = ffmpeg::ff().args(&args).stdin(Stdio::null()).output().ok()?;
-    let text = String::from_utf8_lossy(&out.stderr);
-    let i = text.rfind('{')?;
-    let j = text.rfind('}')?;
-    if j < i {
-        return None;
+    args.extend(sv(&["-filter_complex", &filters.iter().enumerate().map(|(i, f)| format!("{f}[aout{i}]")).collect::<Vec<_>>().join(";")]));
+    for i in 0..filters.len() {
+        args.extend(sv(&["-map", &format!("[aout{i}]")]));
     }
-    serde_json::from_str(&text[i..=j]).ok()
+    args.extend(sv(&["-f", "null", "-"]));
+    let Ok(out) = child_output(ffmpeg::ff().args(&args).stdin(Stdio::null())) else { return found };
+    let text = String::from_utf8_lossy(&out.stderr);
+    for c in Regex::new(r"\[loudnorm@t(\d+) @ [^\]]*\]\s*(\{[^{}]*\})").unwrap().captures_iter(&text) {
+        let m = serde_json::from_str::<Value>(&c[2]).ok().filter(|m| m["input_i"].as_str().and_then(|x| x.parse::<f64>().ok()).is_some_and(|x| (-99.0..=0.0).contains(&x)));
+        if let Some(slot) = c[1].parse::<usize>().ok().and_then(|i| found.get_mut(i)) {
+            *slot = m;
+        }
+    }
+    found
+}
+
+fn loudnorm(target: f64, tp: f64, lra: f64, measured: Option<&Value>) -> String {
+    match measured {
+        Some(m) => format!("loudnorm=I={target}:TP={tp}:LRA={lra}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true", m["input_i"].as_str().unwrap_or("-23"), m["input_tp"].as_str().unwrap_or("-1"), m["input_lra"].as_str().unwrap_or("7"), m["input_thresh"].as_str().unwrap_or("-33"), m["target_offset"].as_str().unwrap_or("0")),
+        None => format!("loudnorm=I={target}:TP={tp}:LRA={lra}"),
+    }
 }
 
 pub fn measure_file(path: &str) -> Value {
-    let Ok(out) = ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"]).stdin(Stdio::null()).output() else { return json!({}) };
+    let Ok(out) = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"]).stdin(Stdio::null())) else { return json!({}) };
     let text = String::from_utf8_lossy(&out.stderr);
     let summary = text.rfind("Summary:").map(|i| &text[i..]).unwrap_or("");
     let mut m = serde_json::Map::new();
@@ -720,7 +736,7 @@ pub fn tuner_frames(path: &str, start: f64, dur: f64, fps: f64, change: i64, ski
     // Each frame becomes a 64 bit perceptual hash of a 9x8 greyscale copy: every pixel is compared with its right neighbour. The score of a
     // pair of adjacent frames is the Hamming distance between their hashes.
     let vf = format!("fps={},scale=9:8:flags=area,format=gray", rate_str(fps));
-    let Ok(out) = ffmpeg::ff().args(["-hide_banner", "-nostats", "-ss", &format!("{start:.6}"), "-i", path, "-t", &format!("{dur:.6}"), "-map", "0:v:0", "-vf", &vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"]).stdin(Stdio::null()).stderr(Stdio::null()).output() else { return Vec::new() };
+    let Ok(out) = child_output(ffmpeg::ff().args(["-hide_banner", "-nostats", "-ss", &format!("{start:.6}"), "-i", path, "-t", &format!("{dur:.6}"), "-map", "0:v:0", "-vf", &vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"]).stdin(Stdio::null())) else { return Vec::new() };
     let hashes: Vec<u64> = out
         .stdout
         .chunks_exact(72)
@@ -1091,11 +1107,20 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         }
         let tspace = s["video"]["colorSpace"].as_str().unwrap_or("rec709");
         let sspace = colour::source_space(&info["video"]);
+        let hdr_source = sspace == "rec2100pq" || sspace == "rec2100hlg";
+        let mut pspace = if sdr_on && hdr_source { "rec709" } else { sspace };
         if let (Some(t), Some(sn)) = (colour::colorspace_name(tspace), colour::colorspace_name(sspace)) {
             if t != sn && !sdr_on && ffmpeg::has_filter("colorspace") {
                 graph.push(format!("{label}format=yuv444p10le,colorspace=all={t}:iall={sn}[vcs]"));
                 label = "[vcs]".into();
+                pspace = tspace;
             }
+        }
+        let marked = if tspace == "source" { sspace } else { tspace };
+        if marked != pspace {
+            let name = |k: &str| formats::COLOR_SPACES.iter().find(|(id, _)| *id == k).map(|(_, l)| *l).unwrap_or(k).to_string();
+            let hint = if lut_on { ", unless the LUT does it" } else if hdr_source && !sdr_on && marked == "rec709" { "; turn on Effects, SDR Conform to convert HDR to Rec. 709" } else { "" };
+            plan.notes.push(format!("Colour: the output is marked {}, but the picture is {} and is not converted{hint}", name(marked), name(pspace)));
         }
         let lim = &eff["videoLimiter"];
         if lim["enabled"].as_bool().unwrap_or(false) {
@@ -1305,16 +1330,13 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         let loud = &eff["loudness"];
         if loud["enabled"].as_bool().unwrap_or(false) {
             let (target, tp, lra) = loudness_targets(s);
-            if let Some(m) = &opt.measured.loudness {
-                chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true", m["input_i"].as_str().unwrap_or("-23"), m["input_tp"].as_str().unwrap_or("-1"), m["input_lra"].as_str().unwrap_or("7"), m["input_thresh"].as_str().unwrap_or("-33"), m["target_offset"].as_str().unwrap_or("0")));
-            } else {
-                chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}"));
-            }
+            let first = opt.measured.loudness.first().and_then(Option::as_ref);
+            chain.push(loudnorm(target, tp, lra, first));
             let lim = &loud["limiter"];
             if lim["enabled"].as_bool().unwrap_or(false) {
                 chain.push(format!("alimiter=limit={:.4}:attack={:.2}:release={:.1}:level=disabled", 10f64.powf(tp / 20.0), lim["lookahead"].as_f64().unwrap_or(5.0), lim["release"].as_f64().unwrap_or(50.0)));
             }
-            plan.loudness = Some(json!({"standard": loud["standard"], "target": target, "truePeak": tp, "measured": opt.measured.loudness, "report": loud["report"].as_bool().unwrap_or(true), "reportFolder": loud["reportFolder"]}));
+            plan.loudness = Some(json!({"standard": loud["standard"], "target": target, "truePeak": tp, "measured": first, "report": loud["report"].as_bool().unwrap_or(true), "reportFolder": loud["reportFolder"]}));
             if rate.is_none() {
                 rate = Some(48000);
             }
@@ -1379,8 +1401,17 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
                 audio_maps = sv(&["-map", "[aoutd]"]);
             }
         } else if ach == "tracks" && src_audio > 1 && plain {
+            let (target, tp, lra) = loudness_targets(s);
             for i in 0..src_audio {
                 audio_maps.extend(sv(&["-map", &format!("0:a:{i}")]));
+                if !chain.is_empty() {
+                    let measured = opt.measured.loudness.get(i).and_then(Option::as_ref);
+                    let own: Vec<String> = chain.iter().map(|x| if x.starts_with("loudnorm=") { loudnorm(target, tp, lra, measured) } else { x.clone() }).collect();
+                    audio_maps.extend(sv(&[&format!("-filter:a:{i}"), &own.join(",")]));
+                }
+            }
+            if plan.loudness.is_some() {
+                plan.notes.push(format!("Loudness: each of the {src_audio} audio tracks is brought to the target on its own; the loudness report covers the first track"));
             }
         } else if ach == "discrete" && src_audio > 1 && plain {
             let ins: String = (0..src_audio).map(|i| format!("[0:a:{i}]")).collect();
@@ -1680,7 +1711,7 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
     Ok(plan)
 }
 
-pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, String)> {
+pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, Vec<String>)> {
     if !src.stitch.is_empty() {
         return None;
     }
@@ -1691,10 +1722,11 @@ pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, 
     let g = geometry(info, s, &src.interpret);
     let fps = out_fps(s, &g, info);
     let mut inputs = input_args(&src.path, info, &src.interpret, a, dur, fps);
-    let mut alabel = "[0:a:0]".to_string();
+    let tracks = if s["audio"]["channels"] == "tracks" { info["audio"].as_array().map(|x| x.len()).unwrap_or(0).max(1) } else { 1 };
+    let mut labels: Vec<String> = (0..tracks).map(|i| format!("[0:a:{i}]")).collect();
     if let Some(ap) = &src.audio_path {
         inputs.extend(sv(&["-ss", &format!("{a:.6}"), "-t", &format!("{dur:.6}"), "-i", ap]));
-        alabel = "[1:a:0]".into();
+        labels = vec!["[1:a:0]".into()];
     }
     let mut chain = Vec::new();
     if (factor - 1.0).abs() > 1e-6 {
@@ -1704,8 +1736,8 @@ pub fn loudness_measure_inputs(src: &Source, s: &Value) -> Option<(Vec<String>, 
         chain.push(format!("aformat=channel_layouts={l}"));
     }
     let (target, tp, lra) = loudness_targets(s);
-    chain.push(format!("loudnorm=I={target}:TP={tp}:LRA={lra}:print_format=json"));
-    Some((inputs, format!("{alabel}{}[aout]", chain.join(","))))
+    let filters = labels.iter().enumerate().map(|(i, l)| format!("{l}{}", chain.iter().cloned().chain([format!("loudnorm@t{i}=I={target}:TP={tp}:LRA={lra}:print_format=json")]).collect::<Vec<_>>().join(","))).collect();
+    Some((inputs, filters))
 }
 
 pub fn sidecar_path(output: &str, ext: &str) -> String {
@@ -1777,36 +1809,36 @@ pub fn estimate(s: &Value, info: &Value, item_range: &Value) -> Value {
     json!({"bytes": bytes as i64, "videoKbps": kv.round(), "audioKbps": ka.round(), "seconds": (dur * 1000.0).round() / 1000.0, "width": w, "height": h, "fps": fps})
 }
 
-pub fn cap_bitrate(s: &mut Value, info: &Value, max_mb: f64, item_range: &Value) {
+pub fn cap_bitrate(s: &mut Value, info: &Value, item_range: &Value) -> Option<String> {
+    let max_mb = s["maxFileSize"].as_f64().filter(|x| *x > 0.0)?;
+    let ignored = |why: String| Some(format!("Max File Size was not applied: {why}"));
+    if info["video"].is_null() || !s["exportVideo"].as_bool().unwrap_or(false) {
+        return ignored("it lowers the video bitrate, and this output has no video".into());
+    }
+    let codec = vcodec(s["video"]["codec"].as_str().unwrap_or(""));
+    let adjustable = formats::strs(&codec["rate"]).iter().any(|r| r.starts_with("vbr"));
+    if !adjustable {
+        return ignored(format!("{} has no bitrate setting that can be lowered", codec["label"].as_str().unwrap_or("this codec")));
+    }
+    if !["vbr1", "vbr2", "cbr"].contains(&s["video"]["rateControl"].as_str().unwrap_or("")) {
+        return ignored("constant quality has no bitrate to lower; choose VBR or CBR to limit the file size".into());
+    }
     let est = estimate(s, info, item_range);
     let secs = n(&est["seconds"]);
     if secs <= 0.0 {
-        return;
+        return ignored("the length of the source is not known".into());
     }
     let budget = max_mb * 8.0 * 1000.0 / secs - n(&est["audioKbps"]);
-    let rc = s["video"]["rateControl"].as_str().unwrap_or("").to_string();
-    if ["vbr1", "vbr2", "cbr"].contains(&rc.as_str()) && budget > 0.0 {
-        let cap = budget / 1000.0 * 0.97;
-        if n(&s["video"]["targetBitrate"]) > cap {
-            s["video"]["targetBitrate"] = json!((cap * 1000.0).round() / 1000.0);
-            let peak = n(&s["video"]["maxBitrate"]).min(cap * 1.2);
-            s["video"]["maxBitrate"] = json!((peak.max(cap) * 1000.0).round() / 1000.0);
-        }
+    if budget <= 0.0 {
+        return ignored(format!("the audio alone is larger than {max_mb} MB"));
     }
-}
-
-pub fn unique_path(path: &str) -> String {
-    let p = Path::new(path);
-    if path.contains("%0") || !p.exists() {
-        return path.to_string();
+    let cap = budget / 1000.0 * 0.97;
+    let target = n(&s["video"]["targetBitrate"]);
+    if target <= cap {
+        return None;
     }
-    let stem = p.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = p.extension().map(|x| format!(".{}", x.to_string_lossy())).unwrap_or_default();
-    for i in 1..10000 {
-        let cand = p.with_file_name(format!("{stem}_{i}{ext}"));
-        if !cand.exists() {
-            return cand.to_string_lossy().into_owned();
-        }
-    }
-    path.to_string()
+    s["video"]["targetBitrate"] = json!((cap * 1000.0).round() / 1000.0);
+    let peak = n(&s["video"]["maxBitrate"]).min(cap * 1.2);
+    s["video"]["maxBitrate"] = json!((peak.max(cap) * 1000.0).round() / 1000.0);
+    Some(format!("Max File Size: the target bitrate was lowered from {target} to {} Mb/s", s["video"]["targetBitrate"]))
 }

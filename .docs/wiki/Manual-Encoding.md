@@ -20,15 +20,15 @@ AS-10, AS-11 OP1a, AS-11 D10 (IMX 50) and P2 card folders are encoded by FFmpeg 
 
 ## Effects
 
-LUT (eight formencoder looks bundled, any `.cube`), HDR to SDR conform with a knee, image overlay, name overlay, text overlay, timecode overlay from the media or generated, Fit Tuning within plus or minus 10 percent, video limiter, and loudness normalisation to EBU R128, ATSC A/85, OP-59, ARIB TR-B32, streaming, podcast or a custom target, two pass, with a true-peak limiter and an XML report. Text is drawn by formencoder itself, so every overlay works with the LGPL FFmpeg.
+LUT (eight formencoder looks bundled, any `.cube`), HDR to SDR conform with a knee, image overlay, name overlay, text overlay, timecode overlay from the media or generated, Fit Tuning within plus or minus 10 percent, video limiter, and loudness normalisation to EBU R128, ATSC A/85, OP-59, ARIB TR-B32, streaming, podcast or a custom target, two pass, with a true-peak limiter and an XML report; when each source track stays its own track, every track is measured and brought to the target. Text is drawn by formencoder itself, so every overlay works with the LGPL FFmpeg.
 
 ## Captions and metadata
 
-Burn in, write a sidecar (SRT, WebVTT, SCC, TTML) or embed a caption track; captions are found beside the source or in it, and follow the range and Fit Tuning. Speech to Text (`captions.transcribe`) writes a transcript beside the source with whisper.cpp and a downloaded model, which Captions then finds. Metadata is retained, cleared or set, through saved templates and rules that drop categories of source metadata, with an XMP sidecar on request. Content Credentials (C2PA) sign a manifest into MP4, MOV, image and audio outputs with your certificate, or c2patool's test certificate.
+Burn in, write a sidecar (SRT, WebVTT, SCC, TTML) or embed a caption track; captions are found beside the source or in it, and follow the range and Fit Tuning. A sidecar never replaces the caption file it was made from: when that name is taken it gets a number, and the output's notes say so. Speech to Text (`captions.transcribe`) writes a transcript beside the source with whisper.cpp and a downloaded model, which Captions then finds. Metadata is retained, cleared or set, through saved templates and rules that drop categories of source metadata, with an XMP sidecar on request. Content Credentials (C2PA) sign a manifest into MP4, MOV, image and audio outputs with your certificate, or c2patool's test certificate.
 
 ## Watch folders, ingest, proxies
 
-A watch folder queues whatever lands in it with its outputs and encodes it (Auto-Encode Watch Folders); outputs go to an Output subfolder and originals move to Source. One watch folder's outputs can feed another (Chain Outputs Into), and a folder on a share that goes away shows as offline until it is back. Ingest copies files or camera cards with size, MD5 or bit-for-bit verification and can transcode at the same time. Proxies go to a Proxies folder beside each source. Analysis writes scene changes, black frames, silences and loudness to a sidecar.
+A watch folder queues whatever lands in it with its outputs and encodes it (Auto-Encode Watch Folders); outputs go to an Output subfolder and originals move to Source. One watch folder's outputs can feed another (Chain Outputs Into); a folder or chain that would bring outputs back to where they came from is refused. A folder on a share that goes away shows as offline until it is back. Ingest copies files or camera cards with size, MD5 or bit-for-bit verification and can transcode at the same time. Proxies go to a Proxies folder beside each source. Analysis writes scene changes, black frames, silences and loudness to a sidecar.
 
 ## Publish
 

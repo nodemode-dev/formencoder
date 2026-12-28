@@ -238,7 +238,9 @@ pub(super) fn apply_settings(e: &mut Engine, p: &Value) -> Res {
         }
         None => (json!({}), json!({})),
     };
-    let estimate = if info.get("duration").is_some() { pipeline::estimate(&s0, &info, &range) } else { Value::Null };
+    let mut capped = s0.clone();
+    pipeline::cap_bitrate(&mut capped, &info, &range);
+    let estimate = if info.get("duration").is_some() { pipeline::estimate(&capped, &info, &range) } else { Value::Null };
     Ok(json!({"settings": s0, "summary": settings::summary(&s0, &info), "estimate": estimate}))
 }
 
