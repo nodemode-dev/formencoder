@@ -140,9 +140,9 @@ def build_triple() -> list[str]:
 def nmake_machine() -> list[str]:
     target = (os.environ.get("VSCMD_ARG_TGT_ARCH") or platform.machine()).lower()
     if target in ("x64", "amd64"):
-        return ["MSVCVER=Win64", "MACHINE=/machine:X64"]
+        return ["MSVCVER=Win64", "MACHINE=/machine:X64", "ADDL_OBJ="]
     if target in ("arm64", "aarch64"):
-        return ["MSVCVER=Win64", "MACHINE=/machine:ARM64"]
+        return ["MSVCVER=Win64", "MACHINE=/machine:ARM64", "ADDL_OBJ="]
     return []
 
 

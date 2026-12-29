@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.19.3 · 2026-12-29
+
+FormEncoder's Android app comes with this version. The build of 0.19.2 stopped before it made the app's file, so everything 0.19.2 changed reaches Android here.
+
+### Fixed
+
+- The Android build no longer stops when Maven Central, where it gets its parts, is too busy to answer.
+- LAME, which writes MP3 files, was missing from the Windows app. Its build asked for a library that today's Windows tools no longer have. No release has confirmed this fix yet.
+
+### Changed
+
+- On Android the live channel answers only FormEncoder's own window, as the rest of the engine did already.
+
 ## v0.19.2 · 2026-12-25
 
 A reliability release: outputs keep off your source files, Stop works at every step, and an output tells you when a setting could not be applied.

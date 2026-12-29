@@ -2,6 +2,13 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## A second source for what Maven Central holds, and the live channel · 0.19.3 (settings.gradle.kts, ../backend/app/routers/live.py)
+
+- 0.19.2 has no APK: Gradle stopped in each of the release's three tries. Maven Central answers 429 to a busy address, and formcompiler's mirror script left out the group `com.google.android`, whose `annotations` 4.1.1.4 only Maven Central and its mirrors hold. The three tries run on one machine with one address, so trying again did not help.
+- `settings.gradle.kts` names Google's mirror of Maven Central before Maven Central itself, for the plugins and for the app's own libraries. Gradle asks Maven Central only for what the mirror does not have. formcompiler's script is corrected too, for every app.
+- Tried with a proxy that answers 429 for Maven Central and an empty Gradle cache: 0.19.2 stops as in the release, with either change alone the APK is made and Maven Central is not asked once.
+- `/api/live` let a caller without a ticket watch, and a watcher hears about encodes with their file names. The window always brings a ticket, so on Android a socket without one is refused before it opens. On the desktop watching stays possible.
+
 ## The notices step takes the wheels this build makes · 0.19.1 (../setup/build_android)
 
 - `setup/android_wheels.py` builds `fe_core` and pydantic-core against API 34 (`API`), so maturin names them `android_34_arm64_v8a`. The pip call that collects the packages for the notices accepted only android_24, 23 and 21, and pip takes a given platform by its exact name, so it answered "No matching distribution found for fe-core" right after building it, and no APK was made. The call names android_34 too. The lower names stay, for Chaquopy's own wheels.

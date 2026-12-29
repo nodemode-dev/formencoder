@@ -6,7 +6,7 @@ import secrets
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .. import __version__
-from ..core import window_key
+from ..core import config, window_key
 from ..engine import rpc
 from ..engine.bus import Client
 from ..engine.host import host
@@ -105,8 +105,11 @@ class Calls:
 
 @router.websocket("/api/live")
 async def live(socket: WebSocket) -> None:
-    await socket.accept()
     window = socket.query_params.get("kind", "ui") == "ui" and window_key.spend(socket.query_params.get("ticket"))
+    if config.on_android() and not window:
+        await socket.close(4403)
+        return
+    await socket.accept()
     client = host.bus.join("ui" if window else "watch", socket.query_params.get("name", ""))
 
     async def pump() -> None:
