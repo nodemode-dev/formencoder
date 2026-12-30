@@ -144,6 +144,21 @@ Three offline demos open in Chrome or Edge with no install, engine or network, e
 
 The same three open inside the app: from the Demos cards of an empty Queue or from Help > Demos. Each comes in as a new queue with its media and its outputs on the real engine, ready to encode; one Undo brings back what was queued before.
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formencoder/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formencoder/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formencoder/score.svg" alt="FormEncoder's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormEncoder compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formencoder](https://formai.tools/benchmarks/formencoder/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
