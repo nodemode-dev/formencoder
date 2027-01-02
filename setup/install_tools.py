@@ -67,6 +67,7 @@ TOOLS = {
     },
     "lame": {
         "tarball": "https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz",
+        "mirror": "https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz",
         "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
         "tag": "3.100",
         "licence": "LGPL-2.0-or-later",
@@ -97,10 +98,19 @@ def fetch_tarball(name: str, spec: dict, work: Path) -> Path:
     import urllib.request
 
     archive = work / f"{name}-{spec['tag']}.tar.gz"
-    if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != spec["sha256"]:
-        print(f"[install-tools] downloading {spec['tarball']}", flush=True)
-        urllib.request.urlretrieve(spec["tarball"], archive)
-    got = hashlib.sha256(archive.read_bytes()).hexdigest()
+    got = hashlib.sha256(archive.read_bytes()).hexdigest() if archive.is_file() else ""
+    for url in (spec["tarball"], spec.get("mirror")):
+        if got == spec["sha256"] or not url:
+            break
+        print(f"[install-tools] downloading {url}", flush=True)
+        try:
+            urllib.request.urlretrieve(url, archive)
+        except OSError as error:
+            print(f"[install-tools] {url}: {error}", flush=True)
+            continue
+        got = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if not got:
+        raise SystemExit(f"[install-tools] no source served {archive.name}")
     if got != spec["sha256"]:
         raise SystemExit(f"[install-tools] {archive.name} has SHA-256 {got}, not the pinned {spec['sha256']}; refusing to build it")
     src = work / f"{name}-{spec['tag']}"

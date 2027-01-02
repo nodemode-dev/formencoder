@@ -16,6 +16,9 @@
 # carries them the build stops, unless FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1, and then the app says encoding is not in
 # this build.
 #
+# LAME, which writes MP3, is built here with the NDK (setup/android_lame.py, which needs make) from the tarball the desktop
+# app pins, and ships beside FFmpeg as its own program.
+#
 # The APK is signed with the family's release key when FORMAI_ANDROID_KEYSTORE (a path), FORMAI_ANDROID_KEYSTORE_PASSWORD,
 # FORMAI_ANDROID_KEY_ALIAS and FORMAI_ANDROID_KEY_PASSWORD are set (FORMPDF_ANDROID_* are read too), and with Android's
 # debug key otherwise. It installs on Android 14 (API 34) and newer.
@@ -64,6 +67,11 @@ rm -rf "$STAGE/jniLibs" "$STAGE/ffmpeg"
 "$STAGE/venv/bin/python" setup/android_binaries.py --jnilibs "$STAGE/jniLibs" --texts "$STAGE/ffmpeg" \
   || fail "formai-binaries has no aarch64-linux-android release of FFmpeg yet; publish it first, or set FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1 to build without it"
 
+say "2c: LAME, which writes MP3, for aarch64-linux-android"
+rm -rf "$STAGE/lame"
+"$STAGE/venv/bin/python" setup/android_lame.py --ndk "$NDK_HOME" --jnilibs "$STAGE/jniLibs" --texts "$STAGE/lame" \
+  || fail "LAME was not built, so the app could not write MP3; the lines above say why"
+
 say "3 of 5: the engine, the window and the skills, staged for Chaquopy"
 tar -C backend --exclude='__pycache__' --exclude='*.pyc' -cf - app formencoder_android.py | tar -C "$STAGE/python" -xf -
 mkdir -p "$STAGE/python/formencoder_dist" "$STAGE/python/skills"
@@ -77,7 +85,7 @@ say "4 of 5: the notices for what the APK carries"
   --python-version 3.13 --implementation cp --abi cp313 --abi abi3 --only-binary=:all: \
   --find-links "$STAGE/wheels" --extra-index-url https://chaquo.com/pypi-13.1 \
   -r backend/requirements_android.txt
-"$STAGE/venv/bin/python" setup/notices_android.py --site "$STAGE/site" --python "$CHAQUOPY_PYTHON" --ffmpeg "$STAGE/ffmpeg" --out "$STAGE/python/THIRD-PARTY-NOTICES.txt"
+"$STAGE/venv/bin/python" setup/notices_android.py --site "$STAGE/site" --python "$CHAQUOPY_PYTHON" --ffmpeg "$STAGE/ffmpeg" --lame "$STAGE/lame" --out "$STAGE/python/THIRD-PARTY-NOTICES.txt"
 cp LICENSE NOTICE.md "$STAGE/python/"
 
 say "the staged engine starts with only the packages the APK carries (fe-core is built for this computer first)"
