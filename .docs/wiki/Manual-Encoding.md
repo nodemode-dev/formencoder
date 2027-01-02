@@ -12,7 +12,7 @@ Interpret Footage overrides a source's frame rate, pixel aspect, field order, al
 
 Format and preset at the top; Source, Output and Compare views over a frame scrubber; the source range (entire, in to out, work area, custom), crop in pixels or to a proportion (1:1, 4:3, 16:9, 9:16, 4:5, 1.85, 2.39) with a crop box to drag on the Source view, rotation and scaling (fit, fit with black borders, fill, stretch, match width). Below, every field of the format, generated from the engine's field specs: frame size and rate, field order, pixel aspect, profile, level, bit depth, chroma, rate control (CBR, VBR one and two pass, constant quality), target and maximum bitrate, key frame distance, hardware or software encoding, colour space and HDR10 metadata, VR (monoscopic or stereoscopic, 360 or 180 degrees, written as spherical metadata), alpha, image sequence numbering; audio codec, sample rate, channels (each source track as its own track, discrete channels, or a routing matrix that builds any number of output tracks from any source channel with a gain), bitrate and bit depth; the multiplexer and fast start, and for packaged formats their package fields (AS-10 shim, AS-11 titles and shim, P2 clip name, DCP title, standard, container and kind). Maximum render quality, maximum depth, time interpolation (sampling, blending, optical flow), start timecode, alpha only, maximum file size, the estimated size and comments.
 
-Without a GPU encoder, or with `hardware: off`, H.264 encodes through Cisco's OpenH264 (downloaded from Cisco in Preferences, Delivery Tools), HEVC through Kvazaar and MP3 through LAME, each a separate program, at 8-bit 4:2:0.
+Without a GPU encoder, or with `hardware: off`, H.264 encodes through Cisco's OpenH264 (downloaded from Cisco in Preferences, Delivery Tools) and HEVC through Kvazaar, each a separate program, at 8-bit 4:2:0. MP3 goes through LAME, a separate program too, both for MP3 files and for the sound of an H.264 video. MP3 holds mono or stereo, so surround sound is mixed down.
 
 ## Packaged deliverables
 
@@ -44,7 +44,7 @@ A plug-in is a folder with a `plugin.json` and any program, spoken to over JSON 
 
 ## On Android
 
-x264, x265, OpenH264 and the delivery tools (packaged deliverables, MP3 through LAME, speech to text, Content Credentials) are not available; H.264 and HEVC use the device's hardware encoders where it has them. See [[Manual-Android-and-Touch]].
+x264, x265, OpenH264 and the delivery tools (packaged deliverables, speech to text, Content Credentials) are not available; MP3 is, through the LAME the app carries; H.264 and HEVC use the device's hardware encoders where it has them. See [[Manual-Android-and-Touch]].
 
 ## Related
 

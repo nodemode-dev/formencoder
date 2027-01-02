@@ -7,6 +7,7 @@ pub mod credentials;
 pub mod encoders;
 pub mod ffmpeg;
 pub mod formats;
+pub mod id3;
 pub mod openh264;
 pub mod raw;
 pub mod tools;
