@@ -116,7 +116,7 @@ pub fn system() -> &'static Vec<Value> {
             p("wav-48-16", "Waveform Audio 48 kHz 16-bit", "Audio Only", "wav", json!({"audio": {"sampleRate": 48000, "bitDepth": 16}}), ""),
             p("bwf-ebu", "Broadcast WAV, EBU R128 loudness", "Audio Only", "bwf", json!({"audio": {"sampleRate": 48000, "bitDepth": 24}, "effects": {"loudness": {"enabled": true, "standard": "ebu-r128"}}}), ""),
             p("aiff-48-24", "AIFF 48 kHz 24-bit", "Audio Only", "aiff", json!({"audio": {"sampleRate": 48000, "bitDepth": 24}}), ""),
-            p("mp3-320", "MP3 320 kb/s", "Audio Only", "mp3", json!({"audio": {"bitrate": 320, "sampleRate": 48000}}), "MP3 needs an ffmpeg with LAME (the bundled LGPL build has none)."),
+            p("mp3-320", "MP3 320 kb/s", "Audio Only", "mp3", json!({"audio": {"bitrate": 320, "sampleRate": 48000}}), ""),
             p("mp3-podcast", "MP3 Podcast, -16 LUFS", "Audio Only", "mp3", json!({"audio": {"bitrate": 128, "sampleRate": 44100, "channels": "mono"}, "effects": {"loudness": {"enabled": true, "standard": "podcast"}}}), ""),
             p("aac-256", "AAC Audio 256 kb/s", "Audio Only", "aac", json!({"audio": {"bitrate": 256}}), ""),
             p("aac-streaming", "AAC Streaming, -14 LUFS", "Audio Only", "aac", json!({"audio": {"bitrate": 256}, "effects": {"loudness": {"enabled": true, "standard": "streaming"}}}), ""),

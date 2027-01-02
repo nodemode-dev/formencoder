@@ -2,6 +2,15 @@
 
 Living record of decisions for the Android shell, newest first. Read before editing.
 
+## LAME ships in the APK, so MP3 works · 0.20.0 (../setup/android_lame.py, ../setup/build_android, ../backend/formencoder_android.py, ../native/fencoder-io/src/tools.rs)
+
+- Issue 41. The LGPL FFmpeg has no MP3 encoder on any system. The desktop app carries LAME for that and the APK carried nothing, so the MP3 format and both MP3 presets ended in "no MP3 encoder".
+- `setup/android_lame.py` compiles the tarball `setup/install_tools.py` pins with the NDK (API 34, 16 KB pages) as a program, and `setup/build_android` stops when it cannot, since an APK without it would bring the issue back. It needs `make`.
+- `tools::exe` is `lib<program>.so` on Android, and `FORMENCODER_TOOLS_DIR` is `nativeLibraryDir`. The engine keeps which encoders it found in `encoders.json` under a name that holds the list of outside encoders, so an updated app looks again by itself.
+- The H.264 format offers MP3 sound wherever an MP3 encoder is found, and LAME could not serve a video until the same version (../native/HASHOUT_LOG.md).
+- SourceForge turns builds away at times, so `fetch_tarball` tries Debian's copy of the same file second, for the desktop too. The SHA-256 decides, not the address.
+- Checked on a computer: the whole engine built for Android, with the APK's FFmpeg and LAME, run on the loader and system libraries of Google's Android 14 image under emulation. MediaCodec does not exist there, so an H.264 video with MP3 sound was checked with another video encoder in its place. Not run on a device.
+
 ## A second source for what Maven Central holds, and the live channel · 0.19.3 (settings.gradle.kts, ../backend/app/routers/live.py)
 
 - 0.19.2 has no APK: Gradle stopped in each of the release's three tries. Maven Central answers 429 to a busy address, and formcompiler's mirror script left out the group `com.google.android`, whose `annotations` 4.1.1.4 only Maven Central and its mirrors hold. The three tries run on one machine with one address, so trying again did not help.

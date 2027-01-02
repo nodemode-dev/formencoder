@@ -641,10 +641,10 @@ fn encode_passes(ctx: &Ctx, plan: &Plan, base: f64) -> Res<()> {
         for command in &plan.passes[1..] {
             run_pass(ctx, command, plan, base + (1.0 - base) * 0.97, (1.0 - base) * 0.03, "muxing")?;
         }
-        return Ok(());
+        return run_post(ctx, plan, base + (1.0 - base) * 0.97);
     }
     let total = plan.passes.len().max(1);
-    let share = if plan.post.is_empty() { 1.0 } else { 0.7 };
+    let share = if plan.post.is_empty() { 1.0 } else if plan.encoder.is_some() { 0.97 } else { 0.7 };
     for (i, command) in plan.passes.iter().enumerate() {
         let label = if total > 1 { format!("pass {} of {total}", i + 1) } else { "encoding".to_string() };
         run_pass(ctx, command, plan, base + (1.0 - base) * share * i as f64 / total as f64, (1.0 - base) * share / total as f64, &label)?;
@@ -652,15 +652,21 @@ fn encode_passes(ctx: &Ctx, plan: &Plan, base: f64) -> Res<()> {
             return Err("stopped".into());
         }
     }
+    run_post(ctx, plan, base + (1.0 - base) * share)
+}
+
+fn run_post(ctx: &Ctx, plan: &Plan, at: f64) -> Res<()> {
     for command in &plan.post {
-        let name = Path::new(&command[0]).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        ctx.report(base + (1.0 - base) * share, &format!("encoding with {name}"));
+        ctx.report(at, if command[0] == ffmpeg::ffmpeg() { "muxing" } else { "encoding with LAME" });
         crate::tools::run(Path::new(&command[0]), &command[1..], None)?;
         if ctx.stopped() {
             return Err("stopped".into());
         }
     }
-    Ok(())
+    match plan.post.last().and_then(|c| c.last()) {
+        Some(file) if !plan.id3.is_empty() => crate::id3::write(Path::new(file), &plan.id3),
+        _ => Ok(()),
+    }
 }
 
 enum Sink {

@@ -182,7 +182,9 @@ export class Preferences {
 
   private async toolRows(pane: HTMLElement): Promise<void> {
     const r = await this.ctx.run<{ tools: ToolRow[]; vendorRaw: Array<{ label: string; found: string | null }>; rawDecoders: unknown[] }>('tools.list', {}, true);
-    pane.appendChild(el('<p class="fx-prefs-note">Separate programs formencoder runs for packaged deliverables and software encoding. They are built from pinned sources with ./formencoder install-tools, or bundled with the desktop app; OpenH264 is downloaded from Cisco on request and is never bundled.</p>'));
+    pane.appendChild(el(onAndroid()
+      ? '<p class="fx-prefs-note">Separate programs formencoder runs for packaged deliverables and software encoding. LAME, which writes MP3, comes with the Android app; the others need formencoder on a computer.</p>'
+      : '<p class="fx-prefs-note">Separate programs formencoder runs for packaged deliverables and software encoding. They are built from pinned sources with ./formencoder install-tools, or bundled with the desktop app; OpenH264 is downloaded from Cisco on request and is never bundled.</p>'));
     for (const t of r?.tools ?? []) {
       const row = el(`<div class="fe-tool" data-tool="${t.id}"><div class="fe-tool-head"><span class="fe-tool-name"></span><span class="fe-tool-state"></span></div><div class="fx-note fe-tool-use"></div><div class="fx-note fe-tool-path"></div></div>`);
       setText(q(row, '.fe-tool-name'), `${t.label} ${t.version} · ${t.licence}`);
@@ -201,7 +203,7 @@ export class Preferences {
         setText(note, t.attribution);
         q(row, '.fe-tool-use').after(sw, note);
       }
-      if (t.download) {
+      if (t.download && !onAndroid()) {
         const b = el<HTMLButtonElement>('<button class="cv-btn fe-tool-get" type="button">Download from Cisco</button>');
         b.addEventListener('click', async () => {
           b.disabled = true;
@@ -286,7 +288,7 @@ export class Preferences {
     for (const t of rows) {
       const row = body.querySelector<HTMLElement>(`.fe-tool[data-tool="${t.id}"]`);
       if (!row) continue;
-      setText(q(row, '.fe-tool-state'), t.installed ? 'Installed' : t.download ? 'Not downloaded' : `Not installed: ./formencoder install-tools ${t.id}`);
+      setText(q(row, '.fe-tool-state'), t.installed ? 'Installed' : onAndroid() ? 'Not on Android' : t.download ? 'Not downloaded' : `Not installed: ./formencoder install-tools ${t.id}`);
       setClass(row, 'is-installed', t.installed);
       const use = row.querySelector<HTMLInputElement>('.fe-tool-switch input');
       if (use) setChecked(use, t.enabled !== false);

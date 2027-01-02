@@ -48,6 +48,7 @@ pub struct Plan {
     pub tuner_factor: f64,
     pub external: Option<External>,
     pub post: Vec<Vec<String>>,
+    pub id3: Vec<(String, String)>,
 }
 
 #[derive(Clone, Default)]
@@ -639,7 +640,13 @@ fn audio_codec_args(s: &Value) -> Res<(Vec<String>, String)> {
     let ac = acodec(codec);
     let family = ac["family"].as_str().unwrap_or(codec);
     let hint = if codec == "mp3" { "; for MP3 build LAME (./formencoder install-tools lame)" } else { "" };
-    let enc = encoders::choose_audio(family).ok_or_else(|| format!("no {} encoder in this ffmpeg; choose another audio codec or point Preferences > FFmpeg at a build that has one{hint}", ac["label"].as_str().unwrap_or(codec)))?;
+    let enc = encoders::choose_audio(family).ok_or_else(|| {
+        let label = ac["label"].as_str().unwrap_or(codec);
+        if cfg!(target_os = "android") {
+            return format!("this build of formencoder for Android has no {label} encoder; choose another audio codec");
+        }
+        format!("no {label} encoder in this ffmpeg; choose another audio codec or point Preferences > FFmpeg at a build that has one{hint}")
+    })?;
     if encoders::is_external(&enc) {
         return Ok((sv(&["-c:a", "pcm_s16le"]), enc));
     }
@@ -662,7 +669,47 @@ fn audio_codec_args(s: &Value) -> Res<(Vec<String>, String)> {
     Ok((out, enc))
 }
 
-pub fn input_args(src_path: &str, info: &Value, interp: &Value, a: f64, dur: f64, fps_hint: f64) -> Vec<String> {
+struct Lame {
+    capture: Vec<String>,
+    post: Vec<Vec<String>>,
+    mp3s: Vec<String>,
+}
+
+impl Lame {
+    fn sound_inputs(&self) -> Vec<String> {
+        let mut a: Vec<String> = self.mp3s.iter().flat_map(|m| ["-i".to_string(), m.clone()]).collect();
+        a.extend(sv(&["-map", "0:v"]));
+        a.extend((1..=self.mp3s.len()).flat_map(|i| ["-map".to_string(), format!("{i}:a")]));
+        a
+    }
+}
+
+fn lame_steps(s: &Value, work: &Path, tracks: usize, alone: Option<&str>) -> Res<Lame> {
+    let lame = crate::tools::require("lame", "MP3")?.to_string_lossy().into_owned();
+    let inside = |name: String| work.join(name).to_string_lossy().into_owned();
+    let wavs: Vec<String> = (0..tracks).map(|i| inside(format!("lame_in{i}.wav"))).collect();
+    let mp3s: Vec<String> = match alone {
+        Some(path) => vec![path.to_string()],
+        None => (0..tracks).map(|i| inside(format!("lame_out{i}.mp3"))).collect(),
+    };
+    let mut post = Vec::new();
+    let capture = if tracks == 1 {
+        sv(&["-c:a", "pcm_s16le", "-f", "wav", &wavs[0]])
+    } else {
+        let all = inside("lame_in.mka".into());
+        let mut split = sv(&[&ffmpeg::ffmpeg(), "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", &all]);
+        for (i, wav) in wavs.iter().enumerate() {
+            split.extend(sv(&["-map", &format!("0:a:{i}"), "-c", "copy", "-f", "wav", wav]));
+        }
+        post.push(split);
+        sv(&["-c:a", "pcm_s16le", "-f", "matroska", &all])
+    };
+    let rate = s["audio"]["bitrate"].as_i64().unwrap_or(320).to_string();
+    post.extend(wavs.iter().zip(&mp3s).map(|(wav, mp3)| sv(&[&lame, "--quiet", "-q", "2", "-b", &rate, "--cbr", wav, mp3])));
+    Ok(Lame { capture, post, mp3s })
+}
+
+pub fn input_args(src_path: &str,info: &Value, interp: &Value, a: f64, dur: f64, fps_hint: f64) -> Vec<String> {
     let mut args = Vec::new();
     if info["kind"] == "sequence" {
         let seq = &info["sequence"];
@@ -1344,7 +1391,16 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         if let Some(rv) = rate {
             chain.push(format!("aresample={rv}"));
         }
-        let plain = src.stitch.is_empty() && src.audio_path.is_none();
+        let (args, enc) = audio_codec_args(s)?;
+        if enc == "lame" {
+            chain.push("aformat=sample_fmts=s16:channel_layouts=stereo|mono".into());
+            if ach == "5.1" || ach == "7.1" {
+                plan.notes.push(format!("MP3 holds mono or stereo; the {ach} sound is mixed down to stereo"));
+            }
+        }
+        a_out_args = args;
+        plan.audio_encoder = Some(enc);
+        let plain =src.stitch.is_empty() && src.audio_path.is_none();
         let routing = s["audio"]["routing"].as_array().cloned().unwrap_or_default();
         if ach == "custom" && !routing.is_empty() {
             let pool_tracks: Vec<(String, usize)> = if silent_tracks {
@@ -1390,7 +1446,7 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
                     })
                     .collect();
                 let mut tail = vec![format!("pan={}|{}", if layout == "quad" { "quad" } else { layout }, terms.join("|"))];
-                tail.extend(chain.iter().filter(|x| !x.starts_with("aformat=")).cloned());
+                tail.extend(chain.iter().filter(|x| !x.starts_with("aformat=channel_layouts=")).cloned());
                 graph.push(format!("{}{}[aout{ti}]", outs[ti], tail.join(",")));
                 audio_maps.extend(sv(&["-map", &format!("[aout{ti}]")]));
             }
@@ -1421,9 +1477,6 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
             graph.push(format!("{alabel}{}[aout]", if chain.is_empty() { "anull".to_string() } else { chain.join(",") }));
             audio_maps.extend(sv(&["-map", "[aout]"]));
         }
-        let (args, enc) = audio_codec_args(s)?;
-        a_out_args = args;
-        plan.audio_encoder = Some(enc);
     }
     if !src.stitch.is_empty() && !has_audio {
         graph.push("[sta]anullsink".into());
@@ -1548,27 +1601,24 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         plan.extra_outputs.push(p.clone());
         elementary_audio = Some(p);
     }
-    if plan.audio_encoder.as_deref() == Some("lame") {
-        if has_video {
-            return Err("MP3 audio inside a video file needs an FFmpeg with libmp3lame; LAME makes MP3 audio files (choose the MP3 format, or another audio codec)".into());
+    let lame = if plan.audio_encoder.as_deref() == Some("lame") {
+        let tracks = audio_maps.iter().filter(|x| *x == "-map").count();
+        let alone = if has_video { elementary_audio.as_deref() } else { Some(output) };
+        if alone.is_some() && tracks > 1 {
+            return Err(format!("an MP3 file holds one audio track and this output has {tracks}; choose Stereo or Mono under Channels"));
         }
-        let lame = crate::tools::require("lame", "MP3")?;
-        let wav = work.join("lame_in.wav").to_string_lossy().into_owned();
-        let mut p1 = base.clone();
+        Some(lame_steps(s, work, tracks, alone)?)
+    } else {
+        None
+    };
+    if let Some(l) = lame.as_ref().filter(|_| !has_video) {
+        let mut p1 = base;
         p1.extend(fc);
         p1.extend(audio_maps);
-        p1.extend(sv(&["-c:a", "pcm_s16le", "-f", "wav", &wav]));
-        let mut post = vec![lame.to_string_lossy().into_owned(), "--quiet".into(), "-q".into(), "2".into(), "-b".into(), s["audio"]["bitrate"].as_i64().unwrap_or(320).to_string(), "--cbr".into()];
-        let tags: Vec<(String, String)> = metadata::resolve(&s["metadata"], &src.info["tags"], src.stitch.is_empty());
-        for (key, flag) in [("title", "--tt"), ("artist", "--ta"), ("album", "--tl"), ("date", "--ty"), ("comment", "--tc"), ("genre", "--tg")] {
-            if let Some((_, val)) = tags.iter().find(|(k, _)| k == key) {
-                post.extend([flag.to_string(), if key == "date" { val.chars().take(4).collect() } else { val.clone() }]);
-            }
-        }
-        post.push("--ignore-tag-errors".into());
-        post.extend([wav, output.to_string()]);
-        plan.post = vec![post];
+        p1.extend(l.capture.clone());
         plan.passes = vec![p1];
+        plan.post = l.post.clone();
+        plan.id3 = metadata::resolve(meta, &src.info["tags"], src.stitch.is_empty());
         return Ok(plan);
     }
     if has_video && encoders::is_external(&encoder) {
@@ -1621,8 +1671,12 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         p1.extend(maps_v);
         p1.extend(rate_args);
         p1.extend(sv(&["-f", "rawvideo", "-pix_fmt", "yuv420p", "-"]));
-        let audio_file = if has_audio {
-            let f = elementary_audio.clone().unwrap_or_else(|| work.join("audio.mka").to_string_lossy().into_owned());
+        let audio_file = if let Some(l) = &lame {
+            p1.extend(audio_maps);
+            p1.extend(l.capture.clone());
+            None
+        } else if has_audio {
+            let f =elementary_audio.clone().unwrap_or_else(|| work.join("audio.mka").to_string_lossy().into_owned());
             p1.extend(audio_maps.clone());
             p1.extend(a_out_args.clone());
             if elementary_audio.is_none() {
@@ -1641,6 +1695,9 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
             if let (Some(af), None) = (&audio_file, &elementary_audio) {
                 p2.extend(sv(&["-i", af, "-map", "0:v", "-map", "1:a"]));
             }
+            if let Some(l) = &lame {
+                p2.extend(l.sound_inputs());
+            }
             if !sub_maps.is_empty() {
                 plan.notes.push("captions are not embedded when an outside encoder makes the video; use a sidecar".into());
             }
@@ -1649,7 +1706,14 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
             p2.extend(mux);
             p2.push(output.into());
         }
-        plan.passes = vec![p1, p2];
+        match lame {
+            Some(l) => {
+                plan.passes = vec![p1];
+                plan.post = l.post;
+                plan.post.push(p2);
+            }
+            None => plan.passes = vec![p1, p2],
+        }
         return Ok(plan);
     }
     let mut vargs = if two {
@@ -1692,11 +1756,32 @@ pub fn build(src: &Source, s: &Value, output: &str, work: &Path, opt: &BuildOpti
         let raw = match vcodec_id.as_str() { "h264" => "h264", "hevc" => "hevc", "mpeg2" => "mpeg2video", "av1" => "obu", _ => "rawvideo" };
         fin.extend(common);
         fin.extend(sv(&["-f", raw, output]));
-        if let Some(ea) = elementary_audio {
+        if let Some(l) = lame {
+            fin.extend(audio_maps);
+            fin.extend(l.capture);
+            plan.post = l.post;
+        } else if let Some(ea) = elementary_audio {
             fin.extend(audio_maps);
             fin.extend(a_out_args);
             fin.push(ea);
         }
+    } else if let Some(l) = lame {
+        let picture = work.join(format!("picture.{}", formats::container_ext(&container).unwrap_or("mkv"))).to_string_lossy().into_owned();
+        fin.extend(sub_maps);
+        fin.extend(threads);
+        fin.extend(common.clone());
+        fin.extend(mux.clone());
+        fin.push(picture.clone());
+        fin.extend(audio_maps);
+        fin.extend(l.capture.clone());
+        let mut join = sv(&[&ffmpeg::ffmpeg(), "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", &picture]);
+        join.extend(l.sound_inputs());
+        join.extend(sv(&["-map", "0:s?", "-c", "copy"]));
+        join.extend(common);
+        join.extend(mux);
+        join.push(output.into());
+        plan.post = l.post;
+        plan.post.push(join);
     } else {
         fin.extend(audio_maps);
         fin.extend(a_out_args);

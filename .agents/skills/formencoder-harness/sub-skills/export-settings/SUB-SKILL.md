@@ -35,7 +35,7 @@ Several outputs at once: `execute queue.setSettings {refs, settings}` with the s
 - `video.targetBitrate` and `video.maxBitrate` are Mb/s. `video.keyframeDistance` is in frames.
 - `maxFileSize` (MB) caps the bitrate so the file fits; `encode.estimate {output}` predicts the size.
 - `video.hardware`: `auto` uses a working hardware H.264 or HEVC encoder (VideoToolbox, NVENC, QSV, AMF, VAAPI), `on` requires one, `off` uses software. `status` and `formats {format}` show what works here. Hardware is fastest.
-- Software H.264 is Cisco's OpenH264, software HEVC is Kvazaar and MP3 is LAME, each a separate program at 8-bit 4:2:0 (`execute tools.list` says which are present). OpenH264 is never bundled: the person downloads it from Cisco in Preferences, Delivery Tools, or with `./formencoder install-tools openh264`. If one is missing the error names the `./formencoder install-tools` line that adds it.
+- Software H.264 is Cisco's OpenH264, software HEVC is Kvazaar, both at 8-bit 4:2:0, and MP3 is LAME, for MP3 files and for the sound of an H.264 video, mono or stereo only; each is a separate program (`execute tools.list` says which are present). OpenH264 is never bundled: the person downloads it from Cisco in Preferences, Delivery Tools, or with `./formencoder install-tools openh264`. If one is missing the error names the `./formencoder install-tools` line that adds it.
 
 ## Colour and HDR
 

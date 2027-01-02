@@ -1,10 +1,11 @@
 """Writes THIRD-PARTY-NOTICES.txt for formencoder's Android app: the runtime Chaquopy embeds, the app shell's AndroidX and
 Kotlin libraries, FFmpeg when the build carries it (LGPL-2.1-or-later, run as separate programs, with its written offer
-of source), the Rust crates compiled into the encoding engine (their sections copied from the desktop's
-THIRD-PARTY-NOTICES.txt) and every Python package installed for Android (read from the packages' own metadata and
-licence files). NOTICE.md, which the APK carries beside this file, is the human ledger.
+of source), LAME (LGPL-2.0-or-later, the same way), the Rust crates compiled into the encoding engine (their sections
+copied from the desktop's THIRD-PARTY-NOTICES.txt) and every Python package installed for Android (read from the
+packages' own metadata and licence files). NOTICE.md, which the APK carries beside this file, is the human ledger.
 
-  python3 setup/notices_android.py --site android/staged/site --python 3.13.16 [--ffmpeg android/staged/ffmpeg] --out FILE
+  python3 setup/notices_android.py --site android/staged/site --python 3.13.16 [--ffmpeg android/staged/ffmpeg]
+                                   [--lame android/staged/lame] --out FILE
 """
 import argparse
 import importlib.metadata as md
@@ -15,13 +16,14 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "setup"))
 sys.dont_write_bytecode = True
 
+import install_tools  # noqa: E402
 import notices  # noqa: E402
 
 INTRO = """formencoder for Android: third-party notices
 
 formencoder is Apache-2.0 (see LICENSE). This file lists the third-party software inside the Android app with its
 licence: the Python runtime Chaquopy embeds and the libraries that runtime links, the AndroidX and Kotlin libraries of
-the app's shell, FFmpeg when this build carries it, the Rust crates compiled into formencoder's encoding engine, and the
+the app's shell, FFmpeg and LAME when this build carries them, the Rust crates compiled into formencoder's encoding engine, and the
 Python packages installed into the app for its engine, followed by the licence text each one ships. NOTICE.md is the
 human ledger.
 
@@ -90,6 +92,23 @@ def ffmpeg_section(folder: Path | None) -> list[str]:
     return lines
 
 
+def lame_section(folder: Path | None) -> list[str]:
+    if folder is None or not (folder / "COPYING").is_file():
+        return []
+    lame = install_tools.TOOLS["lame"]
+    return ["", "LAME", "", f"  LAME {lame['tag']} ({lame['licence']}), built by setup/android_lame.py for aarch64-linux-android, ships as its own program",
+            "  in the app's native library folder (liblame.so) and is started as a separate process; it is never linked into",
+            "  the app.", "",
+            f"  Written offer of source: it is built from the unmodified lame-{lame['tag']}.tar.gz (SHA-256",
+            f"  {lame['sha256']}), which every release of formencoder",
+            "  attaches at https://github.com/nodemode-dev/formencoder/releases and which is also at",
+            f"  {lame['tarball']}.",
+            "  If neither can be reached, write through https://github.com/nodemode-dev/formencoder/issues within three years",
+            "  of the last distribution of this build and the source will be sent for no more than the cost of distribution.",
+            "  The program is a separate file and can be replaced with your own build, as the LGPL asks.",
+            "", RULE, f"LAME {lame['tag']}: COPYING", RULE, "", (folder / "COPYING").read_text(encoding="utf-8", errors="replace").strip()]
+
+
 def engine_crates() -> list[str]:
     sections = [s for s in notices.previous() if s.kind == "crate" and "engine" in [u.strip() for u in s.used.split(",")]]
     lines = ["", "Rust crates in the encoding engine (fe_core)", ""]
@@ -107,12 +126,14 @@ def main() -> int:
     parser.add_argument("--site", required=True, type=Path)
     parser.add_argument("--python", required=True)
     parser.add_argument("--ffmpeg", type=Path)
+    parser.add_argument("--lame", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     dists = sorted(md.distributions(path=[str(args.site)]), key=lambda d: d.metadata["Name"].lower())
     lines = [INTRO, "Runtime and shell", ""]
     lines += [f"  {name} {version.format(python=args.python)}  {lic}  {url}" for name, version, lic, url in RUNTIME]
     lines += ffmpeg_section(args.ffmpeg)
+    lines += lame_section(args.lame)
     lines += engine_crates()
     lines += ["", "Python packages", ""]
     lines += [f"  {d.metadata['Name']} {d.version}  {licence(d)}" for d in dists]

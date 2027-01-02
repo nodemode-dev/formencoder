@@ -62,6 +62,8 @@ def _environment(home: str, native: str) -> Path:
             os.environ["FORMENCODER_NOTICES"] = str(notices)
     if native and (Path(native) / "libffmpeg.so").is_file():
         os.environ["FORMENCODER_FFMPEG_DIR"] = native
+    if native:
+        os.environ["FORMENCODER_TOOLS_DIR"] = native
     return data
 
 

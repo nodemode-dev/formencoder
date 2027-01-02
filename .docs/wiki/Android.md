@@ -20,12 +20,13 @@ FormEncoder for Android is the desktop app's window and engine in a small Kotlin
 | `setup/no_telemetry.py` | Fails when a telemetry package is in a requirements file or lockfile |
 | `setup/android_wheels.py` | Builds `fe_core` and pydantic-core with maturin; fetches the Chaquopy runtime from Maven Central or Google's mirror, checked against a pinned SHA-256 |
 | `setup/android_binaries.py` | Fetches FFmpeg and ffprobe from formai-binaries' `aarch64-linux-android` release, checked against `src-tauri/binaries/ffmpeg-licence.json` |
+| `setup/android_lame.py` | Builds LAME with the NDK from the tarball `setup/install_tools.py` pins, as `liblame.so` |
 | `setup/notices_android.py` | The APK's third-party notices |
 | `frontend/src/ui/android.ts`, `frontend/src/ui/termux.ts`, `frontend/src/styles/android.css` | The window side: form factor, the save and share bridge, the Termux tab |
 
 ## How the APK is built
 
-`setup/build_android [VERSION]` writes `release-dist/formencoder-VERSION-android-arm64.apk`; VERSION defaults to the one in `src-tauri/tauri.conf.json`. It needs Java 17 or newer, the Android SDK (`ANDROID_SDK_ROOT` or `ANDROID_HOME`), Node 22, Python 3.13 as `python3.13` and Rust with the `aarch64-linux-android` target; the NDK is installed unless `NDK_HOME` names one. FFmpeg and ffprobe ship as `libffmpeg.so` and `libffprobe.so` in `jniLibs/arm64-v8a`, with FFmpeg's shared libraries beside them; nothing is downloaded at run time. Without an Android FFmpeg release the build stops, unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`, and then the app says encoding is not in this build.
+`setup/build_android [VERSION]` writes `release-dist/formencoder-VERSION-android-arm64.apk`; VERSION defaults to the one in `src-tauri/tauri.conf.json`. It needs Java 17 or newer, the Android SDK (`ANDROID_SDK_ROOT` or `ANDROID_HOME`), Node 22, Python 3.13 as `python3.13` and Rust with the `aarch64-linux-android` target; the NDK is installed unless `NDK_HOME` names one. FFmpeg and ffprobe ship as `libffmpeg.so` and `libffprobe.so` in `jniLibs/arm64-v8a`, with FFmpeg's shared libraries beside them, and LAME as `liblame.so`, built there with the NDK and `make`; nothing is downloaded at run time. Without an Android FFmpeg release the build stops, unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`, and then the app says encoding is not in this build.
 
 The APK is signed with the family release key when `FORMAI_ANDROID_KEYSTORE`, `FORMAI_ANDROID_KEYSTORE_PASSWORD`, `FORMAI_ANDROID_KEY_ALIAS` and `FORMAI_ANDROID_KEY_PASSWORD` are set, and with the debug key otherwise. For releases, formcompiler's experimental `android` extra runs the build; its failure does not block the desktop release.
 
@@ -34,8 +35,8 @@ The APK is signed with the family release key when `FORMAI_ANDROID_KEYSTORE`, `F
 | Works on Android | Desktop only |
 | --- | --- |
 | The queue, presets, export settings, effects, captions read and written, metadata | x264 and x265 (the FFmpeg build is LGPL) and OpenH264 |
-| H.264 and HEVC on the device's own encoders (`h264_mediacodec`, `hevc_mediacodec`) where it has them | The delivery tools: AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text, Content Credentials |
-| VP9, Opus, AAC, FLAC, PCM, ProRes, DNxHD and the image formats in software | NVENC, VA-API, QSV, AMF and VideoToolbox |
+| H.264 and HEVC on the device's own encoders (`h264_mediacodec`, `hevc_mediacodec`) where it has them | The delivery tools: AS-10, AS-11, P2 and DCP packages, speech to text, Content Credentials |
+| MP3, as files of its own and as the sound of an H.264 video, through LAME (from v0.20.0); VP9, Opus, AAC, FLAC, PCM, ProRes, DNxHD and the image formats in software | NVENC, VA-API, QSV, AMF and VideoToolbox |
 | The Assistant with any provider | Terminal tabs and the desktop agent programs (they run in Termux) |
 | Claude Code, Codex, OpenCode and Grok Build in Termux | Starting another Form app's engine (open that app and it is found) |
 

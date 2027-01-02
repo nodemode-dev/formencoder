@@ -40,7 +40,7 @@ The Terminal panel's **Termux agents** tab starts Claude Code, Codex, OpenCode o
 ## What stays on the desktop
 
 - x264, x265 and OpenH264.
-- The delivery tools: AS-10, AS-11, P2 and DCP packages, MP3 through LAME, speech to text and Content Credentials.
+- The delivery tools: AS-10, AS-11, P2 and DCP packages, speech to text and Content Credentials.
 - Terminal tabs and desktop agent programs.
 - Starting another Form app's engine: open that app on the device and FormEncoder finds it.
 

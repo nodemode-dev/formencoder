@@ -46,7 +46,8 @@ Real failure modes, taken from the CHANGELOG, the HASHOUT logs and the README, e
 | The theme and panel sizes are gone after a restart on Android | Fixed in v0.19.0. Update |
 | Encoding is not available on Android | The APK was built without FFmpeg; v0.17.1 and later carry it. Update |
 | The Android build stops fetching Python's runtime | Fixed in v0.17.2: the build tries a second source and checks both against a pinned SHA-256 |
-| A delivery format is missing on Android | AS-10, AS-11, P2, DCP, MP3 through LAME, speech to text and Content Credentials are desktop only |
+| A delivery format is missing on Android | AS-10, AS-11, P2, DCP, speech to text and Content Credentials are desktop only |
+| MP3 is not available on Android | The app carries LAME, which writes MP3, from v0.20.0; update it |
 | A shared file is refused | Only `content:` URIs are read, up to 8 GiB for media and 16 MiB for queues and presets |
 
 ## Related
