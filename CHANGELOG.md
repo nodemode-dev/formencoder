@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.20.0 · 2027-01-02
+
+MP3 works on Android, and MP3 can be the sound of a video. Android was checked on an imitation of it on a computer, not on a device.
+
+### New
+
+- Android: MP3 encoding, for MP3 files and for both MP3 presets. LAME, the program that writes MP3 on the desktop, now comes with the Android app too.
+- An H.264 video can have MP3 sound, in MP4, MOV, Matroska and MPEG-TS, on every system. Before, choosing it ended in an error.
+
+### Improved
+
+- MP3 files keep every tag of the source or of your metadata settings, such as composer, track and copyright. Before, only six were written.
+
+### Fixed
+
+- A surround source can become an MP3: it is mixed down to stereo. Before, LAME refused it.
+- Titles and other tags with accents or in other scripts stay as they are in MP3 files. Before, they could be lost when the app was started from the desktop, and comments could not be read back by every player.
+- Android: Preferences, Delivery Tools says which tools are not on Android. Before, it named a command for a computer.
+
 ## v0.19.3 · 2026-12-29
 
 FormEncoder's Android app comes with this version. The build of 0.19.2 stopped before it made the app's file, so everything 0.19.2 changed reaches Android here.
