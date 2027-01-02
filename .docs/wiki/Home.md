@@ -14,8 +14,8 @@ Every action in formencoder is a command with an id, so people and agents use th
 | Interface | Stable; a Playwright window smoke test runs in CI |
 | MCP server, Terminal panel, command line | Stable; the skill references are checked against the engine in CI |
 | Desktop app (macOS, Windows, Linux) | Released by formcompiler with the pinned FFmpeg |
-| Android app | **In testing**: new in v0.17.0; v0.19.0 fixed its start and v0.19.1 its build, so v0.19.1 is the first version to use. Delivery tools, x264, x265 and OpenH264 are desktop only · see [[Android]] |
-| Delivery tools (AS-10, AS-11, P2, DCP, Kvazaar, LAME, whisper.cpp, c2patool) | Desktop only; AVC-Intra is not available |
+| Android app | **In testing**: new in v0.17.0; v0.19.0 fixed its start and v0.19.1 its build, so v0.19.1 is the first version to use; v0.20.0 added MP3. The other delivery tools, x264, x265 and OpenH264 are desktop only · see [[Android]] |
+| Delivery tools (AS-10, AS-11, P2, DCP, Kvazaar, LAME, whisper.cpp, c2patool) | Desktop only, except LAME, which the Android app has too; AVC-Intra is not available |
 | Interface language | English only |
 | Desktop update checks | **Off** until the updater public key in `src-tauri/tauri.conf.json` is set |
 
